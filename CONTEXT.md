@@ -37,6 +37,10 @@ _Avoid_: inbox on its own, notification inbox (the unrelated read/unread feed be
 A user subscribed to a work package's changes, managed with `wp watch` / `wp unwatch` and listed with `wp watchers`. Plain users: the watcher's id is the user id.
 _Avoid_: follower, subscriber
 
+**Mention**:
+A reference to a project member (user or group) written inline as `@{<name|id|me>}` inside a work package comment or description, resolved before sending so OpenProject links and notifies them. Bare `@word` stays plain text, and placeholder users cannot be mentioned.
+_Avoid_: tag, ping
+
 **Attachment**:
 A file stored on a work package, addressed by its own attachment id (not the work package id), as listed by `wp attachments` and fetched with `wp attachment-download`. There is deliberately no delete.
 _Avoid_: upload, file (for the stored record)

@@ -5,7 +5,7 @@ Judgement calls for implementers and reviewers of `openproject-cli`. Rules alrea
 ## Ubiquitous language
 
 Follow `CONTEXT.md` across commands, flags, prose, docs, and error messages:
-- Canonical terms: `instance`, `profile`, `project`, `metadata`, `resolution`, `work package` (`wp`), `backlog inbox`, `watcher`, `attachment`, `query`, `escape hatch`.
+- Canonical terms: `instance`, `profile`, `project`, `metadata`, `resolution`, `work package` (`wp`), `backlog inbox`, `watcher`, `mention`, `attachment`, `query`, `escape hatch`.
 - `workspace` is an accepted input alias for `project` (`--workspace`, `op-cli workspace`), never a second concept in output, docs, or error prose unless naming both flags (`--project` / `--workspace`), per `docs/adr/0005-workspace-is-an-accepted-synonym-of-project.md`.
 
 ## No escape hatch

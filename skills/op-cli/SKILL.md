@@ -66,6 +66,17 @@ numeric; use each command's help to distinguish them. Run any command below with
     field `responsible`) on `wp create`/`update`, resolved like
     `--assignee`; `wp list`/`count` filter by it (repeatable), and bulk
     `--stdin` items take an `accountable` key.
+  - Mentions in `wp comment`, `wp comment-edit`, and `wp create`/`update`
+    `--description` (including `description` in `wp create --stdin`) use
+    inline `@{<name|id|me>}` syntax (exact display name, numeric id, or
+    `me` — never login). Bare `@Name` stays plain text and does not
+    notify anyone. Both `User` and `Group` project members resolve into
+    OpenProject `<mention>` tags; `Placeholder`, unknown, ambiguous, or
+    empty `@{}` tokens fail with `USAGE_ERROR` before anything is posted.
+    Tokens inside inline code spans or fenced code blocks stay untouched;
+    outside code, `\@{...}` escapes a literal `@{...}`. `@{me}` needs no
+    project; other mentions use `--project`, else the profile default,
+    else the work package's own project.
   - `--version` writes the work package schema's `targetVersions` when it
     has one, else the single `version`; repeat it only where the schema
     allows several (otherwise `USAGE_ERROR`). `--observed-in <version>`
@@ -181,12 +192,13 @@ op-cli wp create <subject> --description <markdown>
 # delete needs explicit confirmation; bulk-create from a JSON array
 op-cli wp delete <id> --yes
 echo '[{"subject":"First"},{"subject":"Second"}]' | op-cli wp create --stdin
-# discuss and audit a work package
+# discuss and audit a work package; use @{<name|id|me>} for real mentions (bare @Name stays plain text)
 op-cli wp comment <id> <text>
+op-cli wp comment <id> @{me}
 # an internal comment, visible only to users who may see internal comments
 op-cli wp comment <id> <text> --internal
 # edit a comment by the activity id `wp comments` lists (no delete: API v3 has none);
-# the edit keeps a comment's internal flag as it is
+# the edit keeps a comment's internal flag as it is and resolves @{...} mentions
 op-cli wp comment-edit <activity-id> <text>
 op-cli wp history <id>
 # attachments: list, upload (refused before sending when the file is missing
