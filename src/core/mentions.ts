@@ -62,10 +62,22 @@ function countRun(text: string, start: number, char: string): number {
   return i - start;
 }
 
-/** Find the index just past a matching closing run of exact length `ticks`. */
+/**
+ * Find the index just past a matching closing run of exact length `ticks`
+ * within the same paragraph (CommonMark inline code spans never cross a
+ * blank line).
+ */
 function findClosingBackticks(text: string, from: number, ticks: number): number {
   let i = from;
   while (i < text.length) {
+    if (text[i] === "\n") {
+      const nextEnd = lineEnd(text, i + 1);
+      if (/^[ \t]*\r?$/.test(text.slice(i + 1, nextEnd))) {
+        return -1;
+      }
+      i += 1;
+      continue;
+    }
     if (text[i] === "`") {
       const run = countRun(text, i, "`");
       if (run === ticks) {
@@ -132,22 +144,31 @@ function scanMarkdown(text: string): Array<Segment> {
       }
     }
 
+    if (text[i] === "\\") {
+      const next = text[i + 1];
+      // Pair escaped backslashes and escaped backticks so `\\@{...}` resolves
+      // the mention and `` \` `` does not open a fake inline code span.
+      if (next === "\\" || next === "`") {
+        i += 2;
+        continue;
+      }
+      if (next === "@" && text[i + 2] === "{") {
+        const close = findClosingBraceOnLine(text, i + 3);
+        if (close !== -1) {
+          flush(i);
+          segments.push({ kind: "text", value: text.slice(i + 1, close + 1) });
+          i = close + 1;
+          literalStart = i;
+          continue;
+        }
+      }
+    }
+
     if (text[i] === "`") {
       const ticks = countRun(text, i, "`");
       const closed = findClosingBackticks(text, i + ticks, ticks);
       i = closed === -1 ? i + ticks : closed;
       continue;
-    }
-
-    if (text[i] === "\\" && text[i + 1] === "@" && text[i + 2] === "{") {
-      const close = findClosingBraceOnLine(text, i + 3);
-      if (close !== -1) {
-        flush(i);
-        segments.push({ kind: "text", value: text.slice(i + 1, close + 1) });
-        i = close + 1;
-        literalStart = i;
-        continue;
-      }
     }
 
     if (text[i] === "@" && text[i + 1] === "{") {
@@ -166,6 +187,29 @@ function scanMarkdown(text: string): Array<Segment> {
 
   flush(text.length);
   return segments;
+}
+
+function assertNonEmptyMentions(segments: ReadonlyArray<Segment>): void {
+  for (const segment of segments) {
+    if (segment.kind === "mention" && segment.raw.trim() === "") {
+      throw new OpCliError(
+        "USAGE_ERROR",
+        `mention "@{${segment.raw}}" is empty.`,
+        "give a user or group name, numeric id, or me inside @{...}.",
+      );
+    }
+  }
+}
+
+/**
+ * Validate mention syntax locally (rejecting empty `@{}` tokens outside code)
+ * before a command makes any network request.
+ */
+export function validateMentionSyntax(text: string): void {
+  if (!text.includes("@{")) {
+    return;
+  }
+  assertNonEmptyMentions(scanMarkdown(text));
 }
 
 function escapeHtml(text: string): string {
@@ -219,23 +263,10 @@ export async function resolveMentions(
     return text;
   }
   const segments = scanMarkdown(text);
-  const mentions = segments.filter(
-    (segment): segment is { readonly kind: "mention"; readonly raw: string } =>
-      segment.kind === "mention",
-  );
+  assertNonEmptyMentions(segments);
 
-  // Validate syntax locally before touching auth or project metadata.
-  for (const token of mentions) {
-    if (token.raw.trim() === "") {
-      throw new OpCliError(
-        "USAGE_ERROR",
-        `mention "@{${token.raw}}" is empty.`,
-        "give a user or group name, numeric id, or me inside @{...}.",
-      );
-    }
-  }
-
-  if (mentions.length === 0) {
+  const hasMentions = segments.some((segment) => segment.kind === "mention");
+  if (!hasMentions) {
     return segments.map((segment) => (segment.kind === "text" ? segment.value : "")).join("");
   }
 
@@ -253,12 +284,19 @@ export async function resolveMentions(
     return members;
   };
 
-  const refreshOnce = async (): Promise<ReadonlyArray<StoredMember>> => {
-    if (!refreshed) {
+  const lookupWithRefresh = async <T>(
+    probe: (list: ReadonlyArray<StoredMember>) => T,
+    isMiss: (result: T) => boolean,
+  ): Promise<{ readonly result: T; readonly list: ReadonlyArray<StoredMember> }> => {
+    let list = await getMembers();
+    let result = probe(list);
+    if (isMiss(result) && !refreshed) {
       refreshed = true;
       members = await resolver.refreshMembers();
+      list = members;
+      result = probe(list);
     }
-    return members ?? [];
+    return { result, list };
   };
 
   const parts: Array<string> = [];
@@ -273,12 +311,10 @@ export async function resolveMentions(
       parts.push(renderMention(current.id, "user", current.name));
     } else if (isIdForm(raw)) {
       const targetId = Number(raw);
-      let list = await getMembers();
-      let found = list.find((member) => member.user_id === targetId);
-      if (found === undefined && !refreshed) {
-        list = await refreshOnce();
-        found = list.find((member) => member.user_id === targetId);
-      }
+      const { result: found } = await lookupWithRefresh(
+        (list) => list.find((member) => member.user_id === targetId),
+        (entry) => entry === undefined,
+      );
       if (found === undefined) {
         throw new OpCliError(
           "USAGE_ERROR",
@@ -288,14 +324,13 @@ export async function resolveMentions(
       }
       parts.push(renderMember(raw, found));
     } else {
-      let list = await getMembers();
-      const toEntries = (items: ReadonlyArray<StoredMember>) =>
-        items.map((member) => ({ name: member.name, owner: member.type, value: member.user_id }));
-      let match = matchByName(raw, toEntries(list));
-      if (match.kind === "missing" && !refreshed) {
-        list = await refreshOnce();
-        match = matchByName(raw, toEntries(list));
-      }
+      const { result: match, list } = await lookupWithRefresh(
+        (items) => matchByName(
+          raw,
+          items.map((member) => ({ name: member.name, owner: member.type, value: member.user_id })),
+        ),
+        (candidate) => candidate.kind === "missing",
+      );
       if (match.kind === "ambiguous") {
         const listed = match.candidates
           .map((candidate) => `${String(candidate.value)} (${candidate.owner})`)

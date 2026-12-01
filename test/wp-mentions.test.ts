@@ -110,6 +110,75 @@ function mockPool(): {
   return { pool: mockAgent.get(INSTANCE) };
 }
 
+function mockProjectRefresh(
+  pool: ReturnType<MockAgent["get"]>,
+  projectId: number,
+  principals: ReadonlyArray<{ readonly id: number; readonly name: string; readonly type?: string }>,
+  options: { readonly persist?: boolean } = {},
+): void {
+  const reply = <T extends { persist: () => T }>(interceptor: T): void => {
+    if (options.persist === true) {
+      interceptor.persist();
+    }
+  };
+  reply(
+    pool
+      .intercept({ path: `/api/v3/projects/${String(projectId)}`, method: "GET" })
+      .reply(200, { id: projectId, identifier: "web", name: "Web", _links: {} }),
+  );
+  reply(
+    pool
+      .intercept({ path: /^\/api\/v3\/memberships\?/, method: "GET" })
+      .reply(200, {
+        _embedded: {
+          elements: principals.map((principal, index) => ({
+            id: index + 1,
+            _embedded: {
+              principal: {
+                _type: principal.type ?? "User",
+                id: principal.id,
+                name: principal.name,
+              },
+            },
+            _links: { roles: [] },
+          })),
+        },
+      }),
+  );
+  reply(
+    pool
+      .intercept({ path: new RegExp(`^/api/v3/projects/${String(projectId)}/versions`), method: "GET" })
+      .reply(200, { _embedded: { elements: [] } }),
+  );
+  reply(
+    pool
+      .intercept({ path: new RegExp(`^/api/v3/projects/${String(projectId)}/categories`), method: "GET" })
+      .reply(200, { _embedded: { elements: [] } }),
+  );
+  reply(
+    pool
+      .intercept({ path: "/api/v3/time_entries/form", method: "POST" })
+      .reply(200, { _embedded: { schema: { activity: { _embedded: { allowedValues: [] } } } } }),
+  );
+  for (const collection of ["projects", "workspaces"]) {
+    for (const resource of ["sprints", "backlog_buckets"]) {
+      reply(
+        pool
+          .intercept({
+            path: new RegExp(`^/api/v3/${collection}/${String(projectId)}/${resource}`),
+            method: "GET",
+          })
+          .reply(404, {}),
+      );
+    }
+  }
+  reply(
+    pool
+      .intercept({ path: `/api/v3/projects/${String(projectId)}/types`, method: "GET" })
+      .reply(200, { _embedded: { elements: [] } }),
+  );
+}
+
 describe("wp comment mention resolution", () => {
   test("resolves @{Display Name} for a User and leaves bare @word untouched", async () => {
     const { env } = await makeRoom({ project: 13 });
@@ -259,49 +328,7 @@ describe("wp comment mention resolution", () => {
   test("refreshes project metadata once on a mention miss and resolves the newly fetched member", async () => {
     const { env } = await makeRoom({ project: 13, members: [] });
     const { pool } = mockPool();
-    // Refresh fetches project 13's memberships (and optional vocabularies).
-    pool
-      .intercept({ path: "/api/v3/projects/13", method: "GET" })
-      .reply(200, { id: 13, identifier: "web", name: "Web", _links: {} });
-    pool
-      .intercept({ path: /^\/api\/v3\/memberships\?/, method: "GET" })
-      .reply(200, {
-        _embedded: {
-          elements: [
-            {
-              id: 10,
-              _embedded: {
-                principal: { _type: "User", id: 77, name: "New Member" },
-              },
-              _links: { roles: [] },
-            },
-          ],
-        },
-      });
-    pool
-      .intercept({ path: /^\/api\/v3\/projects\/13\/versions/, method: "GET" })
-      .reply(200, { _embedded: { elements: [] } });
-    pool
-      .intercept({ path: /^\/api\/v3\/projects\/13\/categories/, method: "GET" })
-      .reply(200, { _embedded: { elements: [] } });
-    pool
-      .intercept({ path: "/api/v3/time_entries/form", method: "POST" })
-      .reply(200, { _embedded: { schema: { activity: { _embedded: { allowedValues: [] } } } } });
-    pool
-      .intercept({ path: /^\/api\/v3\/projects\/13\/sprints/, method: "GET" })
-      .reply(404, {});
-    pool
-      .intercept({ path: /^\/api\/v3\/workspaces\/13\/sprints/, method: "GET" })
-      .reply(404, {});
-    pool
-      .intercept({ path: /^\/api\/v3\/projects\/13\/backlog_buckets/, method: "GET" })
-      .reply(404, {});
-    pool
-      .intercept({ path: /^\/api\/v3\/workspaces\/13\/backlog_buckets/, method: "GET" })
-      .reply(404, {});
-    pool
-      .intercept({ path: "/api/v3/projects/13/types", method: "GET" })
-      .reply(200, { _embedded: { elements: [] } });
+    mockProjectRefresh(pool, 13, [{ id: 77, name: "New Member" }]);
 
     const sent: Array<unknown> = [];
     pool
@@ -333,44 +360,7 @@ describe("wp comment mention resolution", () => {
   test("rejects unknown name or id after refreshing once with USAGE_ERROR before posting", async () => {
     const { env } = await makeRoom({ project: 13 });
     const { pool } = mockPool();
-    pool
-      .intercept({ path: "/api/v3/projects/13", method: "GET" })
-      .reply(200, { id: 13, identifier: "web", name: "Web", _links: {} })
-      .persist();
-    pool
-      .intercept({ path: /^\/api\/v3\/memberships\?/, method: "GET" })
-      .reply(200, {
-        _embedded: {
-          elements: [
-            {
-              id: 1,
-              _embedded: { principal: { _type: "User", id: 15, name: "Jane Doe" } },
-              _links: { roles: [] },
-            },
-          ],
-        },
-      })
-      .persist();
-    pool
-      .intercept({ path: /^\/api\/v3\/projects\/13\/versions/, method: "GET" })
-      .reply(200, { _embedded: { elements: [] } })
-      .persist();
-    pool
-      .intercept({ path: /^\/api\/v3\/projects\/13\/categories/, method: "GET" })
-      .reply(200, { _embedded: { elements: [] } })
-      .persist();
-    pool
-      .intercept({ path: "/api/v3/time_entries/form", method: "POST" })
-      .reply(200, { _embedded: { schema: { activity: { _embedded: { allowedValues: [] } } } } })
-      .persist();
-    pool
-      .intercept({ path: /^\/api\/v3\/(projects|workspaces)\/13\/(sprints|backlog_buckets)/, method: "GET" })
-      .reply(404, {})
-      .persist();
-    pool
-      .intercept({ path: "/api/v3/projects/13/types", method: "GET" })
-      .reply(200, { _embedded: { elements: [] } })
-      .persist();
+    mockProjectRefresh(pool, 13, [{ id: 15, name: "Jane Doe" }], { persist: true });
 
     const byName = await run(["wp", "comment", "123", "Ping @{Nobody}"], env, {});
     expect(byName.exitCode).toBe(1);
@@ -443,6 +433,45 @@ describe("wp comment mention resolution", () => {
     expect(result.exitCode).toBe(0);
     expect(sent).toEqual([
       { comment: { raw: "Literal @{Jane Doe}, @{}, and unclosed @{Jane\nDoe}" } },
+    ]);
+  });
+
+  test("does not span inline code across blank lines and handles escaped backticks and backslashes", async () => {
+    const { env } = await makeRoom({ project: 13 });
+    const { pool } = mockPool();
+    const sent: Array<unknown> = [];
+    pool
+      .intercept({ path: "/api/v3/work_packages/123/activities", method: "POST" })
+      .reply((call) => {
+        const parsed = JSON.parse(String(call.body ?? "")) as { comment: { raw: string } };
+        sent.push(parsed);
+        return { statusCode: 201, data: commentResponse(parsed.comment.raw) };
+      });
+
+    const body = [
+      "Unclosed `backtick in paragraph 1",
+      "",
+      "Ping @{Jane Doe}, \\`@{15}\\`, and \\\\@{Jane Doe}",
+      "",
+      "Another `backtick in paragraph 3",
+    ].join("\n");
+
+    const result = await run(["wp", "comment", "123", body, "--json"], env, {});
+
+    expect(result.exitCode).toBe(0);
+    const tag = '<mention class="mention" data-id="15" data-type="user" data-text="@Jane Doe">@Jane Doe</mention>';
+    expect(sent).toEqual([
+      {
+        comment: {
+          raw: [
+            "Unclosed `backtick in paragraph 1",
+            "",
+            `Ping ${tag}, \\\`${tag}\\\`, and \\\\${tag}`,
+            "",
+            "Another `backtick in paragraph 3",
+          ].join("\n"),
+        },
+      },
     ]);
   });
 
@@ -648,6 +677,16 @@ describe("wp comment-edit mention resolution", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatch(/^\[USAGE_ERROR\]/);
   });
+
+  test("rejects empty @{} in comment-edit locally before any network request", async () => {
+    const { env } = await makeRoom({ project: undefined });
+    mockPool();
+
+    const result = await run(["wp", "comment-edit", "1480", "Ping @{}"], env, {});
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toMatch(/^\[USAGE_ERROR\]/);
+  });
 });
 
 describe("wp create and wp update --description mention resolution", () => {
@@ -765,8 +804,7 @@ describe("wp create and wp update --description mention resolution", () => {
     };
     pool
       .intercept({ path: "/api/v3/work_packages/123", method: "GET" })
-      .reply(200, wpBody)
-      .times(2);
+      .reply(200, wpBody);
     pool
       .intercept({ path: "/api/v3/work_packages/123", method: "PATCH" })
       .reply((call) => {
@@ -789,6 +827,7 @@ describe("wp create and wp update --description mention resolution", () => {
       raw: 'Handed off to <mention class="mention" data-id="15" data-type="user" data-text="@Jane Doe">@Jane Doe</mention>',
     });
 
+    // Empty @{} must fail locally with zero HTTP calls (no second GET mocked).
     const bad = await run(
       ["wp", "update", "123", "--description", "Ping @{}"],
       env,

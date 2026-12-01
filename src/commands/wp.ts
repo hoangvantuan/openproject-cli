@@ -29,7 +29,7 @@ import {
   type CollectionRuntime,
 } from "../core/define.js";
 import { flattenHalRecord, isFlatLink, toFormattable } from "../core/hal.js";
-import { resolveMentions } from "../core/mentions.js";
+import { resolveMentions, validateMentionSyntax } from "../core/mentions.js";
 import {
   apiDelete,
   apiDeleteRaw,
@@ -2474,6 +2474,9 @@ async function resolveNamedValues(
     readonly projectId?: number | undefined;
   } = {},
 ): Promise<{ payload: Record<string, unknown>; refs: Array<ResolvedAttribute> }> {
+  if (options.description !== undefined) {
+    validateMentionSyntax(options.description);
+  }
   const refs: Array<ResolvedAttribute> = [];
   const links: Record<string, LinkValue> = {};
   await resolveLinkOption(
@@ -3204,6 +3207,9 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       }
       refuseTwoPlacements(options);
       refuseEmptyValues(options, "create");
+      if (options.description !== undefined) {
+        validateMentionSyntax(options.description);
+      }
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
@@ -3311,6 +3317,9 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       }
       refuseTwoPlacements(options);
       refuseEmptyValues(options, "update");
+      if (options.description !== undefined) {
+        validateMentionSyntax(options.description);
+      }
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
@@ -3633,6 +3642,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       project?: string;
     }) => {
       requireWpId(reference);
+      validateMentionSyntax(text);
       // Writing: --fields misuse is refused before the comment exists, so
       // a caller who fixes the flag and retries cannot post it twice.
       selectedFields(options.fields, ACTIVITY_ROW_SHAPE);
@@ -3716,6 +3726,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
           "an edit cannot blank a comment; the API has no comment delete either.",
         );
       }
+      validateMentionSyntax(text);
       // Writing: --fields misuse is refused before the comment changes.
       selectedFields(options.fields, ACTIVITY_ROW_SHAPE);
       const profile = await openProfile(runtime, options);
