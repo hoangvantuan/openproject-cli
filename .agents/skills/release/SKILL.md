@@ -41,7 +41,22 @@ Present the release plan and wait for explicit approval on the exact version `vX
 
 **Done when:** the user explicitly approves `vX.Y.Z`.
 
-## 3. Bump, verify, commit, and tag
+## 3. Update release docs
+
+Every release maintains three files, committed together with the version bump:
+
+- **`CHANGELOG.md`** — move `## [Unreleased]` items into `## [<X.Y.Z>] - <YYYY-MM-DD>`, add any missing user-facing change from the unreleased commits under `Added` / `Changed` / `Fixed` / `Removed` with `(#<issue>, PR #<pr>)`, leave an empty `## [Unreleased]`, and update the compare links at the bottom.
+- **`README.md`** — every new or changed command, flag, syntax, requirement, or install step from this release is documented; nothing removed in this release is still described.
+- **`AGENTS.md`** — pointers still match the repo: new or moved agent docs (`docs/agents/`, `docs/adr/`, `docs/wiki/`, `CODING_STANDARDS.md`, skills) are listed, and stale pointers are removed.
+
+```sh
+git log "v<prev>..HEAD" --oneline
+git diff --stat "v<prev>..HEAD" -- src skills docs
+```
+
+**Done when:** `CHANGELOG.md` has a dated `<X.Y.Z>` section covering every user-facing commit since `v<prev>`, and `README.md` and `AGENTS.md` have been checked against that list (edited, or confirmed current).
+
+## 4. Bump, verify, commit, and tag
 
 ```sh
 npm version <X.Y.Z> --no-git-tag-version
@@ -49,19 +64,19 @@ git diff
 npm run lint && npm test
 ```
 
-- `--no-git-tag-version` updates `package.json` and `package-lock.json` together while leaving `package-lock.json`'s `"name": "op-cli"` intact; confirm `git diff` touches only version fields.
+- `--no-git-tag-version` updates `package.json` and `package-lock.json` together while leaving `package-lock.json`'s `"name": "op-cli"` intact; confirm `git diff` touches only version fields plus the step 3 docs.
 - If write paths changed and a disposable OpenProject test instance is available, run `scripts/smoke.sh` (see `README.md`); otherwise record live smoke tests as skipped.
 - Commit and create an annotated tag on `main`:
 
 ```sh
-git add package.json package-lock.json
+git add package.json package-lock.json CHANGELOG.md README.md AGENTS.md
 git commit -m "chore: release <X.Y.Z>"
 git tag -a "v<X.Y.Z>" -m "Release v<X.Y.Z>: <short summary>"
 ```
 
 **Done when:** `npm run lint && npm test` is green on the bumped version, `chore: release <X.Y.Z>` is at `HEAD` on `main`, and annotated tag `v<X.Y.Z>` points to it.
 
-## 4. Push and watch npm publish
+## 5. Push and watch npm publish
 
 ```sh
 git push origin main
@@ -79,27 +94,22 @@ Create the GitHub Release only after `release.yml` finishes green. On failure, s
 
 **Done when:** `release.yml` reports `success` for tag `v<X.Y.Z>`.
 
-## 5. Create GitHub Release
+## 6. Create GitHub Release
 
-Match the repository's release-note convention (`gh release view <prev-tag>` for reference):
+The release body is the `## [<X.Y.Z>]` section of `CHANGELOG.md` (single source; do not write separate notes).
 - **Title:** `v<X.Y.Z> — <Concise Theme>`
-- **Body:** `## Highlights since \`v<prev>\`` with one `### <Feature> (#<issue> / PR #<pr>)` section per notable change, listing concrete user-facing behavior, commands, and flags.
 
 ```sh
-gh release create "v<X.Y.Z>" \
+awk '/^## \[<X.Y.Z>\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > /tmp/notes-<X.Y.Z>.md
+gh release create "v<X.Y.Z>" --verify-tag \
   --title "v<X.Y.Z> — <Concise Theme>" \
-  --notes-file - <<'EOF'
-## Highlights since `v<prev>`
-
-### <Feature> (#<issue> / PR #<pr>)
-
-- ...
-EOF
+  --notes-file /tmp/notes-<X.Y.Z>.md
+rm /tmp/notes-<X.Y.Z>.md
 ```
 
 **Done when:** `gh release view v<X.Y.Z>` returns the live release URL.
 
-## 6. Post-release verification
+## 7. Post-release verification
 
 Confirm every published surface agrees on `<X.Y.Z>` and check for skill drift:
 

@@ -1,0 +1,131 @@
+# Changelog
+
+All notable user-facing changes to `@tuanhv/op-cli` are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project uses [Semantic Versioning](https://semver.org/) (0.x: minor
+releases may change the command surface).
+
+Each release's GitHub Release notes are taken from its section below.
+After upgrading, refresh any separately installed copy of the companion skill
+(`skills/op-cli/`); npm upgrades do not update it.
+
+## [Unreleased]
+
+## [0.6.0] - 2026-12-01
+
+### Added
+- Inline mentions: `@{<name|id|me>}` in `wp comment`, `wp comment-edit`,
+  `wp create --description` (including `--stdin`), and
+  `wp update --description` becomes an OpenProject `<mention>` for a user or
+  group, so the mentioned person is notified (#71, PR #73).
+- Companion skill: `skills/op-cli/REPORTING.md` tells an agent when and how to
+  report an op-cli bug or coverage gap as a GitHub issue, with redaction,
+  duplicate search, and explicit user approval before filing (PR #72).
+
+### Changed
+- Mention syntax is validated locally before any network call; unknown,
+  ambiguous, placeholder, or empty mentions fail with `USAGE_ERROR` before
+  writing. Inline code, fenced code blocks, escaped `\@{...}`, and bare
+  `@word` stay plain text. Decision recorded in
+  `docs/adr/0006-inline-mention-syntax.md`.
+
+## [0.5.0] - 2026-11-16
+
+### Added
+- `op-cli query` lifecycle for saved and default work package queries:
+  `list`, `get`, `run`, `star`, `unstar`, `create`, `update`, `delete --yes`,
+  with project, `--global`, and `--all-projects` resolution by id, exact name,
+  or `default` (#62–#66, PR #67).
+- `op-cli project version create <reference> <name>` (also under
+  `workspace version create`) with `--status`, `--sharing`, `--start`,
+  `--end`, `--description` (#60, PR #68).
+- `wp create --no-watch` and per-item `"watch"` in `wp create --stdin`
+  (#61, PR #69).
+- `CODING_STANDARDS.md` and `docs/wiki/` decision logs (PR #70).
+
+### Fixed
+- Scalar-array handling in HAL records (`timestamps: ["PT0S"]`) and local
+  `--limit` capping when OpenProject ignores `pageSize` on `/api/v3/queries`.
+
+## [0.4.0] - 2026-10-30
+
+### Added
+- OpenProject 17 sprints and backlog buckets: `meta sprints`, `meta buckets`,
+  `project sprints`, `project buckets`, `--sprint` / `--bucket` on
+  `wp create` / `wp update` / `--stdin`, and `wp list --sprint`, `--bucket`,
+  `--backlog-inbox` (#46, #47).
+- `--observed-in <name|id>`; versions are written through
+  `_links.targetVersions` when the schema exposes it (#56).
+- `--workspace` wherever `--project` is accepted, and `op-cli workspace` as a
+  synonym of `op-cli project` (#57).
+- `--accountable` on `wp create`, `wp update`, `--stdin`, and `wp list`;
+  scalar flags `--start`, `--due`, `--estimate`, `--remaining`, `--done`,
+  `--story-points`; `wp list --due-before`, `--due-after`, `--overdue`
+  (#45, #48).
+- `wp comment-edit`, `wp comment --internal`, `wp watchers`, `wp watch`,
+  `wp unwatch`, `wp list --watcher`, `wp attachments`, `wp attach`,
+  `wp attachment-download`, `wp list --sort`, `--id`,
+  `--[no-]include-subprojects` (#43, #44, #52–#55).
+
+### Changed
+- `wp update` clears optional link fields when passed `""` (#49).
+- HTTP 403 maps to `PERMISSION_DENIED` (exit 8) instead of `AUTH_FAILED`.
+- Project links are followed under `/api/v3/workspaces/{id}/...` with
+  fallback to `/api/v3/projects/{id}/...`.
+
+## [0.3.1] - 2026-10-27
+
+### Fixed
+- `wp create` / `wp update --field` write Formattable custom fields as
+  `{ raw }`; clearing sends `{ raw: "" }`. A repeated `--field` on the same
+  field is `USAGE_ERROR`.
+
+## [0.3.0] - 2026-10-13
+
+### Added
+- Notification inbox: `notification list`, `get`, `read`, `unread`, with
+  filters by project, reason, read state, and work package; per-ID results
+  for read/unread writes.
+- Existing-project mode for `scripts/smoke.sh` (`OP_CLI_SMOKE_PROJECT`).
+
+## [0.2.2] - 2026-10-06
+
+### Fixed
+- `auth login` aborts cleanly at the API key prompt.
+
+## [0.2.1] - 2026-08-24
+
+### Fixed
+- `op-cli update` no longer misroutes npm installs on a Homebrew-built Node.
+
+## [0.2.0] - 2026-08-24
+
+### Added
+- `op-cli update` self-update command and an opt-out version notice (#38).
+- Subject search, created-after windows, closed `--to` periods, and `wp move`.
+- Change details in `wp history` (#40); `meta --profile`.
+
+### Changed
+- `--project` accepts a name or an id (#34); `time log` requires
+  `--activity` (#35); `wp delete` warns about descendant cascade (#36).
+
+### Fixed
+- Quiet exit on `EPIPE` instead of a stack trace (#37).
+
+## [0.1.1] - 2026-08-24
+
+First tagged release (0.1.0 was published to npm without a tag): resolving
+CLI for projects, work packages, time entries, and instance metadata, with
+stable `[CODE]` error markers. Adds `project member add` / `remove`, and
+`--description` and `--parent` on `wp create` / `wp update` (#33).
+
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/hoangvantuan/openproject-cli/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.2.2...v0.3.0
+[0.2.2]: https://github.com/hoangvantuan/openproject-cli/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/hoangvantuan/openproject-cli/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/hoangvantuan/openproject-cli/releases/tag/v0.1.1

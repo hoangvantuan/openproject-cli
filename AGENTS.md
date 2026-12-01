@@ -21,3 +21,7 @@ See `CODING_STANDARDS.md`.
 ### Wiki
 
 Historical decisions and API notes live in `docs/wiki/index.md`.
+
+### Release
+
+Ship releases with the `release` skill (`.agents/skills/release/SKILL.md`). Every release updates `CHANGELOG.md`, `README.md`, and `AGENTS.md` in the release commit; `CHANGELOG.md` is the source for GitHub Release notes.

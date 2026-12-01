@@ -205,6 +205,11 @@ npm Trusted Publishers entry points at `.github/workflows/release.yml`,
 pushing a `v*` tag has GitHub Actions publish with a short-lived OIDC token
 and provenance; no npm token is stored anywhere.
 
+## Changelog
+
+User-facing changes per release are listed in `CHANGELOG.md`. After
+upgrading, copy `skills/op-cli/` again if your release changed it.
+
 ## License
 MIT; see the LICENSE file. See the NOTICE file for the trademark
 statement.
