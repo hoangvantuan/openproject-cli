@@ -12,17 +12,19 @@ numeric; use each command's help to distinguish them. Run any command below with
 
 ## Boundary (read first)
 
-- If the CLI lacks a command for what you need, stop and report that gap to
-  the user. Do not fall back to `curl`, hand-built HTTP calls, or reads of
-  `credentials.json`; there is no passthrough by design.
+- If the CLI lacks a command or flag for what you need, stop and report that
+  gap to the user. Never fall back to `curl`, hand-built HTTP calls, or reads
+  of `credentials.json`; there is no escape hatch by design. To file a GitHub
+  issue for a coverage gap (outside deliberate omissions such as `user delete`
+  or escape hatches) or a CLI bug, follow [REPORTING.md](REPORTING.md).
 - Deletions need an explicit `--yes`: `wp delete <id> --yes`,
   `time delete <id> --yes`, `project delete <reference> --yes`,
   `query delete <reference> --yes`. They are
   irreversible; never work around a refused deletion through another
   route. Deleting a work package cascades on the server: its descendants
   are deleted with it, and `wp delete` names the descendant count in both
-  its refusal and its confirmation. There is no `user delete`; report
-  that gap instead of improvising.
+  its refusal and its confirmation. There is no `user delete` by design;
+  report that refusal to the user instead of improvising.
 - Conventions that are easy to guess wrong:
   - OpenProject 17 calls projects workspaces. `--workspace` is an alias of
     `--project` on every command that takes it (both may name the same project,
@@ -324,8 +326,8 @@ Codes are a closed set with stable exit codes, 0 through 8.
 |---|---|---|
 | USAGE_ERROR | 1 | fix flags or arguments; run the command again with `--help` |
 | PROFILE_NOT_FOUND | 1 | run `op-cli auth login`; env vars alone also work |
-| API_ERROR | 2 | read the message: a rejected write needs different values, a failed request may be worth retrying |
-| INTERNAL_ERROR | 2 | on reads, retry once; after writes, inspect outcomes and verify state first; report persistent failures |
+| API_ERROR | 2 | read the message: a rejected write needs different values, a failed request may be worth retrying; if valid flags trigger a CLI payload or OpenProject compatibility bug, follow [REPORTING.md](REPORTING.md) |
+| INTERNAL_ERROR | 2 | on reads, retry once; after writes, inspect outcomes and verify state first; for persistent failures, follow [REPORTING.md](REPORTING.md) |
 | AUTH_FAILED | 3 | the API key was rejected; run `op-cli auth login` |
 | NOT_FOUND | 4 | check the id; run `op-cli meta refresh` if names changed recently |
 | CONFLICT | 5 | someone edited the same work package; re-read, merge, retry |

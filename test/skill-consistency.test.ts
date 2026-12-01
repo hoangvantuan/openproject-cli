@@ -1,5 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { access, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 
 import { expect, test } from "vitest";
 
@@ -7,6 +7,7 @@ import { ERROR_CATALOGUE } from "../src/core/errors.js";
 import { run } from "../src/run.js";
 
 const SKILL_PATH = join("skills", "op-cli", "SKILL.md");
+const REPORTING_PATH = join("skills", "op-cli", "REPORTING.md");
 
 /**
  * One problem found in the skill. The checker never throws: callers get
@@ -74,6 +75,13 @@ function positionalCount(help: string): number {
 /** One op-cli invocation, pipeline stages already split off. */
 async function checkCommand(line: string): Promise<Array<Problem>> {
   const tokens = line.split(/\s+/).slice(1);
+  // Root-level `--version` is handled directly before subcommand dispatch.
+  if (tokens.length === 1 && tokens[0] === "--version") {
+    const result = await run(["--version"], {}, {});
+    return result.exitCode === 0 && result.stderr === ""
+      ? []
+      : [{ line, detail: "root --version failed" }];
+  }
   // The command path is the longest dash-free prefix that answers
   // --help: a flag would also exit 0 while meaning nothing as a path.
   let depth = 0;
@@ -123,6 +131,14 @@ async function checkCommand(line: string): Promise<Array<Problem>> {
   return problems;
 }
 
+/** `op-cli ...` stages inside a shell line (other pipeline stages are shell). */
+function opCliStages(line: string): Array<string> {
+  return line
+    .split("|")
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith("op-cli "));
+}
+
 async function checkLine(line: string): Promise<Array<Problem>> {
   if (line.startsWith("export ")) {
     const knownExports = [
@@ -133,11 +149,7 @@ async function checkLine(line: string): Promise<Array<Problem>> {
       ? []
       : [{ line, detail: `unknown export: ${line}` }];
   }
-  // A pipeline is validated on its op-cli stages; other stages are shell.
-  const commands = line
-    .split("|")
-    .map((part) => part.trim())
-    .filter((part) => part.startsWith("op-cli "));
+  const commands = opCliStages(line);
   if (commands.length === 0) {
     return [{ line, detail: "not an op-cli command" }];
   }
@@ -192,4 +204,110 @@ test("the SKILL.md error table matches the error catalogue", async () => {
   expect(rows).toEqual(catalogue);
   const highest = Math.max(...catalogue.values());
   expect(content).toContain(`exit codes, 0 through ${String(highest)}.`);
+});
+
+/** Relative markdown link targets inside a skill doc (ignoring URLs and anchors). */
+function relativeLinks(content: string): Array<string> {
+  const targets: Array<string> = [];
+  for (const match of content.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
+    const raw = (match[1] as string).trim();
+    if (
+      raw === ""
+      || raw.startsWith("#")
+      || /^(?:https?|mailto):/i.test(raw)
+    ) {
+      continue;
+    }
+    const target = raw.split("#")[0] ?? "";
+    if (target !== "") {
+      targets.push(target);
+    }
+  }
+  return targets;
+}
+
+async function missingRelativeLinks(
+  content: string,
+  baseDir: string,
+): Promise<Array<string>> {
+  const missing: Array<string> = [];
+  for (const target of relativeLinks(content)) {
+    try {
+      await access(join(baseDir, target));
+    } catch {
+      missing.push(target);
+    }
+  }
+  return missing;
+}
+
+test("relative markdown links in SKILL.md point to existing files", async () => {
+  const content = await readFile(SKILL_PATH, "utf8");
+  const links = relativeLinks(content);
+  expect(links).toContain("REPORTING.md");
+  expect(await missingRelativeLinks(content, dirname(SKILL_PATH))).toEqual([]);
+});
+
+test("the link checker catches a broken relative markdown link", async () => {
+  const missing = await missingRelativeLinks(
+    "See [Broken](DOES_NOT_EXIST.md#section) for details.",
+    dirname(SKILL_PATH),
+  );
+  expect(missing).toEqual(["DOES_NOT_EXIST.md"]);
+});
+
+/**
+ * Concrete `op-cli ...` invocations in a companion doc (from ```sh blocks and
+ * inline code outside fenced blocks).
+ */
+function companionOpCliCommands(content: string): Array<string> {
+  const found = new Set<string>();
+  for (const line of shellLines(content)) {
+    for (const stage of opCliStages(line)) {
+      found.add(stage);
+    }
+  }
+  let insideFence = false;
+  for (const raw of content.split("\n")) {
+    if (raw.trim().startsWith("```")) {
+      insideFence = !insideFence;
+      continue;
+    }
+    if (insideFence) {
+      continue;
+    }
+    for (const match of raw.matchAll(/`(op-cli [^`]+)`/g)) {
+      const cmd = (match[1] as string).trim();
+      const firstArg = cmd.split(/\s+/)[1] ?? "";
+      if (firstArg !== "" && !firstArg.startsWith("<") && firstArg !== "...") {
+        found.add(cmd);
+      }
+    }
+  }
+  return [...found];
+}
+
+async function checkCompanionDoc(content: string): Promise<Array<Problem>> {
+  const problems: Array<Problem> = [];
+  for (const command of companionOpCliCommands(content)) {
+    problems.push(...(await checkCommand(command)));
+  }
+  return problems;
+}
+
+test("every op-cli command mentioned in REPORTING.md exists", async () => {
+  const content = await readFile(REPORTING_PATH, "utf8");
+  const commands = companionOpCliCommands(content);
+  expect(commands).toContain("op-cli --version");
+  expect(commands).toContain("op-cli doctor --json");
+  expect(await checkCompanionDoc(content)).toEqual([]);
+});
+
+test("the companion checker catches a fabricated command and flag", async () => {
+  const content = await readFile(REPORTING_PATH, "utf8");
+  const mutated =
+    `${content}\nRun \`op-cli bogus list\`.\n\`\`\`sh\nop-cli doctor --nonexistent\n\`\`\`\n`;
+  const details = (await checkCompanionDoc(mutated)).map((problem) => problem.detail);
+  expect(details).toContain("unknown command: bogus");
+  expect(details).toContain("unknown flag --nonexistent for doctor");
 });
