@@ -29,6 +29,7 @@ import {
   type CollectionRuntime,
 } from "../core/define.js";
 import { flattenHalRecord, isFlatLink, toFormattable } from "../core/hal.js";
+import { resolveMentions } from "../core/mentions.js";
 import {
   apiDelete,
   apiDeleteRaw,
@@ -556,6 +557,100 @@ function membersSource(
   );
 }
 
+/**
+ * Resolve inline `@{<name|id|me>}` mentions in a work package comment or
+ * description. Project discovery (`inferProject`) runs only if a mention
+ * actually needs project members and neither `--project` nor a default
+ * project is active.
+ */
+async function resolveWpMentions(
+  runtime: WpRuntime,
+  profile: ActiveProfile,
+  text: string,
+  options: {
+    readonly memo?: ResolutionMemo | undefined;
+    readonly inferProject?: (() => Promise<number | undefined>) | undefined;
+  } = {},
+): Promise<string> {
+  let scoped: ActiveProfile | undefined;
+  const scopedProfile = async (): Promise<ActiveProfile> => {
+    if (scoped !== undefined) {
+      return scoped;
+    }
+    if (profile.project !== undefined) {
+      scoped = profile;
+      return scoped;
+    }
+    const inferred = await options.inferProject?.();
+    if (inferred === undefined) {
+      throw new OpCliError(
+        "USAGE_ERROR",
+        "mention needs a project to look names up in.",
+        "pass --project <name-or-id> (or --workspace) or set a default project on the profile.",
+      );
+    }
+    scoped = { ...profile, project: inferred };
+    return scoped;
+  };
+
+  return resolveMentions(text, {
+    resolveMe: () => (options.memo === undefined
+      ? authenticate(profile.instanceUrl, profile.apiKey)
+      : options.memo.meUser()),
+    loadMembers: async () => {
+      const target = await scopedProfile();
+      const vocabulary = options.memo !== undefined && target.project === profile.project
+        ? await options.memo.vocabulary()
+        : await loadProjectVocabulary(runtime.env, target);
+      return vocabulary.members;
+    },
+    refreshMembers: async () => {
+      const target = await scopedProfile();
+      options.memo?.invalidate();
+      const vocabulary = await refreshProjectVocabulary(
+        runtime.env,
+        target,
+        Number(target.project),
+      );
+      return vocabulary.members;
+    },
+  });
+}
+
+async function projectIdOfWorkPackage(
+  profile: ActiveProfile,
+  reference: string,
+): Promise<number | undefined> {
+  const wp = await apiGet(
+    profile.instanceUrl,
+    profile.apiKey,
+    `/api/v3/work_packages/${reference}`,
+  );
+  const links = (wp as { _links?: Record<string, LinkValue> })._links;
+  return typeIdOf(links?.project);
+}
+
+async function projectIdOfActivity(
+  profile: ActiveProfile,
+  rawActivity: unknown,
+): Promise<number | undefined> {
+  const activity = rawActivity as {
+    readonly _embedded?: {
+      readonly workPackage?: { readonly _links?: Record<string, LinkValue> };
+    };
+    readonly _links?: Record<string, LinkValue>;
+  };
+  const embeddedProject = typeIdOf(activity._embedded?.workPackage?._links?.project);
+  if (embeddedProject !== undefined) {
+    return embeddedProject;
+  }
+  const wpId = typeIdOf(activity._links?.workPackage);
+  if (wpId === undefined) {
+    return undefined;
+  }
+  return projectIdOfWorkPackage(profile, String(wpId));
+}
+
 // ---------------------------------------------------------------------------
 // wp create
 
@@ -636,6 +731,7 @@ interface ResolutionMemo {
   readonly metadata: () => Promise<StoredMetadata>;
   readonly vocabulary: () => Promise<ProjectVocabulary>;
   readonly me: () => Promise<number>;
+  readonly meUser: () => Promise<{ readonly id: number; readonly name: string }>;
   readonly invalidate: () => void;
 }
 
@@ -645,7 +741,7 @@ function newResolutionMemo(
 ): ResolutionMemo {
   let metadata: Promise<StoredMetadata> | undefined;
   let vocabulary: Promise<ProjectVocabulary> | undefined;
-  let me: Promise<number> | undefined;
+  let meUser: Promise<{ readonly id: number; readonly name: string }> | undefined;
   // A rejected load clears its slot so one failing item cannot poison
   // the shared promise for every later item.
   const guarded = async <T>(build: () => Promise<T>, clear: () => void): Promise<T> => {
@@ -655,6 +751,15 @@ function newResolutionMemo(
       clear();
       throw error;
     }
+  };
+  const getMeUser = (): Promise<{ readonly id: number; readonly name: string }> => {
+    meUser ??= guarded(
+      () => authenticate(profile.instanceUrl, profile.apiKey),
+      () => {
+        meUser = undefined;
+      },
+    );
+    return meUser;
   };
   return {
     metadata: () => {
@@ -672,19 +777,12 @@ function newResolutionMemo(
       );
       return vocabulary;
     },
-    me: () => {
-      me ??= guarded(
-        () => authenticate(profile.instanceUrl, profile.apiKey).then((user) => user.id),
-        () => {
-          me = undefined;
-        },
-      );
-      return me;
-    },
+    me: () => getMeUser().then((user) => user.id),
+    meUser: getMeUser,
     invalidate: () => {
       metadata = undefined;
       vocabulary = undefined;
-      me = undefined;
+      meUser = undefined;
     },
   };
 }
@@ -2498,7 +2596,9 @@ async function resolveNamedValues(
   // Description is a Formattable on the wire: OpenProject drops a plain
   // string silently, so it always travels as its raw property (#22).
   if (options.description !== undefined) {
-    payload.description = { raw: options.description };
+    payload.description = {
+      raw: await resolveWpMentions(runtime, profile, options.description, { memo }),
+    };
   }
   applyScalars(payload, options);
   const groups = new Map<string, {
@@ -3058,7 +3158,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       "backlog bucket of the project, by name or id; not with --sprint",
     )
     .option("--parent <id-or-subject>", "parent work package, by id or exact subject")
-    .option("--description <text>", "markdown description of the work package")
+    .option(
+      "--description <text>",
+      "markdown description of the work package; use @{<name|id|me>} for mentions (bare @word stays plain text)",
+    )
     .option("--start <date>", "start date, YYYY-MM-DD")
     .option("--due <date>", "due date, YYYY-MM-DD")
     .option("--estimate <duration>", "estimated time such as 4h, 1h30m, or PT4H")
@@ -3169,7 +3272,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       'backlog bucket of the project, by name or id; "" clears; not with --sprint',
     )
     .option("--parent <id-or-subject>", 're-parent under this work package, by id or exact subject; "" clears')
-    .option("--description <text>", "new markdown description of the work package")
+    .option(
+      "--description <text>",
+      "new markdown description of the work package; use @{<name|id|me>} for mentions (bare @word stays plain text)",
+    )
     .option("--start <date>", 'start date, YYYY-MM-DD; "" clears')
     .option("--due <date>", 'due date, YYYY-MM-DD; "" clears')
     .option("--estimate <duration>", 'estimated time such as 4h, 1h30m, or PT4H; "" clears')
@@ -3510,7 +3616,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
   wp.command("comment")
     .description("Add a comment to one work package")
     .argument("<id>")
-    .argument("<text>", "markdown body of the comment")
+    .argument(
+      "<text>",
+      "markdown body of the comment; use @{<name|id|me>} to mention a user or group (bare @word stays plain text)",
+    )
     .option("--internal", "post an internal comment, visible only to users who may see internal comments")
     .option(recordOptions.json, "emit a flat JSON record")
     .option(recordOptions.fields, "comma-separated columns to show")
@@ -3528,11 +3637,14 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       // a caller who fixes the flag and retries cannot post it twice.
       selectedFields(options.fields, ACTIVITY_ROW_SHAPE);
       const profile = await openProfile(runtime, options);
+      const resolvedText = await resolveWpMentions(runtime, profile, text, {
+        inferProject: () => projectIdOfWorkPackage(profile, reference),
+      });
       // The key is sent only with the flag: an instance without the
       // internal_comments feature then sees exactly the public request.
       const body = options.internal === true
-        ? { comment: { raw: text }, internal: true }
-        : { comment: { raw: text } };
+        ? { comment: { raw: resolvedText }, internal: true }
+        : { comment: { raw: resolvedText } };
       const response = await unknownIfUnfinished(
         () => apiPostRaw(
           profile.instanceUrl,
@@ -3573,13 +3685,17 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       "Edit an existing comment by activity id (see `wp comments`); API v3 has no comment delete",
     )
     .argument("<activity-id>", "id of the comment, as listed by `wp comments`")
-    .argument("<text>", "new markdown body of the comment")
+    .argument(
+      "<text>",
+      "new markdown body of the comment; use @{<name|id|me>} to mention a user or group (bare @word stays plain text)",
+    )
     .option(recordOptions.json, "emit a flat JSON record")
     .option(recordOptions.fields, "comma-separated columns to show")
     .option(recordOptions.profile, "use this profile for this command only")
-    // An activity id is global, so the project never matters here; the flag
-    // stays so a call copied from `wp comment` is not refused.
-    .option(recordOptions.project, "accepted and ignored: activity ids are global")
+    .option(
+      recordOptions.project,
+      "override the profile default project when resolving @{...} mentions",
+    )
     .action(async (activityId: string, text: string, options: {
       json?: boolean;
       fields?: string;
@@ -3604,9 +3720,8 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       selectedFields(options.fields, ACTIVITY_ROW_SHAPE);
       const profile = await openProfile(runtime, options);
       const path = `/api/v3/activities/${activityId}`;
-      const current = activityRow(
-        await apiGet(profile.instanceUrl, profile.apiKey, path),
-      );
+      const rawActivity = await apiGet(profile.instanceUrl, profile.apiKey, path);
+      const current = activityRow(rawActivity);
       if (current.kind !== "Comment" || current.comment === "") {
         throw new OpCliError(
           "USAGE_ERROR",
@@ -3614,6 +3729,9 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
           "only entries listed by `wp comments` can be edited.",
         );
       }
+      const resolvedText = await resolveWpMentions(runtime, profile, text, {
+        inferProject: () => projectIdOfActivity(profile, rawActivity),
+      });
       let updated: Record<string, unknown>;
       try {
         // PATCH takes the comment as a plain string; the {raw} object the
@@ -3623,7 +3741,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
             profile.instanceUrl,
             profile.apiKey,
             path,
-            { comment: text },
+            { comment: resolvedText },
           ),
           COMMENT_EDIT_WRITE(activityId),
         );
