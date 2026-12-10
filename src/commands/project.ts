@@ -171,7 +171,7 @@ async function walkPrincipals(
   return entries;
 }
 
-/** Every role of the instance; the API names them `title`. */
+/** Every role of the instance; the API names them `name` (RoleModel). */
 async function walkRoles(
   getPage: GetPage,
 ): Promise<ReadonlyArray<NamedEntry<number>>> {
@@ -180,8 +180,8 @@ async function walkRoles(
     getPage,
     withPageSize(ROLES_COLLECTION, DEFAULT_PAGE_SIZE),
   )) {
-    if (typeof element.id === "number" && typeof element.title === "string") {
-      entries.push({ name: element.title, owner: "role", value: element.id });
+    if (typeof element.id === "number" && typeof element.name === "string") {
+      entries.push({ name: element.name, owner: "role", value: element.id });
     }
   }
   return entries;
@@ -209,7 +209,7 @@ async function resolvePrincipalId(
   );
 }
 
-/** Membership roles, each by title or id; one walk serves them all. */
+/** Membership roles, each by name or id; one walk serves them all. */
 async function resolveRoleIds(
   profile: ActiveProfile,
   raws: ReadonlyArray<string>,
@@ -892,7 +892,7 @@ export function registerProjectCommands(
     .description("Grant one principal a membership with one or more roles")
     .argument("<reference>", "project, by id, identifier, or name")
     .argument("<principal>", "user or group, by name, id, or me")
-    .argument("<role...>", "role or roles, by title or id")
+    .argument("<role...>", "role or roles, by name or id")
     .option("--json", "emit a flat JSON record")
     .option("--fields <list>", "comma-separated fields to show")
     .option("--profile <name>", "use this profile for this command only")
