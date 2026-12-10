@@ -237,6 +237,35 @@ describe("placeholder-user get", () => {
     expect(result.stderr).toContain("placeholder user 99 was not found");
   });
 
+  // A Community instance has no placeholder user to name: the name miss
+  // is the missing feature, for every verb that takes a name.
+  test.each([
+    [["get", "Akolyth"]],
+    [["update", "Akolyth", "--name", "Renamed"]],
+    [["delete", "Akolyth", "--confirm", "Akolyth"]],
+  ])("a name on an instance without placeholder_users is FEATURE_UNAVAILABLE: %j", async (args) => {
+    const calls = installApi([
+      { path: PRINCIPALS_PAGE, body: collection([{ _type: "User", id: 15, name: "Alice Example", login: "alice", _links: {} }]) },
+      { path: CONFIGURATION, body: NOT_OFFERED },
+    ]);
+    const result = await op(["placeholder-user", ...args]);
+    expect(result.exitCode).toBe(9);
+    expect(result.stderr).toContain(
+      "[FEATURE_UNAVAILABLE] The instance does not offer Placeholder users: /api/v3/configuration does not list placeholder_users.",
+    );
+    expect(calls.every((call) => call.method === "GET")).toBe(true);
+  });
+
+  test("a name miss on an instance offering the feature stays a name miss", async () => {
+    installApi([
+      { path: PRINCIPALS_PAGE, body: PRINCIPALS },
+      { path: CONFIGURATION, body: OFFERED },
+    ]);
+    const result = await op(["placeholder-user", "get", "Akolith"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('placeholder user "Akolith" not found');
+  });
+
   test("a 404 on an instance without placeholder_users is FEATURE_UNAVAILABLE", async () => {
     installApi([
       { path: "/api/v3/placeholder_users/27", status: 404, body: NOT_FOUND },

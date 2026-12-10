@@ -10,12 +10,18 @@ import {
   type CollectionColumn,
 } from "../core/define.js";
 import { OpCliError, UNKNOWN_OUTCOME, writeOnce } from "../core/errors.js";
-import { rewordIfNotOffered, type Feature } from "../core/feature.js";
+import {
+  CONFIGURATION_PATH,
+  featureUnavailable,
+  offeredFeatures,
+  rewordIfNotOffered,
+  type KeyedFeature,
+} from "../core/feature.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiDeleteRaw, apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { collectionTotal } from "../core/paginate.js";
-import { plural } from "../core/plural.js";
+import { joinAnd, plural } from "../core/plural.js";
 import {
   PLACEHOLDER_USERS_COLLECTION,
   resolveGroupRef,
@@ -26,7 +32,11 @@ import { isIdForm } from "../context/resolve.js";
 import type { GroupRegistrar } from "./wp.js";
 
 /** Placeholder users are an Enterprise feature (ADR-0008). */
-const PLACEHOLDER_USERS: Feature = { name: "Placeholder users", edition: "enterprise" };
+const PLACEHOLDER_USERS: KeyedFeature = {
+  name: "Placeholder users",
+  edition: "enterprise",
+  key: "placeholder_users",
+};
 
 const PLACEHOLDER_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },
@@ -54,7 +64,7 @@ function placeholderPath(id: number | string): string {
  * only when the instance does not list `placeholder_users` (ADR-0008).
  */
 function guarded<T>(getPage: GetPage, path: string, call: () => Promise<T>): Promise<T> {
-  return rewordIfNotOffered(PLACEHOLDER_USERS, "placeholder_users", getPage, path, call);
+  return rewordIfNotOffered(PLACEHOLDER_USERS, getPage, path, call);
 }
 
 /** One placeholder user as read: the raw HAL body and its id and name. */
@@ -65,12 +75,38 @@ interface PlaceholderRead {
 }
 
 /**
+ * The id a placeholder user name resolves to. The principals walk works
+ * on every edition, so a Community instance answers a name with a miss;
+ * that miss is FEATURE_UNAVAILABLE when the instance does not list
+ * `placeholder_users` (ADR-0008), and stands otherwise.
+ */
+async function placeholderIdByName(getPage: GetPage, raw: string): Promise<number> {
+  try {
+    return (await resolvePlaceholderRef(getPage, raw)).id;
+  } catch (error) {
+    if (!(error instanceof OpCliError) || !["USAGE_ERROR", "NOT_FOUND"].includes(error.code)) {
+      throw error;
+    }
+    const offered = await offeredFeatures(getPage);
+    if (offered === undefined || offered.has(PLACEHOLDER_USERS.key)) {
+      throw error;
+    }
+    throw featureUnavailable(
+      PLACEHOLDER_USERS,
+      CONFIGURATION_PATH,
+      undefined,
+      `${CONFIGURATION_PATH} does not list ${PLACEHOLDER_USERS.key}`,
+    );
+  }
+}
+
+/**
  * One placeholder user by id or exact name. An id is read directly; a
  * name costs the principals walk first (resolvePlaceholderRef), then the
  * read.
  */
 async function readPlaceholder(getPage: GetPage, raw: string): Promise<PlaceholderRead> {
-  const id = isIdForm(raw) ? Number(raw) : (await resolvePlaceholderRef(getPage, raw)).id;
+  const id = isIdForm(raw) ? Number(raw) : await placeholderIdByName(getPage, raw);
   const path = placeholderPath(id);
   const body = await guarded(getPage, path, () => readRecord(
     getPage,
@@ -108,16 +144,9 @@ async function deletePreview(getPage: GetPage, read: PlaceholderRead): Promise<s
     ...(assigned === undefined ? [] : [`is assignee of ${plural(assigned, "work package", "work packages")}`]),
     ...(accountable === undefined ? [] : [`is accountable for ${plural(accountable, "work package", "work packages")}`]),
   ];
-  const summary = facts.length === 0 ? "" : `${read.name} ${joinFacts(facts)}. `;
+  const summary = facts.length === 0 ? "" : `${read.name} ${joinAnd(facts)}. `;
   return `${summary}Deleting it removes its memberships and puts "Deleted user" in its place `
     + "on every work package that names it; it cannot be undone.";
-}
-
-/** "a, b and c". */
-function joinFacts(facts: ReadonlyArray<string>): string {
-  return facts.length <= 1
-    ? facts.join("")
-    : `${facts.slice(0, -1).join(", ")} and ${facts[facts.length - 1] ?? ""}`;
 }
 
 /** A placeholder user name: trimmed, and never empty. */

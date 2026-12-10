@@ -87,7 +87,7 @@ export async function userRecordWrite(
   return writeOnce(async () => {
     const response = await attempt();
     if (response.status === 404) {
-      throw featureUnavailable(collection.feature, collection.path);
+      throw featureUnavailable(collection.feature, collection.path, 404);
     }
     return response;
   }, wording);

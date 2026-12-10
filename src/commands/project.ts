@@ -60,12 +60,12 @@ import {
 } from "./versions.js";
 import {
   nonProjectKind,
-  optionalBooleanFlag,
   PROJECT_FIELDS,
   PROJECT_STATUSES,
   PROJECTS_COLLECTION,
   projectLabel,
-  projectStatusLink,
+  projectListFilters,
+  projectUpdatePayload,
   resolveProjectRef,
   type ProjectHit,
   withMovedRetry,
@@ -450,27 +450,7 @@ export function registerProjectCommands(
         }
       }
       const { getPage } = await connect(runtime, options);
-      const filters: Array<WpFilter> = [];
-      if (options.active === true || options.archived === true) {
-        filters.push({
-          name: "active",
-          operator: "=",
-          values: [options.active === true ? "t" : "f"],
-        });
-      }
-      if (options.favorite === true) {
-        filters.push({ name: "favorited", operator: "=", values: ["t"] });
-      }
-      if ((options.parent ?? []).length > 0) {
-        filters.push({ name: "parent_id", operator: "=", values: options.parent ?? [] });
-      }
-      if (options.search !== undefined && options.search !== "") {
-        filters.push({
-          name: "name_and_identifier",
-          operator: "~",
-          values: [options.search],
-        });
-      }
+      const filters = projectListFilters(options);
       // No filter means a bare collection path, not an empty filters
       // parameter: the wire stays readable and mockable.
       // --all sizes pages by the instance's advertised maximum; --limit
@@ -647,24 +627,7 @@ export function registerProjectCommands(
       statusExplanation?: string;
     } & ScopeOptions) => {
       runtime.setJsonMode(options.json === true);
-      const isPublic = optionalBooleanFlag(
-        options.public !== undefined,
-        options.public,
-        "public",
-      );
-      const status = options.status === undefined ? undefined : projectStatusLink(options.status);
-      const touchesSomething = options.name !== undefined
-        || options.description !== undefined
-        || isPublic !== undefined
-        || status !== undefined
-        || options.statusExplanation !== undefined;
-      if (!touchesSomething) {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          "project update needs at least one value to change.",
-          "pass --name, --description, --public true|false, --status, or --status-explanation.",
-        );
-      }
+      const payload = projectUpdatePayload("project", options);
       // Refused before any traffic; a custom field name is checked
       // against the returned record, with the done prefix.
       requireKnownFields(options.fields, PROJECT_FIELDS, CUSTOM_FIELD_NAME);
@@ -674,22 +637,6 @@ export function registerProjectCommands(
         project: parseProjectOverride(options.project),
       });
       const hit = await resolveProjectRef(getPage, reference);
-      const payload: Record<string, unknown> = {};
-      if (options.name !== undefined) {
-        payload.name = options.name;
-      }
-      if (options.description !== undefined) {
-        payload.description = toFormattable(options.description);
-      }
-      if (isPublic !== undefined) {
-        payload.public = isPublic;
-      }
-      if (options.statusExplanation !== undefined) {
-        payload.statusExplanation = toFormattable(options.statusExplanation);
-      }
-      if (status !== undefined) {
-        payload._links = { status };
-      }
       const body = await projectWrite(
         () => apiPatchRaw(
           profile.instanceUrl,

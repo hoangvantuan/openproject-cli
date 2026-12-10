@@ -7,6 +7,7 @@ import {
   requireFeatureBelow,
   rewordIfNotOffered,
   type Feature,
+  type KeyedFeature,
 } from "../src/core/feature.js";
 
 // The seam later commands (W1-W6) declare their collection roots through
@@ -144,7 +145,9 @@ test("below a parent, only NOT_FOUND triggers the parent read", async () => {
 // Live 2026-12-10 (18.0.2, Enterprise): availableFeatures is an array of
 // strings; trimmed here to the keys W6 reads.
 const CONFIGURATION = "/api/v3/configuration";
-const PLACEHOLDER_USERS: Feature = { name: "Placeholder users", edition: "enterprise" };
+const PLACEHOLDER_USERS: KeyedFeature = {
+  name: "Placeholder users", edition: "enterprise", key: "placeholder_users",
+};
 const ONE_PLACEHOLDER = "/api/v3/placeholder_users/5";
 
 function configuration(keys: ReadonlyArray<string>): Record<string, unknown> {
@@ -173,7 +176,7 @@ async function rewordFailure(
   thrown: unknown,
 ): Promise<OpCliError> {
   try {
-    await rewordIfNotOffered(PLACEHOLDER_USERS, "placeholder_users", getPage, ONE_PLACEHOLDER, async () => {
+    await rewordIfNotOffered(PLACEHOLDER_USERS, getPage, ONE_PLACEHOLDER, async () => {
       throw thrown;
     });
   } catch (error) {
@@ -276,7 +279,7 @@ test("an outage or an unfinished request is never reworded and reads nothing mor
 test("a successful read never reads the configuration", async () => {
   const { getPage, seen } = pagesOf({});
   const value = await rewordIfNotOffered(
-    PLACEHOLDER_USERS, "placeholder_users", getPage, ONE_PLACEHOLDER, async () => ({ id: 5 }),
+    PLACEHOLDER_USERS, getPage, ONE_PLACEHOLDER, async () => ({ id: 5 }),
   );
   expect(value).toEqual({ id: 5 });
   expect(seen).toEqual([]);

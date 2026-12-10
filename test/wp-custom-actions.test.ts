@@ -269,20 +269,22 @@ describe("wp custom-action-run", () => {
     expect(recorded.map((call) => call.path)).toEqual([WP_PATH, "/api/v3/custom_actions/94/execute"]);
   });
 
-  test("a name that does not apply to the work package is NOT_FOUND with the ones that do", async () => {
+  // Resolved like every other name (resolveName): a miss is USAGE_ERROR
+  // listing the custom actions that apply, closest first.
+  test("a name that does not apply to the work package is refused with the ones that do", async () => {
     const recorded = installApi([{ path: WP_PATH, body: workPackage(TWO_ACTIONS) }]);
     const result = await op(["wp", "custom-action-run", "42", "Rset"]);
-    expect(result.exitCode).toBe(4);
-    expect(result.stderr).toContain('custom action "Rset" does not apply to work package 42.');
-    expect(result.stderr).toContain("closest first: Reset, Forward to accounting");
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('custom action "Rset" not found. Valid values, closest first: Reset, Forward to accounting.');
+    expect(result.stderr).toContain("op-cli wp custom-actions 42 lists the custom actions that apply");
     expect(recorded).toHaveLength(1);
   });
 
-  test("an id that does not apply to the work package is NOT_FOUND without a write", async () => {
+  test("an id that does not apply to the work package is refused without a write", async () => {
     const recorded = installApi([{ path: WP_PATH, body: workPackage(TWO_ACTIONS) }]);
     const result = await op(["wp", "custom-action-run", "42", "7"]);
-    expect(result.exitCode).toBe(4);
-    expect(result.stderr).toContain('custom action "7" does not apply to work package 42.');
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('custom action "7" not found.');
     expect(recorded).toHaveLength(1);
   });
 
@@ -303,7 +305,7 @@ describe("wp custom-action-run", () => {
     }]);
     const result = await op(["wp", "custom-action-run", "42", "Close"]);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('custom action "Close" is ambiguous. Candidates: 5, 6.');
+    expect(result.stderr).toContain('custom action "Close" is ambiguous. Candidates: 5 (custom action), 6 (custom action).');
     expect(recorded).toHaveLength(1);
   });
 

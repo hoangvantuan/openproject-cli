@@ -16,6 +16,7 @@ import {
   type WriteWording,
 } from "../core/errors.js";
 import {
+  featureUnavailable,
   requireFeature,
   requireFeatureBelow,
   type Feature,
@@ -23,13 +24,17 @@ import {
 import { flattenHalRecord, formattableRaw } from "../core/hal.js";
 import { apiPostRaw } from "../core/http.js";
 import { embeddedElements } from "../core/paginate.js";
-import { liveSource } from "../context/principals.js";
+import { liveSource, type GetPage } from "../context/principals.js";
 import { resolveProjectRef } from "../context/projectref.js";
-import { isIdForm, resolveName } from "../context/resolve.js";
+import { closestNames, isIdForm, resolveName } from "../context/resolve.js";
 import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
 
 /** No `availableFeatures` key exists for it: only root 404s word it. */
-const AI_ASSISTANT: Feature = { name: "AI text assistant", edition: "enterprise" };
+const AI_ASSISTANT: Feature = {
+  name: "AI text assistant",
+  edition: "enterprise",
+  setup: "an administrator enables it and connects an LLM provider",
+};
 
 const ACTIONS_COLLECTION = "/api/v3/ai_text_actions";
 const RUNS_COLLECTION = "/api/v3/ai_text_transform_runs";
@@ -47,8 +52,6 @@ const TERMINAL = new Set(["succeeded", "failed", "cancelled"]);
 /** The spec's meaning of an empty action list. */
 const UNAVAILABLE_REASONS =
   "the AI assistant is not available here: the feature or its setting is off, or the instance has no LLM connection";
-const ENTERPRISE_HINT =
-  "AI text assistant is Enterprise only; an administrator enables it and connects an LLM provider.";
 
 const ACTION_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },
@@ -78,10 +81,10 @@ type RunOptions = ContextOptions & {
   readonly timeout?: string;
 };
 
-type GetPage = (path: string) => Promise<unknown>;
-
 /** Where the actions are listed and what a run sends as its context. */
 interface AiContext {
+  /** The path the actions are listed from. */
+  readonly path: string;
   /** Lists the actions offered in this context (feature errors worded). */
   readonly listActions: () => Promise<ReadonlyArray<unknown>>;
   /** The context half of the run payload. */
@@ -122,32 +125,32 @@ function validateContext(options: ContextOptions, helpers: WpHelpers): void {
   }
 }
 
-/** The type id enabled in the project, by id or exact name. */
+/**
+ * The type enabled in the project, by id or exact name. Either form that
+ * names no enabled type is NOT_FOUND (a project enables its own types;
+ * type names are unique, so no name is ambiguous).
+ */
 async function resolveProjectType(
   getPage: GetPage,
   project: { readonly id: number; readonly name: string },
   raw: string,
 ): Promise<{ readonly id: number; readonly name: string }> {
-  const hint = `pass the exact name (case counts) or the id; op-cli project types ${String(project.id)} shows them.`;
   const types = embeddedElements<{ readonly id?: unknown; readonly name?: unknown }>(
     await getPage(`/api/v3/projects/${String(project.id)}/types`),
   ).map((element) => ({ id: Number(element.id), name: String(element.name) }));
-  if (isIdForm(raw)) {
-    const hit = types.find((type) => String(type.id) === raw);
-    if (hit === undefined) {
-      throw new OpCliError(
-        "USAGE_ERROR",
-        `type ${raw} is not enabled in project ${project.name}.`,
-        hint,
-      );
-    }
+  const hit = (isIdForm(raw) ? types.find((type) => String(type.id) === raw) : undefined)
+    ?? types.find((type) => type.name === raw);
+  if (hit !== undefined) {
     return hit;
   }
-  return resolveName(raw, liveSource(
-    "type",
-    () => Promise.resolve(types.map((type) => ({ name: type.name, owner: "type", value: type }))),
-    hint,
-  ));
+  const enabled = types.length === 0
+    ? " It enables no type."
+    : ` Enabled types, closest first: ${closestNames(raw, types.map((type) => type.name))}.`;
+  throw new OpCliError(
+    "NOT_FOUND",
+    `type ${raw} is not enabled in project ${project.name}.${enabled}`,
+    `pass the exact name (case counts) or the id; op-cli project types ${String(project.id)} shows them.`,
+  );
 }
 
 async function contextOf(
@@ -163,6 +166,7 @@ async function contextOf(
       () => helpers.wpNotFound(wp),
     );
     return {
+      path,
       listActions: async () => embeddedElements(
         await requireFeatureBelow(AI_ASSISTANT, path, readWorkPackage, () => getPage(path)),
       ),
@@ -176,16 +180,23 @@ async function contextOf(
     const type = await resolveProjectType(getPage, project, options.type);
     const path = `/api/v3/projects/${String(project.id)}/ai_text_actions?typeId=${String(type.id)}`;
     return {
-      // The project and its type are known to exist, so a 404 here is the
-      // feature (an unknown typeId would 404 too; it was checked above).
+      path,
+      // The type was checked above (an unknown typeId would 404 too); a 404
+      // re-reads the project, so one deleted meanwhile stays NOT_FOUND.
       listActions: async () => embeddedElements(
-        await requireFeature(AI_ASSISTANT, path, () => getPage(path)),
+        await requireFeatureBelow(
+          AI_ASSISTANT,
+          path,
+          () => resolveProjectRef(getPage, String(project.id)),
+          () => getPage(path),
+        ),
       ),
       payload: { projectId: project.id, typeId: type.id },
       where: ` for type ${type.name} in project ${project.name}`,
     };
   }
   return {
+    path: ACTIONS_COLLECTION,
     listActions: async () => embeddedElements(
       await requireFeature(AI_ASSISTANT, ACTIONS_COLLECTION, () => getPage(ACTIONS_COLLECTION)),
     ),
@@ -347,11 +358,12 @@ function recordOf(state: RunState): Record<string, unknown> {
 function failureOf(state: RunState): OpCliError {
   const details = { run: state.id, ...(state.reason === null ? {} : { reason: state.reason }) };
   if (state.reason === "not_available") {
-    return new OpCliError(
-      "FEATURE_UNAVAILABLE",
-      `AI run ${state.id} failed: ${state.error ?? "the AI assistant is not available"}.`,
-      ENTERPRISE_HINT,
-      { ...details, feature: AI_ASSISTANT.name, edition: AI_ASSISTANT.edition },
+    return featureUnavailable(
+      AI_ASSISTANT,
+      runPath(state.id),
+      undefined,
+      `AI run ${state.id} failed: ${(state.error ?? "the AI assistant is not available").replace(/\.$/, "")}`,
+      details,
     );
   }
   return new OpCliError(
@@ -379,11 +391,12 @@ function startRefusal(status: number, body: unknown): OpCliError {
   const reason = (body as { _embedded?: { details?: { reason?: unknown } } } | undefined)
     ?._embedded?.details?.reason;
   if (status === 422 && (reason === "llm_unavailable" || reason === "feature_disabled")) {
-    return new OpCliError(
-      "FEATURE_UNAVAILABLE",
-      `The instance cannot run AI text actions: ${RUNS_COLLECTION} answered 422 (${reason}).`,
-      ENTERPRISE_HINT,
-      { status, reason, feature: AI_ASSISTANT.name, edition: AI_ASSISTANT.edition, path: RUNS_COLLECTION },
+    return featureUnavailable(
+      AI_ASSISTANT,
+      RUNS_COLLECTION,
+      status,
+      `${RUNS_COLLECTION} answered 422 (${reason})`,
+      { reason },
     );
   }
   const error = writeFailure(status, body, runWording());
@@ -497,8 +510,9 @@ export const registerAiGroup: GroupRegistrar = (program, runtime, helpers) => {
           "pass --text <text> or --stdin, or --wp <id> to use the work package's description.",
         );
       }
+      // run() always sets it; only a derived runtime could lack it.
       const sleep = runtime.sleep;
-      if (options.wait && sleep === undefined) {
+      if (sleep === undefined) {
         throw new OpCliError("INTERNAL_ERROR");
       }
       let content: string | undefined;
@@ -520,11 +534,11 @@ export const registerAiGroup: GroupRegistrar = (program, runtime, helpers) => {
       const context = await contextOf(getPage, options, helpers);
       const rows = actionRows(await context.listActions());
       if (rows.length === 0) {
-        throw new OpCliError(
-          "FEATURE_UNAVAILABLE",
-          `No AI text action is offered${context.where}.`,
-          `${UNAVAILABLE_REASONS}; op-cli ai actions shows what is offered.`,
-          { feature: AI_ASSISTANT.name, edition: AI_ASSISTANT.edition },
+        throw featureUnavailable(
+          AI_ASSISTANT,
+          context.path,
+          undefined,
+          `no AI text action is offered${context.where}; ${UNAVAILABLE_REASONS}`,
         );
       }
       const actionId = await resolveAction(reference, rows, context);
@@ -550,7 +564,7 @@ export const registerAiGroup: GroupRegistrar = (program, runtime, helpers) => {
       const state = newState("");
       absorb(state, response.body);
       const id = state.id;
-      if (!options.wait || sleep === undefined) {
+      if (!options.wait) {
         emitRun(runtime, helpers, options, state, `AI run ${id} is ${state.status}.\n`);
         runtime.writeErr(`op-cli ai run-get ${id} reads its result.\n`);
         return;

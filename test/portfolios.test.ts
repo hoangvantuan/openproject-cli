@@ -245,6 +245,37 @@ describe.each(KINDS)("$kind get", ({ kind, record, collection }) => {
     expect(new Set(recorded.map((call) => call.path))).toEqual(new Set([`${collection}/${String(record.id)}`]));
   });
 
+  test("human mode adds how many sit directly below it and the command that lists them", async () => {
+    const id = String(record.id);
+    const children = `/api/v3/projects?filters=${filters([["parent_id", "=", [id]]])}&pageSize=1`;
+    const recorded = installApi([
+      { path: `${collection}/${id}`, body: record },
+      { path: children, body: totalPage(3) },
+    ]);
+    const result = await op([kind, "get", id]);
+    expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+    expect(result.stdout).toMatch(/^FIELD\s+VALUE\n/);
+    expect(result.stdout).toContain(
+      `\n3 projects and programs directly below it; op-cli project list --parent ${id} lists them.\n`,
+    );
+    expect(recorded.filter((call) => call.path === children)).toHaveLength(1);
+  });
+
+  test("human mode leaves the line out when the total cannot be read", async () => {
+    const id = String(record.id);
+    installApi([
+      { path: `${collection}/${id}`, body: record },
+      {
+        path: `/api/v3/projects?filters=${filters([["parent_id", "=", [id]]])}&pageSize=1`,
+        status: 403,
+        body: { _type: "Error", message: "not allowed" },
+      },
+    ]);
+    const result = await op([kind, "get", id]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).not.toContain("directly below it");
+  });
+
   test("an identifier resolves over the kind's collection", async () => {
     installApi([
       { path: `${collection}?pageSize=100`, body: page([record]) },

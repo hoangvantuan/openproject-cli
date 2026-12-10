@@ -189,7 +189,8 @@ test("the checker catches a fabricated command and flag", async () => {
   expect(details).toContain("unexpected argument lst for wp");
   expect(details).toContain("unknown command: bogus");
   expect(details).toContain("unknown flag --nonexistent for wp list");
-});
+  // Runs every SKILL.md example's --help too: the same budget as above.
+}, 30_000);
 
 test("the SKILL.md error table matches the error catalogue", async () => {
   const content = await readFile(SKILL_PATH, "utf8");
@@ -303,7 +304,8 @@ test("every op-cli command mentioned in REPORTING.md exists", async () => {
   expect(commands).toContain("op-cli --version");
   expect(commands).toContain("op-cli doctor --json");
   expect(await checkCompanionDoc(content)).toEqual([]);
-});
+  // One --help run per command in REPORTING.md: past 5 s under a full run.
+}, 30_000);
 
 test("the companion checker catches a fabricated command and flag", async () => {
   const content = await readFile(REPORTING_PATH, "utf8");
@@ -312,4 +314,5 @@ test("the companion checker catches a fabricated command and flag", async () => 
   const details = (await checkCompanionDoc(mutated)).map((problem) => problem.detail);
   expect(details).toContain("unknown command: bogus");
   expect(details).toContain("unknown flag --nonexistent for doctor");
-});
+  // One --help run per command in REPORTING.md: past 5 s under a full run.
+}, 30_000);

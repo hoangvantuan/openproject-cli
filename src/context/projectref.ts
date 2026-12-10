@@ -1,6 +1,8 @@
 import { apiGet } from "../core/http.js";
 import { OpCliError } from "../core/errors.js";
 import { requireFeature, type Feature } from "../core/feature.js";
+import type { WpFilter } from "../core/filters.js";
+import { toFormattable } from "../core/hal.js";
 import {
   DEFAULT_PAGE_SIZE,
   halElements,
@@ -449,6 +451,79 @@ export function optionalBooleanFlag(
     );
   }
   return lowered === "true";
+}
+
+/** The values `project update`, `portfolio update` and `program update` take. */
+export interface ProjectUpdateValues {
+  readonly name?: string;
+  readonly description?: string;
+  readonly public?: string;
+  readonly status?: string;
+  readonly statusExplanation?: string;
+}
+
+/**
+ * The PATCH body of a project, portfolio or program update, its values
+ * checked; USAGE_ERROR naming `<command> update` before any traffic when
+ * nothing would change.
+ */
+export function projectUpdatePayload(
+  command: string,
+  options: ProjectUpdateValues,
+): Record<string, unknown> {
+  const isPublic = optionalBooleanFlag(options.public !== undefined, options.public, "public");
+  const status = options.status === undefined ? undefined : projectStatusLink(options.status);
+  const payload: Record<string, unknown> = {};
+  if (options.name !== undefined) {
+    payload.name = options.name;
+  }
+  if (options.description !== undefined) {
+    payload.description = toFormattable(options.description);
+  }
+  if (isPublic !== undefined) {
+    payload.public = isPublic;
+  }
+  if (options.statusExplanation !== undefined) {
+    payload.statusExplanation = toFormattable(options.statusExplanation);
+  }
+  if (status !== undefined) {
+    payload._links = { status };
+  }
+  if (Object.keys(payload).length === 0) {
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `${command} update needs at least one value to change.`,
+      "pass --name, --description, --public true|false, --status, or --status-explanation.",
+    );
+  }
+  return payload;
+}
+
+/**
+ * The `project list` filters, in wire order; `portfolio list` and
+ * `program list` share them (without --parent).
+ */
+export function projectListFilters(options: {
+  readonly active?: unknown;
+  readonly archived?: unknown;
+  readonly favorite?: unknown;
+  readonly search?: unknown;
+  readonly parent?: ReadonlyArray<string>;
+}): Array<WpFilter> {
+  const filters: Array<WpFilter> = [];
+  if (options.active === true || options.archived === true) {
+    filters.push({ name: "active", operator: "=", values: [options.active === true ? "t" : "f"] });
+  }
+  if (options.favorite === true) {
+    filters.push({ name: "favorited", operator: "=", values: ["t"] });
+  }
+  if ((options.parent ?? []).length > 0) {
+    filters.push({ name: "parent_id", operator: "=", values: options.parent ?? [] });
+  }
+  if (typeof options.search === "string" && options.search !== "") {
+    filters.push({ name: "name_and_identifier", operator: "~", values: [options.search] });
+  }
+  return filters;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { OpCliError } from "./errors.js";
-import { rewordIfNotOffered, type Feature } from "./feature.js";
+import { rewordIfNotOffered, type KeyedFeature } from "./feature.js";
 import { flattenHalRecord } from "./hal.js";
 
 /**
@@ -9,9 +9,11 @@ import { flattenHalRecord } from "./hal.js";
  * `timestamps` parameter), so a refusal is reworded only when the
  * instance's `availableFeatures` lacks `baseline_comparison`.
  */
-export const BASELINE: Feature = { name: "Baseline comparison", edition: "enterprise" };
-
-const BASELINE_KEY = "baseline_comparison";
+export const BASELINE: KeyedFeature = {
+  name: "Baseline comparison",
+  edition: "enterprise",
+  key: "baseline_comparison",
+};
 
 /** The `--baseline <when>` help text, shared by `wp list` and `query run`. */
 export const BASELINE_HELP =
@@ -96,7 +98,7 @@ export function baselineReader(
   read: (path: string) => Promise<unknown>,
   getPage: (path: string) => Promise<unknown>,
 ): (path: string) => Promise<unknown> {
-  return (path) => rewordIfNotOffered(BASELINE, BASELINE_KEY, getPage, path, () => read(path));
+  return (path) => rewordIfNotOffered(BASELINE, getPage, path, () => read(path));
 }
 
 /** How a work package compares with the baseline. */
