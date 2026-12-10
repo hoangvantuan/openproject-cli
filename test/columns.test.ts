@@ -1,11 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import {
-  CATEGORY_COLUMNS,
-  LIST_COLUMNS as PROJECT_LIST_COLUMNS,
-  TYPE_COLUMNS,
-  VERSION_COLUMNS,
-} from "../src/commands/project.js";
+import { LIST_COLUMNS as PROJECT_LIST_COLUMNS, TYPE_COLUMNS } from "../src/commands/project.js";
+import { CATEGORY_COLUMNS } from "../src/commands/categories.js";
+import { VERSION_COLUMNS } from "../src/commands/versions.js";
 import {
   LIST_COLUMNS as TIME_LIST_COLUMNS,
   timeEntryRecord,
@@ -155,16 +152,21 @@ const PROJECT_ELEMENT = {
   _links: { self: { href: "/api/v3/projects/13" } },
 };
 
+// Shape of a live get_version capture (2026-12-10).
 const VERSION_ELEMENT = {
   _type: "Version",
   id: 31,
   name: "0.9.0",
+  description: { format: "plain", raw: "", html: "" },
+  startDate: null,
+  endDate: null,
   status: "open",
+  sharing: "none",
   createdAt: "2026-07-01T10:00:00Z",
   updatedAt: "2026-08-01T10:00:00Z",
   _links: {
-    self: { href: "/api/v3/projects/13/versions/31" },
-    project: { href: "/api/v3/projects/13", title: "Operations" },
+    self: { href: "/api/v3/versions/31" },
+    definingProject: { href: "/api/v3/projects/13", title: "Operations" },
   },
 };
 
@@ -242,13 +244,13 @@ const COLUMN_SETS: ReadonlyArray<ColumnSet> = [
     element: PROJECT_ELEMENT,
   },
   {
-    name: "project versions",
+    name: "version list (and project versions)",
     columns: VERSION_COLUMNS,
     render: (element) => [flattenHalRecord(element)],
     element: VERSION_ELEMENT,
   },
   {
-    name: "project categories",
+    name: "category list (and project categories)",
     columns: CATEGORY_COLUMNS,
     render: (element) => [flattenHalRecord(element)],
     element: CATEGORY_ELEMENT,

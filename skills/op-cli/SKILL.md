@@ -125,7 +125,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`, `wp history`/`comments`/
     `attachments`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`, `project get`/`create`/
-    `update`/`copy`/`member`/`version create`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
+    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
     `--fields` the JSON output carries the whole record.
@@ -265,11 +265,29 @@ op-cli project list --search web
 op-cli workspace list --search web
 op-cli project create Web --identifier web
 op-cli project copy <reference> Copy --identifier web-copy
-# create a version in a project (status open|locked|closed, default open;
-# sharing none|descendants|hierarchy|tree|system; dates YYYY-MM-DD, "" leaves empty).
-# A 5xx or timeout is NETWORK_ERROR with unknown outcome: run
-# `project versions <reference>` before repeating, or it may be created twice.
-op-cli project version create <reference> 1.0.0 --status open --start 2026-12-01 --end 2026-12-31
+# versions: list (the ones a project may use, or with no project in
+# context every visible version; --sharing narrows), get, create, update by
+# id. Status open|locked|closed (create defaults to open); sharing
+# none|descendants|hierarchy|tree|system; dates YYYY-MM-DD, "" clears.
+# A create that ends in NETWORK_ERROR has an unknown outcome: run
+# `version list --project <ref>` before repeating, or it may be created twice.
+# `project versions <reference>` and `project version create <reference>
+# <name>` are aliases until 1.0.
+op-cli version list --project <reference>
+op-cli version get <id>
+op-cli version create 1.0.0 --project <reference> --status open --start 2026-12-01 --end 2026-12-31
+op-cli version update <id> --status locked --end ""
+# delete needs --yes; without it the refusal says how many work packages use
+# the version. OpenProject refuses to delete a version in use (API_ERROR):
+# move them off first, `wp list --version <id>` lists them
+op-cli version delete <id> --yes
+# projects that may use a version; projects you may create versions in
+op-cli version projects <id>
+op-cli version available-projects
+# categories are read-only (API v3 has no category writes; manage them in
+# the project settings). `project categories <reference>` is an alias
+op-cli category list --project <reference>
+op-cli category get <id>
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes

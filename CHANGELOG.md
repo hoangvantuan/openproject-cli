@@ -24,6 +24,17 @@ After upgrading, refresh any separately installed copy of the companion skill
   `YYYY-MM-DD` (09:00 local time), `YYYY-MM-DDTHH:MM` in local time, or an
   explicit offset; a second active reminder on one work package exits 5
   with `CONFLICT` (#87).
+- `version list|get|create|update|delete|projects|available-projects`: a
+  two-tier `version` group. `version delete` needs `--yes` and previews how
+  many work packages use the version; OpenProject refuses to delete one in
+  use (#88).
+- `category list|get`: read-only, because API v3 has no category writes (#88).
+
+### Changed
+- `project versions`, `project categories`, and `project version create`
+  are now aliases of `version list`, `category list`, and `version create`
+  until 1.0; `project versions` shows the wider `version list` table
+  (sharing, dates, defining project) (#88).
 
 ## [0.7.0] - 2026-12-10
 
