@@ -350,43 +350,43 @@ operations:
     method: GET
     path: "/api/v3/grids"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: command
+    command: "grid list"
     tier: none
   - operationId: create_grid
     method: POST
     path: "/api/v3/grids"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "grids are web-UI page layouts (widget coordinates and per-widget options for My page, project overviews and boards); a CLI write resolves nothing and a PATCH replaces a page others use. Grids are read-only by maintainer decision on 2026-12-10 (#105)"
     tier: none
   - operationId: validate_grid_create_form
     method: POST
     path: "/api/v3/grids/form"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_grid
     method: GET
     path: "/api/v3/grids/{id}"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: command
+    command: "grid get"
     tier: none
   - operationId: update_grid
     method: PATCH
     path: "/api/v3/grids/{id}"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "grids are web-UI page layouts (widget coordinates and per-widget options for My page, project overviews and boards); a CLI write resolves nothing and a PATCH replaces a page others use. Grids are read-only by maintainer decision on 2026-12-10 (#105)"
     tier: none
   - operationId: validate_grid_update_form
     method: POST
     path: "/api/v3/grids/{id}/form"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_groups
     method: GET
@@ -1226,15 +1226,15 @@ operations:
     method: GET
     path: "/api/v3/projects/{id}/queries/filter_instance_schemas"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: internal
+    used_by: "query filters and query filter-get (fallback when the workspaces route is missing)"
     tier: none
   - operationId: get_schema_for_project_queries
     method: GET
     path: "/api/v3/projects/{id}/queries/schema"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Its embedded filters are what query filters lists; its columns and sort orders carry no allowed values (live 18.0.2)"
     tier: none
   - operationId: get_project_work_package_collection
     method: GET
@@ -1340,15 +1340,15 @@ operations:
     method: GET
     path: "/api/v3/queries/available_projects"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: command
+    command: "query available-projects"
     tier: none
   - operationId: get_query_column
     method: GET
     path: "/api/v3/queries/columns/{id}"
     tag: "Query columns"
-    state: planned
-    issue: 104
+    state: command
+    command: "query column-get"
     tier: none
   - operationId: get_default_query
     method: GET
@@ -1361,50 +1361,50 @@ operations:
     method: GET
     path: "/api/v3/queries/filter_instance_schemas"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: command
+    command: "query filters"
     tier: none
   - operationId: get_query_filter_instance_schema
     method: GET
     path: "/api/v3/queries/filter_instance_schemas/{id}"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: command
+    command: "query filter-get"
     tier: none
   - operationId: get_query_filter
     method: GET
     path: "/api/v3/queries/filters/{id}"
     tag: "Query filters"
-    state: planned
-    issue: 104
+    state: internal
+    used_by: "query filter-get (the filter's display name: filter instance schemas carry none, live 18.0.2)"
     tier: none
   - operationId: validate_query_create_form
     method: POST
     path: "/api/v3/queries/form"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422). Not probed for allowed columns and sort orders (no form POST approved), so there is no query columns listing"
     tier: none
   - operationId: get_query_operator
     method: GET
     path: "/api/v3/queries/operators/{id}"
     tag: "Query operators"
-    state: planned
-    issue: 104
+    state: command
+    command: "query operator-get"
     tier: none
   - operationId: get_schema_for_global_queries
     method: GET
     path: "/api/v3/queries/schema"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Its embedded filters are what query filters lists; its columns and sort orders carry no allowed values (live 18.0.2)"
     tier: none
   - operationId: get_query_sort_by
     method: GET
     path: "/api/v3/queries/sort_bys/{id}"
     tag: "Query sort bys"
-    state: planned
-    issue: 104
+    state: command
+    command: "query sort-by-get"
     tier: none
   - operationId: delete_query
     method: DELETE
@@ -1431,8 +1431,8 @@ operations:
     method: POST
     path: "/api/v3/queries/{id}/form"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: star_query
     method: PATCH
@@ -2075,22 +2075,22 @@ operations:
     method: GET
     path: "/api/v3/views"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view list"
     tier: none
   - operationId: get_view
     method: GET
     path: "/api/v3/views/{id}"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view get"
     tier: none
   - operationId: create_views
     method: POST
     path: "/api/v3/views/{id}"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view create"
     tier: none
   - operationId: get_wiki_page
     method: GET
@@ -2431,15 +2431,15 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/queries/filter_instance_schemas"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: command
+    command: "query filters"
     tier: none
   - operationId: get_schema_for_workspace_queries
     method: GET
     path: "/api/v3/workspaces/{id}/queries/schema"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Its embedded filters are what query filters lists; its columns and sort orders carry no allowed values (live 18.0.2)"
     tier: none
   - operationId: list_types_available_in_a_workspace
     method: GET

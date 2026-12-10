@@ -364,7 +364,30 @@ op-cli phase get <phase-id>
 op-cli phase-definition list
 op-cli phase-definition get Planning
 # <!-- #104 -->
+# what queries can use: filters with their operators (project in context,
+# or --global), one filter with its name and value types, one column,
+# operator, or sort order by id (sort order spelled like --sort), and the
+# projects and portfolios a query can belong to
+op-cli query filters --global
+op-cli query filter-get assignee --project web
+op-cli query column-get subject
+op-cli query operator-get =
+op-cli query sort-by-get status:desc
+op-cli query available-projects --json
 # <!-- #105 -->
+# views: list (only an explicit --project scopes it; --global; --type
+# table|team-planner|calendar|gantt|bim), get by id or exact name, create
+# from a saved query (--type table|team-planner|calendar; team-planner is
+# Enterprise only). No view update or delete: deleting the query removes
+# its views.
+op-cli view list --project <reference>
+op-cli view get <view>
+op-cli view create <query> --type calendar
+# grids: the widget layouts of My page, project overviews and boards
+# (read-only; addressed by id)
+op-cli grid list --project <reference> --boards
+op-cli grid list --my-page
+op-cli grid get <grid-id>
 # versions: list (the ones a project may use, or with no project in
 # context every visible version; --sharing narrows), get, create, update by
 # id. Status open|locked|closed (create defaults to open); sharing
