@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Agent, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
+import { saveDownload } from "../src/commands/attachments.js";
 import { run } from "../src/run.js";
 
 const INSTANCE_URL = "https://openproject.example";
@@ -347,5 +348,54 @@ describe("wp attachment-download", () => {
 
   test("a non-numeric attachment id is a usage error", async () => {
     expect((await run(["wp", "attachment-download", "abc"], env, {})).exitCode).toBe(1);
+  });
+});
+
+// saveDownload is the download-to-file routine `wp attachment-download`
+// uses, exported for downloads that learn their file name only from the
+// response (`wp pdf`, #82). The attachment cases above cover the rest.
+describe("saveDownload with a name only the download knows", () => {
+  function sink(): {
+    out: Array<string>;
+    runtime: { write: (text: string) => void; writeBytes: (bytes: Uint8Array) => void };
+  } {
+    const out: Array<string> = [];
+    return { out, runtime: { write: (text) => out.push(text), writeBytes: () => undefined } };
+  }
+
+  test("writes under the server's name inside an --output directory", async () => {
+    const { out, runtime } = sink();
+    await saveDownload(runtime, { output: root, json: true }, {
+      id: 5,
+      fallbackName: "wp-5.pdf",
+      fetch: async () => ({ bytes: new TextEncoder().encode("%PDF"), fileName: "Task-5.pdf" }),
+    });
+
+    expect(await readFile(join(root, "Task-5.pdf"), "utf8")).toBe("%PDF");
+    expect(JSON.parse(out.join(""))).toEqual({
+      id: 5, fileName: "Task-5.pdf", path: join(root, "Task-5.pdf"), size: 4,
+    });
+  });
+
+  test("keeps only the last segment of the server's name", async () => {
+    const { runtime } = sink();
+    await saveDownload(runtime, { output: root }, {
+      id: 5,
+      fallbackName: "wp-5.pdf",
+      fetch: async () => ({ bytes: new Uint8Array([1]), fileName: "../../evil.pdf" }),
+    });
+
+    expect((await stat(join(root, "evil.pdf"))).size).toBe(1);
+  });
+
+  test("falls back to the given name when the server names none", async () => {
+    const { runtime } = sink();
+    await saveDownload(runtime, { output: root }, {
+      id: 5,
+      fallbackName: "wp-5.pdf",
+      fetch: async () => ({ bytes: new Uint8Array([1]) }),
+    });
+
+    expect((await stat(join(root, "wp-5.pdf"))).size).toBe(1);
   });
 });

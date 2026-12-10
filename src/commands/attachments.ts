@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 
 import type { Command } from "commander";
 
-import { defineCollectionCommand, type CollectionRuntime } from "../core/define.js";
+import { defineCollectionCommand } from "../core/define.js";
 import {
   OpCliError,
   refuseCombined,
@@ -19,19 +19,14 @@ import {
   apiPostMultipartRaw,
 } from "../core/http.js";
 import { isIdForm } from "../context/resolve.js";
-import type { ActiveProfile, ContextOverrides } from "../context/profile.js";
+import type { ActiveProfile } from "../context/profile.js";
+import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
 
-export interface AttachmentRuntime {
-  readonly resolve: (overrides?: ContextOverrides) => Promise<ActiveProfile>;
-  readonly write: (text: string) => void;
-  readonly writeBytes: (bytes: Uint8Array) => void;
-  readonly writeErr: (text: string) => void;
-  readonly setJsonMode: (on: boolean) => void;
-}
-
-type RowResolver = (
-  row: Record<string, unknown>,
-) => Promise<Record<string, unknown>>;
+/** What the attachment commands need from their host; any group runtime has it. */
+export type AttachmentRuntime = Pick<
+  GroupRuntime,
+  "resolve" | "write" | "writeBytes" | "writeErr" | "setJsonMode"
+>;
 
 export const ATTACHMENT_COLUMNS = [
   { title: "ID", field: "id" },
@@ -64,32 +59,6 @@ const ATTACHMENT_RECORD_SHAPE: Record<string, unknown> = Object.fromEntries(
   ].map((field) => [field, null]),
 );
 
-/** What the attachment commands borrow from the work package surface. */
-export interface AttachmentHelpers {
-  /** The author-name resolver; the key names the user link of the row. */
-  readonly authorResolver: (
-    getPage: (path: string) => Promise<unknown>,
-    key?: string,
-  ) => RowResolver;
-  readonly selectedFields: (
-    raw: string | undefined,
-    record: Record<string, unknown>,
-    done?: string,
-  ) => Array<string>;
-  readonly renderRecord: (
-    runtime: Pick<AttachmentRuntime, "write">,
-    options: { json?: boolean; fields?: string },
-    record: Record<string, unknown>,
-    done?: string,
-  ) => void;
-  readonly openProfile: (
-    runtime: Pick<AttachmentRuntime, "resolve" | "setJsonMode" | "write">,
-    options: { json?: boolean; profile?: string; project?: string },
-  ) => Promise<ActiveProfile>;
-  readonly requireWpId: (reference: string) => void;
-  readonly collectionRuntime: CollectionRuntime;
-}
-
 function requireId(reference: string, what: string): void {
   if (!isIdForm(reference)) {
     throw new OpCliError(
@@ -111,11 +80,22 @@ async function maximumFileSize(profile: ActiveProfile): Promise<number | undefin
   return typeof limit === "number" && limit > 0 ? limit : undefined;
 }
 
+/**
+ * The container an upload attaches to: a work package today, a comment,
+ * meeting, or post later. The caller has already checked its id.
+ */
+export interface AttachmentContainer {
+  /** Its attachments collection, e.g. `/api/v3/work_packages/5/attachments`. */
+  readonly path: string;
+  /** The command that lists its attachments, e.g. `op-cli wp attachments 5`. */
+  readonly listCommand: string;
+}
+
 /** What an upload says when its outcome cannot be known. */
-const UPLOAD_WRITE = (reference: string): WriteWording => ({
+const UPLOAD_WRITE = (container: AttachmentContainer): WriteWording => ({
   action: "upload",
   unknown: "whether the file was attached is unknown",
-  check: `run op-cli wp attachments ${reference} before repeating the command.`,
+  check: `run ${container.listCommand} before repeating the command.`,
 });
 
 async function pathKind(path: string): Promise<"file" | "directory" | "other" | "missing"> {
@@ -127,21 +107,28 @@ async function pathKind(path: string): Promise<"file" | "directory" | "other" | 
   }
 }
 
-async function upload(
+/** The flags every upload command accepts. */
+export interface UploadOptions {
+  description?: string;
+  name?: string;
+  json?: boolean;
+  fields?: string;
+  profile?: string;
+  project?: string;
+}
+
+/**
+ * Uploads one file as an attachment of `container` and prints the
+ * record: every local refusal first, then the instance's size ceiling,
+ * then one multipart POST that is never retried (ADR-0002).
+ */
+export async function uploadAttachment(
   runtime: AttachmentRuntime,
-  helpers: AttachmentHelpers,
-  reference: string,
+  helpers: WpHelpers,
+  container: AttachmentContainer,
   path: string,
-  options: {
-    description?: string;
-    name?: string;
-    json?: boolean;
-    fields?: string;
-    profile?: string;
-    project?: string;
-  },
+  options: UploadOptions,
 ): Promise<void> {
-  helpers.requireWpId(reference);
   // --fields is checked against the columns every attachment record has,
   // so a typo is refused before the upload and a repeat cannot attach
   // the file twice.
@@ -189,16 +176,11 @@ async function upload(
   }));
   form.append("file", blob, fileName);
   const response = await unknownIfUnfinished(
-    () => apiPostMultipartRaw(
-      profile.instanceUrl,
-      profile.apiKey,
-      `/api/v3/work_packages/${reference}/attachments`,
-      form,
-    ),
-    UPLOAD_WRITE(reference),
+    () => apiPostMultipartRaw(profile.instanceUrl, profile.apiKey, container.path, form),
+    UPLOAD_WRITE(container),
   );
   if (response.status < 200 || response.status >= 300) {
-    throw writeFailure(response.status, response.body, UPLOAD_WRITE(reference));
+    throw writeFailure(response.status, response.body, UPLOAD_WRITE(container));
   }
   helpers.renderRecord(
     runtime,
@@ -208,21 +190,18 @@ async function upload(
   );
 }
 
-async function download(
-  runtime: AttachmentRuntime,
-  helpers: AttachmentHelpers,
-  reference: string,
-  options: {
-    output?: string;
-    force?: boolean;
-    json?: boolean;
-    profile?: string;
-    project?: string;
-  },
-): Promise<void> {
-  requireId(reference, "attachment");
-  // Bytes on stdout carry no JSON record, and there is no file to
-  // overwrite: refuse the combination instead of ignoring a flag.
+/** The flags of every download-to-file command (`--output`, `--force`, `--json`). */
+export interface DownloadOptions {
+  output?: string;
+  force?: boolean;
+  json?: boolean;
+}
+
+/**
+ * The local refusals of a download, to run before any request: bytes on
+ * stdout carry no JSON record, and there is no file to overwrite there.
+ */
+export function refuseDownloadCombinations(options: DownloadOptions): void {
   const toStdout = options.output === "-";
   refuseCombined(
     [toStdout ? "--output -" : undefined, options.json === true ? "--json" : undefined],
@@ -232,23 +211,55 @@ async function download(
     [toStdout ? "--output -" : undefined, options.force === true ? "--force" : undefined],
     "--output - writes to stdout, where there is no file to overwrite.",
   );
-  const profile = await helpers.openProfile(runtime, options);
-  const get = (path: string): Promise<unknown> =>
-    apiGet(profile.instanceUrl, profile.apiKey, path);
-  const contentPath = `/api/v3/attachments/${reference}/content`;
+}
 
-  if (toStdout) {
-    runtime.writeBytes(await apiGetBytes(profile.instanceUrl, profile.apiKey, contentPath));
+/** What saveDownload fetches and how to name it. */
+export interface DownloadSource {
+  /** The id the JSON record reports. */
+  readonly id: number;
+  /** The file name when known before the download (attachment metadata). */
+  readonly fileName?: string;
+  /** The name used when neither the caller nor the server names the file. */
+  readonly fallbackName: string;
+  /** Fetches the bytes; may name the file (Content-Disposition). */
+  readonly fetch: () => Promise<{ readonly bytes: Uint8Array; readonly fileName?: string }>;
+}
+
+/** The server's name is never trusted as a path: only its last segment. */
+function safeName(name: string | undefined): string | undefined {
+  return basename(name ?? "") || undefined;
+}
+
+/**
+ * Saves a download the way `wp attachment-download` does: `--output -`
+ * streams the bytes to stdout; otherwise the file goes to `--output` (a
+ * file, or a directory that receives the file's own name) or the file's
+ * own name in the working directory, and an existing file is refused
+ * without `--force`. The target is checked before the download whenever
+ * its name is already known. Call refuseDownloadCombinations first.
+ */
+export async function saveDownload(
+  runtime: Pick<AttachmentRuntime, "write" | "writeBytes">,
+  options: DownloadOptions,
+  source: DownloadSource,
+): Promise<void> {
+  if (options.output === "-") {
+    runtime.writeBytes((await source.fetch()).bytes);
     return;
   }
-
-  const meta = attachmentRow(await get(`/api/v3/attachments/${reference}`));
-  // The server's name is never trusted as a path: only its last segment.
-  const fileName = basename(typeof meta.fileName === "string" ? meta.fileName : "") || `attachment-${reference}`;
-  let target = options.output ?? fileName;
-  if (options.output !== undefined && await pathKind(options.output) === "directory") {
-    target = join(options.output, fileName);
+  const outputIsDirectory = options.output !== undefined
+    && await pathKind(options.output) === "directory";
+  let fileName = safeName(source.fileName);
+  let fetched: Awaited<ReturnType<DownloadSource["fetch"]>> | undefined;
+  if (fileName === undefined && (options.output === undefined || outputIsDirectory)) {
+    // Only the download can name the file, and the target needs the name.
+    fetched = await source.fetch();
+    fileName = safeName(fetched.fileName);
   }
+  const named = fileName ?? source.fallbackName;
+  const target = options.output === undefined
+    ? named
+    : outputIsDirectory ? join(options.output, named) : options.output;
   const existing = await pathKind(target);
   if (existing === "directory" || (existing !== "missing" && options.force !== true)) {
     throw new OpCliError(
@@ -261,7 +272,9 @@ async function download(
         : "pass --force to overwrite it, or --output with another path.",
     );
   }
-  const bytes = await apiGetBytes(profile.instanceUrl, profile.apiKey, contentPath);
+  fetched ??= await source.fetch();
+  const bytes = fetched.bytes;
+  const savedName = fileName ?? safeName(fetched.fileName) ?? source.fallbackName;
   try {
     // "wx" keeps the no-overwrite promise even if the file appeared since
     // the check above.
@@ -280,14 +293,43 @@ async function download(
   }
   if (options.json === true) {
     runtime.write(`${JSON.stringify({
-      id: Number(reference),
-      fileName,
+      id: source.id,
+      fileName: savedName,
       path: target,
       size: bytes.length,
     })}\n`);
     return;
   }
   runtime.write(`Saved ${target} (${String(bytes.length)} bytes).\n`);
+}
+
+async function download(
+  runtime: AttachmentRuntime,
+  helpers: WpHelpers,
+  reference: string,
+  options: DownloadOptions & { profile?: string; project?: string },
+): Promise<void> {
+  requireId(reference, "attachment");
+  refuseDownloadCombinations(options);
+  const profile = await helpers.openProfile(runtime, options);
+  const contentPath = `/api/v3/attachments/${reference}/content`;
+  // Bytes on stdout need no name, so the metadata read is skipped there.
+  const meta = options.output === "-"
+    ? undefined
+    : attachmentRow(await apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/attachments/${reference}`));
+  const fallbackName = `attachment-${reference}`;
+  // A record without a usable name still names the file before the download.
+  const fileName = meta === undefined
+    ? undefined
+    : safeName(typeof meta.fileName === "string" ? meta.fileName : undefined) ?? fallbackName;
+  await saveDownload(runtime, options, {
+    id: Number(reference),
+    ...(fileName === undefined ? {} : { fileName }),
+    fallbackName,
+    fetch: async () => ({
+      bytes: await apiGetBytes(profile.instanceUrl, profile.apiKey, contentPath),
+    }),
+  });
 }
 
 /**
@@ -299,7 +341,7 @@ async function download(
 export function registerAttachmentCommands(
   wp: Command,
   runtime: AttachmentRuntime,
-  helpers: AttachmentHelpers,
+  helpers: WpHelpers,
 ): void {
   wp.addCommand(defineCollectionCommand(
     {
@@ -323,14 +365,13 @@ export function registerAttachmentCommands(
     .option("--fields <list>", "comma-separated columns to show")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action((reference: string, path: string, options: {
-      description?: string;
-      name?: string;
-      json?: boolean;
-      fields?: string;
-      profile?: string;
-      project?: string;
-    }) => upload(runtime, helpers, reference, path, options));
+    .action((reference: string, path: string, options: UploadOptions) => {
+      helpers.requireWpId(reference);
+      return uploadAttachment(runtime, helpers, {
+        path: `/api/v3/work_packages/${reference}/attachments`,
+        listCommand: `op-cli wp attachments ${reference}`,
+      }, path, options);
+    });
 
   // Named after its target, like `comment-edit`: the argument is an
   // attachment id, never a work package id.
@@ -342,11 +383,13 @@ export function registerAttachmentCommands(
     .option("--json", "emit the saved file as a JSON record")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action((reference: string, options: {
-      output?: string;
-      force?: boolean;
-      json?: boolean;
-      profile?: string;
-      project?: string;
-    }) => download(runtime, helpers, reference, options));
+    .action((reference: string, options: DownloadOptions & { profile?: string; project?: string }) =>
+      download(runtime, helpers, reference, options));
 }
+
+/**
+ * Seam for the container-independent `attachment` group (#85, maintainer
+ * decision Q3: `attachment get|download|delete <id>`). Registers nothing
+ * until #85 implements it, so `--help` is unchanged.
+ */
+export const registerAttachmentGroup: GroupRegistrar = () => undefined;
