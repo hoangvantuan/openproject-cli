@@ -14,7 +14,6 @@ import {
   type CollectionRuntime,
 } from "../core/define.js";
 import { flattenHalRecord, toFormattable } from "../core/hal.js";
-import { readDate } from "../core/scalars.js";
 import {
   apiDelete,
   apiGet,
@@ -44,6 +43,14 @@ import {
   type ContextOverrides,
 } from "../context/profile.js";
 import { sprintStatusKey, type HalElement } from "../context/metadata.js";
+import { CATEGORY_COLUMNS, projectCategoriesPath } from "./categories.js";
+import {
+  postVersion,
+  projectVersionsPath,
+  VERSION_COLUMNS,
+  versionCreated,
+  versionCreatePayload,
+} from "./versions.js";
 import {
   PROJECTS_COLLECTION,
   resolveProjectRef,
@@ -65,17 +72,6 @@ export const LIST_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "NAME", field: "name" },
   { title: "PUBLIC", field: "public" },
   { title: "FAVORITED", field: "favorited" },
-];
-
-export const VERSION_COLUMNS: ReadonlyArray<CollectionColumn> = [
-  { title: "ID", field: "id" },
-  { title: "NAME", field: "name" },
-  { title: "STATUS", field: "status" },
-];
-
-export const CATEGORY_COLUMNS: ReadonlyArray<CollectionColumn> = [
-  { title: "ID", field: "id" },
-  { title: "NAME", field: "name" },
 ];
 
 export const SPRINT_COLUMNS: ReadonlyArray<CollectionColumn> = [
@@ -126,29 +122,6 @@ async function connect(
 
 function collectValue(value: string, previous: Array<string>): Array<string> {
   return [...previous, value];
-}
-
-const VERSIONS_COLLECTION = "/api/v3/versions";
-const VERSION_STATUSES = ["open", "locked", "closed"] as const;
-const VERSION_SHARINGS = ["none", "descendants", "hierarchy", "tree", "system"] as const;
-
-/** One closed-vocabulary flag: absent stays undefined; empty or unknown is misuse. */
-function readChoice(
-  raw: string | undefined,
-  flag: string,
-  choices: ReadonlyArray<string>,
-): string | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  if (!choices.includes(raw)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `${flag} "${raw}" is not one of ${choices.join(", ")}.`,
-      `pass ${flag} with one of: ${choices.join(", ")}.`,
-    );
-  }
-  return raw;
 }
 
 const PRINCIPALS_COLLECTION = "/api/v3/principals";
@@ -812,16 +785,18 @@ export function registerProjectCommands(
         );
       });
 
+  // Aliases until 1.0 (maintainer decision Q2): same endpoint and columns
+  // as the two-tier commands.
   registerVocabulary(
     "versions",
-    "List the versions a work package in this project may use",
-    (hit) => hit.links?.versions ?? `${PROJECTS_COLLECTION}/${String(hit.id)}/versions`,
+    "Alias of version list --project: list the versions a work package in this project may use",
+    projectVersionsPath,
     VERSION_COLUMNS,
   );
   registerVocabulary(
     "categories",
-    "List the categories a work package in this project may use",
-    (hit) => hit.links?.categories ?? `${PROJECTS_COLLECTION}/${String(hit.id)}/categories`,
+    "Alias of category list --project: list the categories a work package in this project may use",
+    projectCategoriesPath,
     CATEGORY_COLUMNS,
   );
   registerVocabulary(
@@ -858,13 +833,13 @@ export function registerProjectCommands(
   );
 
   // ---------------------------------------------------------------------------
-  // project version create
+  // project version create: alias of version create until 1.0 (Q2)
 
   project
     .command("version")
-    .description("Manage the versions of one project")
+    .description("Alias group of version: create one version in a project")
     .command("create")
-    .description("Create one version in a project")
+    .description("Alias of version create --project: create one version in a project")
     .argument("<reference>", "project, by id, identifier, or name")
     .argument("<name>", "name of the new version")
     .option("--description <text>", 'markdown description; "" stores an empty one')
@@ -888,64 +863,21 @@ export function registerProjectCommands(
     } & ScopeOptions) => {
       // Misuse is refused before any traffic, JSON mode included.
       runtime.setJsonMode(options.json === true);
-      if (name.trim() === "") {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          "the version name is empty.",
-          "give the new version a non-empty <name>.",
-        );
-      }
-      const status = readChoice(options.status ?? "open", "--status", VERSION_STATUSES);
-      const sharing = readChoice(options.sharing, "--sharing", VERSION_SHARINGS);
-      const start = options.start === undefined || options.start === ""
-        ? options.start
-        : readDate(options.start, "--start");
-      const end = options.end === undefined || options.end === ""
-        ? options.end
-        : readDate(options.end, "--end");
-      if (start !== undefined && end !== undefined && start !== "" && end !== "" && start > end) {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          `--start ${start} is after --end ${end}.`,
-          "give a start date on or before the end date.",
-        );
-      }
+      const payload = versionCreatePayload(name, options);
       const { getPage } = await connect(runtime, options);
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
       });
       const hit = await resolveProjectRef(getPage, reference);
-      const payload: Record<string, unknown> = {
-        name: name.trim(),
-        status,
-        _links: { definingProject: { href: `${PROJECTS_COLLECTION}/${String(hit.id)}` } },
-      };
-      if (options.description !== undefined) {
-        payload.description = toFormattable(options.description);
-      }
-      if (sharing !== undefined) {
-        payload.sharing = sharing;
-      }
-      if (start !== undefined) {
-        payload.startDate = start === "" ? null : start;
-      }
-      if (end !== undefined) {
-        payload.endDate = end === "" ? null : end;
-      }
-      const body = await projectWrite(
-        () => apiPostRaw(profile.instanceUrl, profile.apiKey, VERSIONS_COLLECTION, payload),
-        "create",
+      const created = await postVersion(
+        profile,
+        hit.id,
+        payload,
         `run op-cli project versions ${reference} before repeating the command, `
           + "so the version is not created twice.",
       );
-      const created = flattenHalRecord(body);
-      renderRecord(
-        runtime,
-        options,
-        created,
-        `version ${String(created.id)} was created`,
-      );
+      renderRecord(runtime, options, created, versionCreated(created));
     });
 
   // ---------------------------------------------------------------------------

@@ -12,6 +12,16 @@ After upgrading, refresh any separately installed copy of the companion skill
 ## [Unreleased]
 
 ### Added
+
+- `wp available-assignees`, `wp available-watchers`, `wp available-projects`:
+  who a work package can be assigned to or watched by, and where it can move (#82).
+- `wp relation-candidates <id> [--type] [--search] [--limit]`: the work packages a
+  new relation can point at (#82).
+- `wp pdf <id>`: export a work package as PDF with the template options of the API;
+  saved like `wp attachment-download` (#82).
+- `wp revisions` and `wp repository-branches|repository-commits|repository-issues|repository-merge-requests`:
+  linked repository revisions and GitHub/GitLab code; `FEATURE_UNAVAILABLE` where the
+  instance lacks the integration (#82).
 - `attachment get|download|delete <attachment-id>`: one attachment by id,
   whatever container holds it. `attachment delete` needs `--yes`; without it
   the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
@@ -24,10 +34,21 @@ After upgrading, refresh any separately installed copy of the companion skill
   `YYYY-MM-DD` (09:00 local time), `YYYY-MM-DDTHH:MM` in local time, or an
   explicit offset; a second active reminder on one work package exits 5
   with `CONFLICT` (#87).
+- `version list|get|create|update|delete|projects|available-projects`: a
+  two-tier `version` group. `version delete` needs `--yes` and previews how
+  many work packages use the version; OpenProject refuses to delete one in
+  use (#88).
+- `category list|get`: read-only, because API v3 has no category writes (#88).
 - `time activity-get <activity-id>` shows one time entry activity (name,
   position, default, the projects it is active in), and
   `time available-projects` lists the projects you may log or move time
   entries in (#89).
+
+### Changed
+- `project versions`, `project categories`, and `project version create`
+  are now aliases of `version list`, `category list`, and `version create`
+  until 1.0; `project versions` shows the wider `version list` table
+  (sharing, dates, defining project) (#88).
 
 ### Fixed
 - A link whose href ends in a project identifier with trailing digits, such
