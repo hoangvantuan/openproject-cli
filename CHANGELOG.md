@@ -64,6 +64,13 @@ After upgrading, refresh any separately installed copy of the companion skill
   every visible sprint, or with `--project` the ones that project defines
   (`project sprints` still lists the sprints a project may use, shared ones
   included); `FEATURE_UNAVAILABLE` where the instance lacks Backlogs (#90).
+- `schedule days|day|week|week-day|non-working|non-working-day`: the
+  instance-wide work schedule, read-only. `schedule days` lists days with
+  their working status (`--from`/`--to` together, `--working` or
+  `--non-working`), `schedule week` the seven week days (`week-day` takes 1-7
+  or an English day name), `schedule non-working` the holidays an
+  administrator set (`--year` or `--from`/`--to`). An instance without the
+  work schedule exits 9 with `FEATURE_UNAVAILABLE` (#92).
 
 ### Changed
 - `project versions`, `project categories`, and `project version create`
