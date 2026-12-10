@@ -873,6 +873,56 @@ describe("wp comment", () => {
     expect(JSON.parse(result.stdout)).toMatchObject({ id: 1482, internal: true });
   });
 
+  // #114: an instance that does not offer internal comments is told so
+  // before anything is written (it would otherwise store a public one).
+  // fixture: live-capture 2026-12-10 (get_configuration), trimmed.
+  test("--internal is FEATURE_UNAVAILABLE before writing when the instance lacks internal comments", async () => {
+    const root = await makeTempRoom("op-cli-wp-comment-no-internal-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const { writes } = installMockApi({
+      gets: {
+        "/api/v3/configuration": {
+          _type: "Configuration",
+          availableFeatures: ["baseline_comparison", "work_package_sharing"],
+        },
+      },
+      writes: [{ path: activitiesPath(), method: "POST", status: 201, body: commentActivity(1486, "x", 9, "Linh Nguyen") }],
+    });
+
+    const result = await runWp(configDir, cacheDir, ["comment", "1520", "Secret note.", "--internal"]);
+
+    expect(result.exitCode).toBe(9);
+    expect(result.stderr).toMatch(
+      /^\[FEATURE_UNAVAILABLE\] The instance does not offer Internal comments: \/api\/v3\/configuration does not list internal_comments; nothing was posted\./,
+    );
+    expect(result.stderr).toContain("Internal comments is Enterprise only");
+    expect(writes).toEqual([]);
+  });
+
+  test("--internal posts when the instance offers internal comments", async () => {
+    const root = await makeTempRoom("op-cli-wp-comment-offered-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const { writes } = installMockApi({
+      gets: {
+        "/api/v3/configuration": { _type: "Configuration", availableFeatures: ["internal_comments"] },
+      },
+      writes: [
+        {
+          path: activitiesPath(),
+          method: "POST",
+          status: 201,
+          body: { ...commentActivity(1487, "Secret note.", 9, "Linh Nguyen"), internal: true },
+        },
+      ],
+    });
+
+    const result = await runWp(configDir, cacheDir, ["comment", "1520", "Secret note.", "--internal"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(writes).toHaveLength(1);
+  });
+
   // An instance that predates internal comments ignores the key and
   // stores a public comment: say so, but the POST succeeded (exit 0) and
   // the record still reports what was stored (roundup review S2).

@@ -37,10 +37,11 @@ numeric; use each command's help to distinguish them. Run any command below with
     - `wp file-link-delete`
     - `wp unrelate`
     - `wp unwatch --user` naming another user
-  - `--confirm <target>`: `group delete`, `project archive`,
+  - `--confirm <target>`: `group delete`, `placeholder-user delete`, `portfolio delete`,
+    `program delete`, `project archive`,
     `project delete`, `user delete`, `user lock`, `user update`. The refusal names the target it resolved,
-    as `project <name> (<id>)`, `group <name> (<id>)` or
-    `user <name> (<id>)`; copy that name or id into `--confirm`, never the
+    as `project <name> (<id>)`, `portfolio <name> (<id>)`, `group <name> (<id>)`,
+    `placeholder user <name> (<id>)` or `user <name> (<id>)`; copy that name or id into `--confirm`, never the
     reference you typed (a user also accepts the login, never `me`):
     confirming what the target really is makes a
     wrong reference fail. A value that matches
@@ -234,7 +235,8 @@ echo '[{"subject":"First"},{"subject":"Second"}]' | op-cli wp create --stdin
 # discuss and audit a work package; use @{<name|id|me>} for real mentions (bare @Name stays plain text)
 op-cli wp comment <id> <text>
 op-cli wp comment <id> @{me}
-# an internal comment, visible only to users who may see internal comments (Enterprise only)
+# an internal comment, visible only to users who may see internal comments (Enterprise only);
+# an instance that does not offer them refuses with FEATURE_UNAVAILABLE before anything is posted
 op-cli wp comment <id> <text> --internal
 # edit a comment by the activity id `wp comments` lists (no delete: API v3 has none);
 # the edit keeps a comment's internal flag as it is and resolves @{...} mentions
@@ -388,6 +390,59 @@ op-cli view create <query> --type calendar
 op-cli grid list --project <reference> --boards
 op-cli grid list --my-page
 op-cli grid get <grid-id>
+# custom actions (Enterprise only): defined by an administrator in the web
+# UI; found only through a work package. Run one by id or exact name among
+# the ones that apply; it may change any field. CONFLICT (exit 5) means the
+# work package changed since the read: re-run, it is never retried
+op-cli wp custom-actions <wp-id>
+op-cli wp custom-action-run <wp-id> <custom-action>
+# <!-- #110 -->
+# placeholder users (admin, Enterprise only): instance-wide stand-ins for
+# people not yet known; add one to a project with project member add.
+# delete needs --confirm with its id or name; OpenProject removes its
+# memberships and shows "Deleted user" on its work packages
+op-cli placeholder-user list --search Designer
+op-cli placeholder-user get <placeholder-user>
+op-cli placeholder-user create Designer-TBD
+op-cli placeholder-user update <placeholder-user> --name Designer-2027
+op-cli placeholder-user delete <placeholder-user> --confirm <placeholder-user>
+# <!-- #111 -->
+# portfolios and programs (Enterprise only): not projects, so --project never
+# names one; same verbs for both kinds. A reference is an id, identifier, or
+# exact name. list takes the project list filters. update changes only
+# --name, --description, --public, --status, --status-explanation. delete
+# takes everything below it (programs, projects, work packages, members):
+# run it once without --confirm, show the preview, then copy the name or id
+# the refusal names. API v3 cannot create them; the web UI does.
+# FEATURE_UNAVAILABLE (exit 9) on a Community instance.
+op-cli portfolio list --active
+op-cli portfolio get <portfolio>
+op-cli program update <program> --status at_risk
+op-cli program delete <program>
+op-cli program delete <program> --confirm <name-from-preview>
+# <!-- #112 -->
+# AI text assistant (Enterprise only): the actions offered everywhere, for
+# one work package, or for a new work package of a type in a project; a run
+# sends the text to the instance's LLM provider (may cost money), waits
+# (--timeout seconds, default 120; --no-wait returns the queued run) and
+# prints the text. It writes nothing: apply the text with wp update
+# --description. Never send text the user did not mean to share.
+op-cli ai actions --wp <id>
+op-cli ai actions --project <reference> --type Bug
+op-cli ai run Proofread --text <text>
+op-cli ai run Summarize --wp <id> --json
+op-cli ai run-get <run> --after 3
+op-cli ai run-cancel <run>
+# <!-- #113 -->
+# baselines: compare work packages with an earlier moment (yesterday,
+# last-working-day, last-week, last-month, YYYY-MM-DD, or a date-time with
+# a zone); a BASELINE column says new, left, or changed: <attributes>, and
+# --json adds baseline {state, existed, matched, changed}. Older than
+# yesterday is Enterprise only: FEATURE_UNAVAILABLE (exit 9) where refused.
+op-cli wp list --project <reference> --baseline last-week
+op-cli wp list --baseline 2026-11-01 --json
+op-cli query run <query> --baseline yesterday
+# <!-- #114 -->
 # versions: list (the ones a project may use, or with no project in
 # context every visible version; --sharing narrows), get, create, update by
 # id. Status open|locked|closed (create defaults to open); sharing

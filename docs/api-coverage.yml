@@ -14,6 +14,20 @@
 # tag is the first tag the spec gives the operation.
 #
 # Check against the latest stable spec: npm run coverage:check
+#
+# #114 (Enterprise options inside Community endpoints) has no operations of
+# its own; its options are marked as comments on the host entries:
+# baselines (`timestamps`; older than one day is Enterprise only) on
+# list_work_packages, get_project_work_package_collection and
+# get_workspace_work_package_collection (`wp list --baseline`, `query run
+# --baseline` through the query's results link); internal comments on
+# create_work_package_activity and get_configuration (`wp comment
+# --internal` pre-check). OneDrive/SharePoint storages stay excluded with
+# the W5 storages (#106); get_project_configuration (per-project
+# enabledInternalComments) stays excluded: the pre-check reads only the
+# instance's availableFeatures. Work package sharing has no stable-spec
+# operation; attribute highlighting and hierarchy values were not built
+# (maintainer decision Q4, 2026-12-10).
 operations:
   - operationId: get_root
     method: GET
@@ -89,32 +103,33 @@ operations:
     method: GET
     path: "/api/v3/ai_text_actions"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai actions"
     tier: none
     edition: enterprise
   - operationId: create_ai_text_transform_run
     method: POST
     path: "/api/v3/ai_text_transform_runs"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai run"
     tier: none
     edition: enterprise
   - operationId: get_ai_text_transform_run
     method: GET
     path: "/api/v3/ai_text_transform_runs/{id}"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    # ai run also polls it until the run ends.
+    command: "ai run-get"
     tier: none
     edition: enterprise
   - operationId: cancel_ai_text_transform_run
     method: POST
     path: "/api/v3/ai_text_transform_runs/{id}/cancel"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai run-cancel"
     tier: none
     edition: enterprise
   - operationId: create_attachment
@@ -192,22 +207,24 @@ operations:
     path: "/api/v3/configuration"
     tag: "Configuration"
     state: internal
-    used_by: "doctor (instance reachability) and wp attach (maximum attachment size)"
+    used_by: "doctor (instance reachability), wp attach (maximum attachment size), and the wording of Enterprise feature errors (availableFeatures, rewordIfNotOffered)"
+    # #114: also `wp comment --internal`, which refuses before posting when
+    # availableFeatures lacks internal_comments (Enterprise only).
     tier: none
   - operationId: get_custom_action
     method: GET
     path: "/api/v3/custom_actions/{id}"
     tag: "Custom actions"
-    state: planned
-    issue: 110
+    state: command
+    command: "wp custom-actions"
     tier: none
     edition: enterprise
   - operationId: execute_custom_action
     method: POST
     path: "/api/v3/custom_actions/{id}/execute"
     tag: "Custom actions"
-    state: planned
-    issue: 110
+    state: command
+    command: "wp custom-action-run"
     tier: none
     edition: enterprise
   - operationId: get_custom_field
@@ -882,80 +899,80 @@ operations:
     method: GET
     path: "/api/v3/placeholder_users"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user list"
     tier: none
     edition: enterprise
   - operationId: create_placeholder_user
     method: POST
     path: "/api/v3/placeholder_users"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user create"
     tier: none
     edition: enterprise
   - operationId: delete_placeholder_user
     method: DELETE
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user delete"
     tier: confirm
     edition: enterprise
   - operationId: get_placeholder_user
     method: GET
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user get"
     tier: none
     edition: enterprise
   - operationId: update_placeholder_user
     method: PATCH
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user update"
     tier: none
     edition: enterprise
   - operationId: list_portfolios
     method: GET
     path: "/api/v3/portfolios"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio list"
     tier: none
     edition: enterprise
   - operationId: get_portfolio
     method: GET
     path: "/api/v3/portfolios/{id}"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio get"
     tier: none
     edition: enterprise
   - operationId: update_portfolio
     method: PATCH
     path: "/api/v3/portfolios/{id}"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio update"
     tier: none
     edition: enterprise
   - operationId: delete_portfolio
     method: DELETE
     path: "/api/v3/portfolios/{id}"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio delete"
     tier: confirm
     edition: enterprise
   - operationId: validate_portfolio_update_form
     method: POST
     path: "/api/v3/portfolios/{id}/form"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. portfolio update sends the PATCH directly and lets the write itself report errors (422)"
     tier: none
     edition: enterprise
   - operationId: get_post
@@ -1046,40 +1063,40 @@ operations:
     method: GET
     path: "/api/v3/programs"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program list"
     tier: none
     edition: enterprise
   - operationId: get_program
     method: GET
     path: "/api/v3/programs/{id}"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program get"
     tier: none
     edition: enterprise
   - operationId: update_program
     method: PATCH
     path: "/api/v3/programs/{id}"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program update"
     tier: none
     edition: enterprise
   - operationId: delete_program
     method: DELETE
     path: "/api/v3/programs/{id}"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program delete"
     tier: confirm
     edition: enterprise
   - operationId: validate_program_update_form
     method: POST
     path: "/api/v3/programs/{id}/form"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. program update sends the PATCH directly and lets the write itself report errors (422)"
     tier: none
     edition: enterprise
   - operationId: get_project_phase
@@ -1241,7 +1258,9 @@ operations:
     path: "/api/v3/projects/{id}/work_packages"
     tag: "Work packages"
     state: internal
-    used_by: "wp list (own project collection when subprojects are excluded)"
+    used_by: "wp list (own project collection when subprojects are excluded); project delete, portfolio delete and program delete (work package count of the preview)"
+    # #114: `wp list --baseline` and `query run --baseline` send timestamps
+    # here too; a baseline older than yesterday is Enterprise only.
     tier: none
   - operationId: create_project_work_package
     method: POST
@@ -1318,8 +1337,8 @@ operations:
     method: GET
     path: "/api/v3/projects/{id}/ai_text_actions"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai actions"
     tier: none
     edition: enterprise
   - operationId: list_queries
@@ -2126,6 +2145,9 @@ operations:
     tag: "Work packages"
     state: command
     command: "wp list"
+    # #114: `wp list --baseline` (and `query run --baseline`, through the
+    # query's results link) send timestamps; a baseline older than yesterday
+    # is Enterprise only.
     tier: none
   - operationId: create_work_package
     method: POST
@@ -2168,6 +2190,8 @@ operations:
     tag: "Work packages"
     state: command
     command: "wp comment"
+    # #114: `--internal` is Enterprise only; it is refused before posting
+    # when availableFeatures (get_configuration) lacks internal_comments.
     tier: none
   - operationId: list_work_package_activities_emoji_reactions
     method: GET
@@ -2180,8 +2204,8 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/ai_text_actions"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai actions"
     tier: none
     edition: enterprise
   - operationId: list_work_package_attachments
@@ -2365,7 +2389,7 @@ operations:
     path: "/api/v3/workspaces"
     tag: "Workspaces"
     state: excluded
-    reason: "same collection as list_projects (live 2026-12-10: identical records, portfolios included); project list covers projects, portfolio/program list (#112) the rest; workspace is an input alias (ADR-0005)"
+    reason: "same collection as list_projects (live 2026-12-10: identical records, portfolios included); project list covers projects, portfolio list and program list the rest; workspace is an input alias (ADR-0005)"
     tier: none
   - operationId: get_workspace
     method: GET
@@ -2389,7 +2413,7 @@ operations:
     path: "/api/v3/workspaces/{id}"
     tag: "Workspaces"
     state: excluded
-    reason: "same deletion as delete_project (project delete, tier confirm); portfolio/program delete in #112"
+    reason: "same deletion as delete_project (project delete, tier confirm); portfolio delete and program delete (tier confirm) cover the other kinds"
     tier: confirm
   - operationId: list_available_assignees_for_workspace
     method: GET
@@ -2454,6 +2478,8 @@ operations:
     tag: "Work packages"
     state: internal
     used_by: "wp list (own project collection when subprojects are excluded; the project's workPackages link)"
+    # #114: `wp list --baseline` and `query run --baseline` send timestamps
+    # here too; a baseline older than yesterday is Enterprise only.
     tier: none
   - operationId: create_workspace_work_package
     method: POST

@@ -45,6 +45,7 @@ op-cli wp list --search login          # server-side subject search
 op-cli wp list --sort updatedAt:desc   # repeatable; also --id <id>, --no-include-subprojects
 op-cli wp update 123 --sprint "Sprint 14"   # or --bucket <name>, never both
 op-cli wp list --backlog-inbox          # in neither a sprint nor a backlog bucket
+op-cli wp list --baseline last-week     # new / left / changed since then; also `query run <q> --baseline`; older than yesterday is Enterprise only
 op-cli wp watchers <id>                # list watchers; also `wp watch` / `wp unwatch`, `wp list --watcher me`
 op-cli wp attach 42 ./trace.log        # upload; `wp attachments 42` lists, `wp attachment-download <id>` fetches
 op-cli wp pdf 42 --template contract   # export a PDF; refuses to overwrite without --force, `--output -` streams
@@ -56,6 +57,7 @@ op-cli wp file-links 42 --storage Nextcloud   # files linked in external storage
 op-cli wp remind 42 --at 2026-12-11T09:00 --note "Check CI"   # personal reminder; `wp reminders 42`, `reminder list|update|delete`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
 op-cli wp comment 42 "Ask first" --internal   # internal comment (Enterprise only)
+op-cli wp custom-action-run 42 Reset   # custom action (Enterprise only); `wp custom-actions 42` lists the ones that apply
 op-cli wp comment-react 1480 thumbs_up # your emoji reaction on comment (activity) 1480; --remove takes it away
 op-cli wp comment-attach 1480 ./log.txt   # attach to a comment; also `wp comment-attachments`, `wp comment-reactions`, `wp reactions 42`
 op-cli time log 42 --hours 1h30m --activity Development
@@ -68,6 +70,7 @@ op-cli capability list --user me --project web   # who may do what where; also -
 op-cli project list --search web
 op-cli project copy web Web2 --identifier web-2 --only members,versions   # OpenProject's copy, in the background
 op-cli project assignees web           # who a work package may be assigned to; also `available-parents`
+op-cli portfolio list                  # portfolios (Enterprise only); also get, update, delete --confirm; same verbs for `program`
 op-cli phase-definition list           # life cycle phases; `phase-definition get <id-or-name>`, `phase get <id>`
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
@@ -76,6 +79,7 @@ op-cli wp move 42 archive              # move a work package to another project
 op-cli version list --project web     # versions; also get, create, update, delete <id> --yes
 op-cli category list --project web    # read-only; `category get <id>`
 op-cli group update Developers --add-member alice --yes   # groups (admin); also list, get, create, delete --confirm
+op-cli placeholder-user create "Designer TBD"   # placeholder users (admin, Enterprise only); also list, get, update --name, delete --confirm
 op-cli sprint list --project web      # sprints the project defines; `sprint get <id>` shows one
 op-cli user list --status locked       # admin: users; also get, create (invites), update, lock, unlock, delete
 op-cli user preferences-update --time-zone Europe/Paris   # your own settings; `user preferences` shows them
@@ -84,6 +88,7 @@ op-cli user working-hours-add me --from 2027-01-01 --hours 8,8,8,8,6,0,0   # als
 op-cli user non-working-add me --from 2027-03-01 --to 2027-03-05   # personal days off; also non-working --year, -get, -update, -delete
 op-cli type get Bug                   # one type, status, or priority by name or id; `meta types|statuses|priorities` list them
 op-cli custom-field get Severity --project web   # one custom field by id, customFieldN, or name; also option-get, items (Enterprise)
+op-cli ai run Proofread --text "teh quick fox"   # AI text action (Enterprise only); also `ai actions`, `ai run-get|run-cancel <run>`
 op-cli help-text list                 # admin help texts; `help-text get customField10`
 op-cli label list --project web       # work package labels; `label get <id-or-name>`, `label create <name>`
 op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working   # instance-wide work schedule, read-only; also week, non-working --year 2026
@@ -188,6 +193,56 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `grid list` (`--my-page`, or `--project <p>` with `--boards`) and
   `grid get <id>` show the widget layouts of My page, project overviews and
   boards; grids are read-only.
+- **Custom actions (Enterprise only).** An administrator defines them in
+  the web UI; API v3 has no list, so they are found through a work
+  package. `wp custom-actions <id>` lists the ones that apply to it (id,
+  name, description). `wp custom-action-run <id> <custom-action>` runs
+  one, by id or exact name among those, and prints the updated work
+  package. A custom action may change any field, so a work package changed
+  since the read gives `[CONFLICT]` (exit 5) and is never retried: re-run
+  it. An instance without them answers `[FEATURE_UNAVAILABLE]` (exit 9).
+<!-- #110 -->
+- **Placeholder users stand in for people not yet known (Enterprise only).**
+  `placeholder-user list` (`--search`, `--group`), `get`, `create <name>`,
+  `update --name` and `delete` manage these instance-wide principals (admin);
+  give one a place in a project with `project member add`. `delete` needs
+  `--confirm`: its preview counts the memberships and the work packages
+  that name the placeholder user, which OpenProject replaces with
+  "Deleted user" in the background.
+<!-- #111 -->
+- **Portfolios and programs (Enterprise only).** They group projects but are
+  not projects, so `--project` never names one. `portfolio list` and
+  `program list` take the `project list` filters (`--search`, `--active` or
+  `--archived`, `--favorite`); `get`, `update` and `delete` take an id,
+  identifier, or exact name. `update` changes `--name`, `--description`,
+  `--public`, `--status` and `--status-explanation` only. `delete` needs
+  `--confirm`, previews the programs, projects, work packages and members
+  it takes with it, and OpenProject finishes it in the background. API v3
+  cannot create either kind; create them in the web UI. A Community
+  instance answers `[FEATURE_UNAVAILABLE]` (exit 9).
+<!-- #112 -->
+- **AI text assistant (Enterprise only).** `ai actions` lists the AI text
+  actions the instance offers (Proofread, Summarize, …), everywhere, for one
+  work package (`--wp`), or for a new work package (`--project` with
+  `--type`). `ai run <action> --text <text>` (or `--stdin`, or `--wp` alone
+  to use the work package's description) sends the text to the instance's
+  LLM provider, which may cost money, waits for the result (`--timeout`,
+  default 120 s; `--no-wait` returns at once) and prints it. A run writes
+  nothing to OpenProject: apply the text with `wp update --description`.
+  `ai run-get <run>` reads one of your runs, `ai run-cancel <run>` asks
+  OpenProject to stop it.
+<!-- #113 -->
+- **Baselines.** `wp list --baseline <when>` and `query run --baseline
+  <when>` compare the listed work packages with an earlier moment:
+  `yesterday`, `last-working-day`, `last-week`, `last-month` (local
+  midnight), a date (`YYYY-MM-DD`) or a date-time with a zone. A `BASELINE`
+  column says `new` (did not exist or match then), `left` (no longer
+  matches) or `changed: <attributes>`; `--json` adds `baseline` with
+  `state`, `existed`, `matched` and the earlier values under `changed`.
+  A baseline older than yesterday is Enterprise only. `wp comment
+  --internal` (Enterprise only) refuses with `FEATURE_UNAVAILABLE` before
+  posting when the instance does not offer internal comments.
+<!-- #114 -->
 - **Finding things needs no id.** `wp list --search <text>` matches
   subjects server-side, `--created-after` / `--updated-after` bound by
   date, `--due-before` / `--due-after` / `--overdue` bound by due date
@@ -202,8 +257,9 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
   `user rate-update`, `user rate-delete`, `user working-hours-delete`,
   `user non-working-delete`, and `wp unwatch --user` naming another user
-  need `--yes`; `group delete`, `project archive`, `project delete`,
-  `user delete`, `user lock`, and `user update` need `--confirm` followed by the
+  need `--yes`; `group delete`, `placeholder-user delete`, `portfolio delete`,
+  `program delete`, `project archive`, `project delete`, `user delete`, `user lock`,
+  and `user update` need `--confirm` followed by the
   target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the
   wrong record. Without the flag the command prints what it would remove

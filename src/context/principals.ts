@@ -20,6 +20,8 @@ export const PRINCIPALS_COLLECTION = "/api/v3/principals";
 export const USERS_COLLECTION = "/api/v3/users";
 export const GROUPS_COLLECTION = "/api/v3/groups";
 export const ROLES_COLLECTION = "/api/v3/roles";
+/** Placeholder users (an Enterprise feature, #111). */
+export const PLACEHOLDER_USERS_COLLECTION = "/api/v3/placeholder_users";
 
 /** What a principal is, from its HAL `_type`. */
 export type PrincipalKind = "user" | "group" | "placeholder";
@@ -68,9 +70,17 @@ export function liveSource<V>(
 const PRINCIPAL_HINT = "pass the exact name (case counts) or the id; "
   + "op-cli user list and op-cli group list show them.";
 const ROLE_HINT = "pass the exact name (case counts) or the id; op-cli role list shows them.";
-const KIND_HINTS: Readonly<Record<"user" | "group", string>> = {
+const KIND_HINTS: Readonly<Record<PrincipalKind, string>> = {
   user: "pass the exact name or login (case counts), me, or the id; op-cli user list shows them.",
   group: "pass the exact name (case counts) or the id; op-cli group list shows them.",
+  placeholder: "pass the exact name (case counts) or the id; op-cli placeholder-user list shows them.",
+};
+
+/** How messages name each kind: "placeholder user 5 was not found." */
+const KIND_NOUNS: Readonly<Record<PrincipalKind, string>> = {
+  user: "user",
+  group: "group",
+  placeholder: "placeholder user",
 };
 
 const KINDS: Readonly<Record<string, PrincipalKind>> = {
@@ -229,20 +239,34 @@ export async function resolveGroupRef(getPage: GetPage, raw: string): Promise<Pr
 }
 
 /**
+ * One placeholder user (an Enterprise feature): a numeric id (read from
+ * `/api/v3/placeholder_users/{id}`) or an exact name (one principals
+ * walk, placeholder users only). Two with one name are an ambiguity
+ * listing ids. A missing feature is the caller's to word: wrap the call
+ * in requireFeature / rewordIfNotOffered (`placeholder_users`).
+ */
+export async function resolvePlaceholderRef(getPage: GetPage, raw: string): Promise<PrincipalHit> {
+  if (isIdForm(raw)) {
+    return readPrincipal(getPage, `${PLACEHOLDER_USERS_COLLECTION}/${raw}`, "placeholder", raw);
+  }
+  return kindResolver(getPage, "placeholder")(raw);
+}
+
+/**
  * Name (and, for users, login) resolution over the principals of one
  * kind. The resolver it returns shares one walk across every name.
  */
 function kindResolver(
   getPage: GetPage,
-  kind: "user" | "group",
+  kind: PrincipalKind,
 ): (raw: string) => Promise<PrincipalHit> {
   let latest: ReadonlyArray<PrincipalHit> = [];
-  const source = liveSource<number>(kind, async () => {
+  const source = liveSource<number>(KIND_NOUNS[kind], async () => {
     latest = (await walkPrincipalHits(getPage)).filter((hit) => hit.kind === kind);
     return latest.flatMap((hit) => {
       // The owner words an ambiguity: "7 (alice), 9 (alice2)" for users,
-      // "4 (group)" for groups.
-      const owner = hit.login ?? hit.kind;
+      // "4 (group)" for groups, "31 (placeholder user)" for placeholders.
+      const owner = hit.login ?? KIND_NOUNS[hit.kind];
       const byName = { name: hit.name, owner, value: hit.id };
       return hit.login === undefined || hit.login === hit.name
         ? [byName]
@@ -282,9 +306,10 @@ async function readOne(
 async function readPrincipal(
   getPage: GetPage,
   path: string,
-  noun: "user" | "group",
+  kind: PrincipalKind,
   raw: string,
 ): Promise<PrincipalHit> {
+  const noun = KIND_NOUNS[kind];
   const hit = principalHit(await readOne(getPage, path, noun, raw));
   if (hit === undefined) {
     throw new OpCliError("API_ERROR", `${noun} ${raw} came back without an id or name.`);

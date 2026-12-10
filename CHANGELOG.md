@@ -11,6 +11,61 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `wp custom-actions <id>` lists the custom actions that apply to one work
+  package, and `wp custom-action-run <id> <custom-action>` runs one (by id
+  or exact name) with the work package's lockVersion and prints the updated
+  work package (Enterprise only). A work package changed since the read
+  gives `[CONFLICT]`, never retried; an instance without custom actions
+  answers `[FEATURE_UNAVAILABLE]`.
+<!-- #110 -->
+- `placeholder-user list|get|create|update|delete` manage placeholder users
+  (Enterprise only; admin): `list` filters by `--search` and `--group`,
+  `get`/`update`/`delete` take an id or the exact name, `update --name`
+  renames, and `delete` needs `--confirm` with the id or name after a
+  preview of the memberships and work packages it affects; OpenProject
+  finishes the deletion in the background. Without an Enterprise token the
+  commands exit 9 with `[FEATURE_UNAVAILABLE]`.
+<!-- #111 -->
+- `op-cli portfolio` and `op-cli program` (Enterprise only): `list` (the
+  `project list` filters), `get` (its human output also counts the
+  projects and programs directly below it and names `op-cli project list
+  --parent <id>`), `update` (name, description, visibility,
+  status) and `delete` (needs `--confirm`; previews the programs, projects,
+  work packages and members it takes with it; OpenProject finishes it in the
+  background). API v3 cannot create either kind. A Community instance
+  answers `[FEATURE_UNAVAILABLE]`.
+<!-- #112 -->
+- `op-cli ai actions|run|run-get|run-cancel` (Enterprise only, #113): list
+  the AI text actions offered everywhere, for a work package (`--wp`) or
+  for a type in a project (`--project` with `--type`; a type, by id or
+  name, that the project does not enable exits 4 with `[NOT_FOUND]`); run one on a text
+  (`--text`, `--stdin`, or a work package's description) and print the
+  result, polling as the API asks (`--timeout`, `--no-wait`); read or
+  cancel one of your runs. A run sends the text to the instance's LLM
+  provider and writes nothing to OpenProject.
+<!-- #113 -->
+- `wp list --baseline <when>` and `query run --baseline <when>` compare
+  work packages with an earlier moment (`yesterday`, `last-working-day`,
+  `last-week`, `last-month`, a date or a date-time with a zone): a
+  `BASELINE` column marks each one `new`, `left` or `changed: <attributes>`,
+  and `--json` adds a `baseline` object with the earlier values. A
+  baseline older than yesterday is Enterprise only; an instance that
+  refuses one without offering baseline comparison exits 9 with
+  `[FEATURE_UNAVAILABLE]`.
+- `wp comment --internal` exits 9 with `[FEATURE_UNAVAILABLE]` before
+  posting anything when the instance does not offer internal comments
+  (Enterprise only); before, it posted a public comment and warned.
+<!-- #114 -->
+
+### Changed
+
+- Naming a portfolio or program where a project is expected still exits 1
+  with `[USAGE_ERROR]`; the hint now names `op-cli portfolio get <id>` or
+  `op-cli program get <id>`, and the `project list` note names `op-cli
+  portfolio list` and `op-cli program list`.
+
 ## [0.10.0] - 2026-12-10
 
 > **Breaking:** `project copy` now runs OpenProject's own copy in the

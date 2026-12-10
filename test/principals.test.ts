@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { OpCliError } from "../src/core/errors.js";
 import {
   resolveGroupRef,
+  resolvePlaceholderRef,
   resolveRoleRef,
   resolveUserRef,
   type GetPage,
@@ -107,6 +108,63 @@ describe("resolveGroupRef", () => {
     const { getPage, seen } = pages({ "/api/v3/groups/4": group(4, "Developers") });
     expect(await resolveGroupRef(getPage, "4")).toEqual({ id: 4, name: "Developers", kind: "group" });
     expect(seen).toEqual(["/api/v3/groups/4"]);
+  });
+});
+
+// W6 #111 seam. The instance had no placeholder users on 2026-12-10, so
+// the element shape follows the spec (PlaceholderUserModel: `_type`
+// PlaceholderUser, id, name; no login).
+// fixture: spec-schema (get_placeholder_user)
+function placeholder(id: number, name: string): Record<string, unknown> {
+  return { _type: "PlaceholderUser", id, name, _links: {} };
+}
+
+describe("resolvePlaceholderRef", () => {
+  const WITH_PLACEHOLDERS = collection([
+    user(7, "Alice Example", "alice"),
+    group(4, "Developers"),
+    placeholder(30, "Designer"),
+    placeholder(31, "Tester"),
+    placeholder(32, "Tester"),
+  ]);
+
+  test("an exact name resolves among placeholder users only", async () => {
+    const { getPage, seen } = pages({ [PRINCIPALS_PAGE]: WITH_PLACEHOLDERS });
+    expect(await resolvePlaceholderRef(getPage, "Designer"))
+      .toEqual({ id: 30, name: "Designer", kind: "placeholder" });
+    expect(seen).toEqual([PRINCIPALS_PAGE]);
+    await expect(resolvePlaceholderRef(getPage, "Developers")).rejects.toMatchObject({ code: "USAGE_ERROR" });
+  });
+
+  test("a miss points to placeholder-user list", async () => {
+    const { getPage } = pages({ [PRINCIPALS_PAGE]: WITH_PLACEHOLDERS });
+    await expect(resolvePlaceholderRef(getPage, "Desiger")).rejects.toMatchObject({
+      message: expect.stringMatching(/^placeholder user "Desiger"/) as unknown as string,
+      hint: expect.stringContaining("op-cli placeholder-user list") as unknown as string,
+    });
+  });
+
+  test("two placeholder users with one name are ambiguous, listed by id", async () => {
+    const { getPage } = pages({ [PRINCIPALS_PAGE]: WITH_PLACEHOLDERS });
+    await expect(resolvePlaceholderRef(getPage, "Tester")).rejects.toMatchObject({
+      code: "USAGE_ERROR",
+      message: expect.stringMatching(/31[\s\S]*32/) as unknown as string,
+    });
+  });
+
+  test("an id reads the placeholder user, with no principals walk", async () => {
+    const { getPage, seen } = pages({ "/api/v3/placeholder_users/30": placeholder(30, "Designer") });
+    expect(await resolvePlaceholderRef(getPage, "30"))
+      .toEqual({ id: 30, name: "Designer", kind: "placeholder" });
+    expect(seen).toEqual(["/api/v3/placeholder_users/30"]);
+  });
+
+  test("a missing id is NOT_FOUND worded as a placeholder user", async () => {
+    const { getPage } = pages({});
+    await expect(resolvePlaceholderRef(getPage, "99")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "placeholder user 99 was not found.",
+    });
   });
 });
 

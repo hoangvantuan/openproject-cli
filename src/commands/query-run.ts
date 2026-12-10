@@ -1,5 +1,13 @@
 import type { Command } from "commander";
 
+import {
+  BASELINE_HELP,
+  baselineCell,
+  baselineReader,
+  baselineRecord,
+  parseBaseline,
+  withBaseline,
+} from "../core/baseline.js";
 import { OpCliError } from "../core/errors.js";
 import { PAGED_JSON_HELP, type CollectionColumn } from "../core/define.js";
 import { flattenHalRecord, lastSegment } from "../core/hal.js";
@@ -21,6 +29,7 @@ type RunOptions = QueryScopeOptions & {
   readonly fields?: string;
   readonly limit?: string;
   readonly all?: boolean;
+  readonly baseline?: string;
 };
 
 interface ResultsPage {
@@ -30,11 +39,17 @@ interface ResultsPage {
 
 type LinkBody = { readonly href?: unknown; readonly title?: unknown };
 
+/** The href without the named parameters, so each is set exactly once. */
+function withoutParameters(path: string, names: ReadonlyArray<string>): string {
+  const [base = "", query] = path.split("?", 2);
+  const kept = (query ?? "").split("&").filter((part) =>
+    part !== "" && !names.some((name) => part.startsWith(`${name}=`)));
+  return kept.length === 0 ? base : `${base}?${kept.join("&")}`;
+}
+
 /** The href without its pageSize, so the page size is set exactly once. */
 function withoutPageSize(path: string): string {
-  const [base = "", query] = path.split("?", 2);
-  const kept = (query ?? "").split("&").filter((part) => part !== "" && !part.startsWith("pageSize="));
-  return kept.length === 0 ? base : `${base}?${kept.join("&")}`;
+  return withoutParameters(path, ["pageSize"]);
 }
 
 /**
@@ -103,34 +118,47 @@ export function registerQueryRun(query: Command, runtime: QueryRuntime): void {
       .option("--json", PAGED_JSON_HELP)
       .option("--fields <list>", "comma-separated columns to show")
       .option("--limit <n>", "maximum number of results to show")
-      .option("--all", "fetch every page instead of one limited page"),
+      .option("--all", "fetch every page instead of one limited page")
+      .option("--baseline <when>", BASELINE_HELP),
   ).action(async (reference: string, options: RunOptions) => {
     runtime.setJsonMode(options.json === true);
     // Flag misuse is refused before any traffic.
     const limit = parsePageSize(options.limit);
+    const baseline = parseBaseline(options.baseline, new Date());
     const connection = await connectQuery(runtime, options);
     const resource = await fetchQuery(connection, await resolveQueryRef(connection, reference));
-    const endpoint = resultsEndpointOf(resource);
-    const { getPage: readPage } = connection;
+    const stored = resultsEndpointOf(resource);
+    // --baseline replaces any baseline the saved query carries.
+    const endpoint = baseline === undefined
+      ? stored
+      : withBaseline(withoutParameters(stored, ["timestamps"]), baseline);
+    const { getPage } = connection;
+    const readPage = baseline === undefined ? getPage : baselineReader(getPage, getPage);
 
-    const size = options.all === true ? await allPageSize(readPage) : limit;
+    const size = options.all === true ? await allPageSize(getPage) : limit;
     const first = withPageSize(endpoint, size);
 
     const requested = options.fields === undefined ? undefined : fieldList(options.fields);
     const view = requested === undefined
       ? queryColumns(resource)
       : requested.map((field) => ({ title: field.toUpperCase(), field }));
+    const toRecord = baseline === undefined ? flattenHalRecord : baselineRecord;
     const flatten = (element: unknown): Record<string, unknown> => {
-      const record = flattenHalRecord(element);
+      const record = toRecord(element);
       if (requested !== undefined) {
         requireFields(record, requested);
       }
       return record;
     };
+    // Without --fields a baseline run adds its own column after the query's.
+    const baselineColumn = baseline !== undefined && requested === undefined;
     const table = (records: ReadonlyArray<Record<string, unknown>>): string =>
       renderTable(
-        view.map((column) => column.title),
-        records.map((record) => view.map((column) => formatCell(record[column.field]))),
+        [...view.map((column) => column.title), ...(baselineColumn ? ["BASELINE"] : [])],
+        records.map((record) => [
+          ...view.map((column) => formatCell(record[column.field])),
+          ...(baselineColumn ? [baselineCell(record)] : []),
+        ]),
       );
     const shaped = (record: Record<string, unknown>): Record<string, unknown> =>
       requested === undefined ? record : pick(record, requested);
