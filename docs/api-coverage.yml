@@ -215,16 +215,16 @@ operations:
     method: GET
     path: "/api/v3/custom_actions/{id}"
     tag: "Custom actions"
-    state: planned
-    issue: 110
+    state: command
+    command: "wp custom-actions"
     tier: none
     edition: enterprise
   - operationId: execute_custom_action
     method: POST
     path: "/api/v3/custom_actions/{id}/execute"
     tag: "Custom actions"
-    state: planned
-    issue: 110
+    state: command
+    command: "wp custom-action-run"
     tier: none
     edition: enterprise
   - operationId: get_custom_field

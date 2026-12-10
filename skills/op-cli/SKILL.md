@@ -390,6 +390,12 @@ op-cli view create <query> --type calendar
 op-cli grid list --project <reference> --boards
 op-cli grid list --my-page
 op-cli grid get <grid-id>
+# custom actions (Enterprise only): defined by an administrator in the web
+# UI; found only through a work package. Run one by id or exact name among
+# the ones that apply; it may change any field. CONFLICT (exit 5) means the
+# work package changed since the read: re-run, it is never retried
+op-cli wp custom-actions <wp-id>
+op-cli wp custom-action-run <wp-id> <custom-action>
 # <!-- #110 -->
 # placeholder users (admin, Enterprise only): instance-wide stand-ins for
 # people not yet known; add one to a project with project member add.

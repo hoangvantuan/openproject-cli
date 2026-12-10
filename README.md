@@ -57,6 +57,7 @@ op-cli wp file-links 42 --storage Nextcloud   # files linked in external storage
 op-cli wp remind 42 --at 2026-12-11T09:00 --note "Check CI"   # personal reminder; `wp reminders 42`, `reminder list|update|delete`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
 op-cli wp comment 42 "Ask first" --internal   # internal comment (Enterprise only)
+op-cli wp custom-action-run 42 Reset   # custom action (Enterprise only); `wp custom-actions 42` lists the ones that apply
 op-cli wp comment-react 1480 thumbs_up # your emoji reaction on comment (activity) 1480; --remove takes it away
 op-cli wp comment-attach 1480 ./log.txt   # attach to a comment; also `wp comment-attachments`, `wp comment-reactions`, `wp reactions 42`
 op-cli time log 42 --hours 1h30m --activity Development
@@ -192,6 +193,14 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `grid list` (`--my-page`, or `--project <p>` with `--boards`) and
   `grid get <id>` show the widget layouts of My page, project overviews and
   boards; grids are read-only.
+- **Custom actions (Enterprise only).** An administrator defines them in
+  the web UI; API v3 has no list, so they are found through a work
+  package. `wp custom-actions <id>` lists the ones that apply to it (id,
+  name, description). `wp custom-action-run <id> <custom-action>` runs
+  one, by id or exact name among those, and prints the updated work
+  package. A custom action may change any field, so a work package changed
+  since the read gives `[CONFLICT]` (exit 5) and is never retried: re-run
+  it. An instance without them answers `[FEATURE_UNAVAILABLE]` (exit 9).
 <!-- #110 -->
 - **Placeholder users stand in for people not yet known (Enterprise only).**
   `placeholder-user list` (`--search`, `--group`), `get`, `create <name>`,
