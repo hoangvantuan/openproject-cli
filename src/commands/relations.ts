@@ -2,6 +2,7 @@ import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from
 import { defineCollectionCommand, withRecordOptions, type RecordOptions } from "../core/define.js";
 import {
   OpCliError,
+  rewordNotFound,
   unknownIfUnfinished,
   writeFailure,
   type WriteWording,
@@ -143,21 +144,19 @@ function refuseLagForType(type: string): void {
   }
 }
 
-const NOT_FOUND_RELATION = (reference: string): OpCliError => new OpCliError(
-  "NOT_FOUND",
-  `relation ${reference} does not exist or is not visible to you.`,
-  "run op-cli wp relations <id> to see the relations of a work package.",
-);
+function relationNotFound(reference: string): OpCliError {
+  return new OpCliError(
+    "NOT_FOUND",
+    `relation ${reference} does not exist or is not visible to you.`,
+    "run op-cli wp relations <id> to see the relations of a work package.",
+  );
+}
 
-async function readRelation(profile: ActiveProfile, reference: string): Promise<unknown> {
-  try {
-    return await apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/relations/${reference}`);
-  } catch (error) {
-    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-      throw NOT_FOUND_RELATION(reference);
-    }
-    throw error;
-  }
+function readRelation(profile: ActiveProfile, reference: string): Promise<unknown> {
+  return rewordNotFound(
+    () => apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/relations/${reference}`),
+    () => relationNotFound(reference),
+  );
 }
 
 
@@ -351,7 +350,7 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
         wording,
       );
       if (response.status === 404) {
-        throw NOT_FOUND_RELATION(reference);
+        throw relationNotFound(reference);
       }
       if (response.status < 200 || response.status >= 300) {
         throw writeFailure(response.status, response.body, wording);

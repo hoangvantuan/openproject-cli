@@ -1,7 +1,7 @@
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import { emitRows, rowViewOf, withRecordOptions, type RecordOptions } from "../core/define.js";
-import { OpCliError, unknownIfUnfinished, writeFailure, type WriteWording } from "../core/errors.js";
+import { OpCliError, rewordNotFound, unknownIfUnfinished, writeFailure, type WriteWording } from "../core/errors.js";
 import { requireFeatureBelow, type Feature } from "../core/feature.js";
 import { flattenHalRecord, isFlatLink } from "../core/hal.js";
 import { apiDeleteRaw, apiGet, apiGetLocation } from "../core/http.js";
@@ -54,15 +54,8 @@ function fileLinkNotFound(reference: string): OpCliError {
 }
 
 /** Runs a read of one file link's resource, wording its 404. */
-async function readFileLink<T>(reference: string, read: () => Promise<T>): Promise<T> {
-  try {
-    return await read();
-  } catch (error) {
-    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-      throw fileLinkNotFound(reference);
-    }
-    throw error;
-  }
+function readFileLink<T>(reference: string, read: () => Promise<T>): Promise<T> {
+  return rewordNotFound(read, () => fileLinkNotFound(reference));
 }
 
 async function getFileLink(profile: ActiveProfile, reference: string): Promise<Record<string, unknown>> {
@@ -152,20 +145,7 @@ export const registerFileLinkCommands: WpRegistrar = (wp, runtime, helpers) => {
       const first = await requireFeatureBelow(
         FILE_STORAGES,
         root,
-        async () => {
-          try {
-            return await get(`/api/v3/work_packages/${reference}`);
-          } catch (error) {
-            if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-              throw new OpCliError(
-                "NOT_FOUND",
-                `work package ${reference} does not exist or is not visible to you.`,
-                "check the id; run op-cli wp list to find work packages.",
-              );
-            }
-            throw error;
-          }
-        },
+        () => rewordNotFound(() => get(`/api/v3/work_packages/${reference}`), () => helpers.wpNotFound(reference)),
         () => get(path),
       );
       let pending: unknown = first;

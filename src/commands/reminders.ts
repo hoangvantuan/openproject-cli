@@ -2,6 +2,7 @@ import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from
 import { emitRows, rowViewOf, withRecordOptions, type RecordOptions } from "../core/define.js";
 import {
   OpCliError,
+  rewordNotFound,
   unknownIfUnfinished,
   writeFailure,
   type WriteWording,
@@ -185,20 +186,10 @@ export const registerWpReminderCommands: WpRegistrar = (wp, runtime, helpers) =>
       const rows = await readReminders(profile, path, (read) => requireFeatureBelow(
         REMINDERS,
         path,
-        async () => {
-          try {
-            return await apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/work_packages/${reference}`);
-          } catch (error) {
-            if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-              throw new OpCliError(
-                "NOT_FOUND",
-                `work package ${reference} does not exist or is not visible to you.`,
-                "check the id; run op-cli wp list to find work packages.",
-              );
-            }
-            throw error;
-          }
-        },
+        () => rewordNotFound(
+          () => apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/work_packages/${reference}`),
+          () => helpers.wpNotFound(reference),
+        ),
         read,
       ), runtime.writeErr);
       emitRows(runtime, REMINDER_COLUMNS, rows, options);
@@ -238,11 +229,7 @@ export const registerWpReminderCommands: WpRegistrar = (wp, runtime, helpers) =>
         );
       }
       if (response.status === 404) {
-        throw new OpCliError(
-          "NOT_FOUND",
-          `work package ${reference} does not exist or is not visible to you.`,
-          "check the id; run op-cli wp list to find work packages.",
-        );
+        throw helpers.wpNotFound(reference);
       }
       if (response.status < 200 || response.status >= 300) {
         throw writeFailure(response.status, response.body, wording);
