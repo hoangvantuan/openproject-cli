@@ -23,6 +23,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--yes`:
     - `attachment delete`
     - `project member remove`
+    - `project member update`
     - `query delete`
     - `reminder delete`
     - `time delete`
@@ -368,6 +369,23 @@ op-cli schedule non-working-day 2026-12-25
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes
+# one membership with its roles; replace its role set (the roles given are
+# the complete new set; the same set writes nothing). Without --yes it
+# previews "Roles: A → A, B"; no email unless --notify
+op-cli project member get <project> <user>
+op-cli project member update <project> <user> Manager --yes
+op-cli project member available-projects
+# roles (read-only), by exact name or id; --grantable keeps the ones a
+# membership may grant
+op-cli role list --grantable
+op-cli role get Manager
+# actions and capabilities: who may do what where. capability list needs
+# --user, an explicit --project (never the profile default), or --global
+op-cli action list --all
+op-cli action get work_packages/create
+op-cli capability list --user me --project <project>
+op-cli capability list --global --action work_packages/create
+op-cli capability get work_packages/create/w12-5
 # delete a project: run it once without --confirm, then copy the name (or
 # id) the refusal names as "project <name> (<id>)" into --confirm
 op-cli project delete <reference>

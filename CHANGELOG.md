@@ -11,6 +11,17 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `project member get <project> <principal>` shows one membership with its
+  roles; `project member update <project> <principal> <role...> --yes`
+  replaces its role set (preview `Roles: A → A, B`, no email unless
+  `--notify`, the same set writes nothing); `project member
+  available-projects` lists the projects you may add members to (#100).
+- New read-only groups `role list|get` (`--grantable`), `action list|get`,
+  and `capability list|get`; `capability list` needs `--user`, an explicit
+  `--project`, or `--global`, and takes `--action` (#100).
+
 ### Fixed
 
 - `project member add <project> <principal> <role>` now resolves a role by
