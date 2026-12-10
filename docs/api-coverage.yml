@@ -214,39 +214,39 @@ operations:
     method: GET
     path: "/api/v3/custom_fields/{id}"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field get"
     tier: none
   - operationId: get_custom_field_items
     method: GET
     path: "/api/v3/custom_fields/{id}/items"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field items"
     tier: none
     edition: enterprise
   - operationId: get_custom_field_item
     method: GET
     path: "/api/v3/custom_field_items/{id}"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field item-get"
     tier: none
     edition: enterprise
   - operationId: get_custom_field_item_branch
     method: GET
     path: "/api/v3/custom_field_items/{id}/branch"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field item-branch"
     tier: none
     edition: enterprise
   - operationId: get_custom_option
     method: GET
     path: "/api/v3/custom_options/{id}"
     tag: "Custom options"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field option-get"
     tier: none
   - operationId: list_non_working_days
     method: GET
@@ -427,36 +427,36 @@ operations:
     method: GET
     path: "/api/v3/help_texts"
     tag: "Help texts"
-    state: planned
-    issue: 101
+    state: command
+    command: "help-text list"
     tier: none
   - operationId: get_help_text
     method: GET
     path: "/api/v3/help_texts/{id}"
     tag: "Help texts"
-    state: planned
-    issue: 101
+    state: command
+    command: "help-text get"
     tier: none
   - operationId: list_all_labels
     method: GET
     path: "/api/v3/labels"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label list"
     tier: none
   - operationId: create_label
     method: POST
     path: "/api/v3/labels"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label create"
     tier: none
   - operationId: get_label
     method: GET
     path: "/api/v3/labels/{id}"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label get"
     tier: none
   - operationId: list_meetings
     method: GET
@@ -1039,8 +1039,8 @@ operations:
     method: GET
     path: "/api/v3/priorities/{id}"
     tag: "Priorities"
-    state: planned
-    issue: 101
+    state: command
+    command: "priority get"
     tier: none
   - operationId: list_programs
     method: GET
@@ -1690,8 +1690,8 @@ operations:
     method: GET
     path: "/api/v3/statuses/{id}"
     tag: "Statuses"
-    state: planned
-    issue: 101
+    state: command
+    command: "status get"
     tier: none
   - operationId: list_storages
     method: GET
@@ -1851,8 +1851,8 @@ operations:
     method: GET
     path: "/api/v3/types/{id}"
     tag: "Types"
-    state: planned
-    issue: 101
+    state: command
+    command: "type get"
     tier: none
   - operationId: list_users
     method: GET
@@ -2476,8 +2476,8 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/labels"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label list"
     tier: none
   - operationId: get_workspace_schema
     method: GET

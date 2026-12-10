@@ -11,6 +11,20 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `type get`, `status get`, and `priority get` show one type, status, or
+  priority by exact name or id (#101).
+- `custom-field get` shows one custom field by id, `customFieldN` key, or
+  name in the project's fields; `custom-field option-get` shows one list
+  option; `custom-field items`, `item-get`, and `item-branch` read the items
+  of a hierarchy custom field (Enterprise only) (#101).
+- `help-text list` and `help-text get` read the help texts administrators
+  attach to attributes, by id, attribute, or caption (#101).
+- `label list`, `label get`, and `label create` handle work package labels;
+  `label list --project` orders them by use in that project, and creating
+  an existing name returns that label instead (#101).
+
 ### Fixed
 
 - `project member add <project> <principal> <role>` now resolves a role by
