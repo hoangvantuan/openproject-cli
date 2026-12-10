@@ -21,8 +21,8 @@ numeric; use each command's help to distinguish them. Run any command below with
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
-    `attachment delete`, `project member remove`, and `wp unwatch --user`
-    naming another user.
+    `attachment delete`, `project member remove`, `reminder delete`, and
+    `wp unwatch --user` naming another user.
   - `--confirm <target>`: `project delete`. The refusal names the project
     it resolved, as `project <name> (<id>)`; copy that name or id into
     `--confirm`, never the reference you typed: confirming what the
@@ -124,7 +124,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`, `wp history`/`comments`/
-    `attachments`/`relations`/`watchers`, `time log`/`get`/`update`, `project get`/`create`/
+    `attachments`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`, `project get`/`create`/
     `update`/`copy`/`member`/`version create`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
@@ -242,6 +242,16 @@ op-cli attachment delete <attachment-id> --yes
 op-cli wp relations <id>
 op-cli wp relate <id> <to>
 op-cli wp unrelate <id> <other> --yes
+# reminders: personal (only you see yours), at most one active per work
+# package; --at takes YYYY-MM-DD (09:00 local), YYYY-MM-DDTHH:MM (local) or
+# an offset such as 2026-12-11T09:00+07:00; a past time is refused (422).
+# A second reminder on the same work package is CONFLICT: update it instead.
+# There is no single-reminder read: reminder list shows ids and times
+op-cli wp reminders <id>
+op-cli wp remind <id> --at 2026-12-11T09:00 --note <text>
+op-cli reminder list
+op-cli reminder update <reminder-id> --at 2026-12-12 --note <text>
+op-cli reminder delete <reminder-id> --yes
 # which fields exist for a work package's project and type
 op-cli wp schema <id>
 # log and manage time; hours accept 1.5, 1h30m, PT1H30M
