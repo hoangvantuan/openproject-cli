@@ -21,7 +21,8 @@ numeric; use each command's help to distinguish them. Run any command below with
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
-    `project member remove`, and `wp unwatch --user` naming another user.
+    `attachment delete`, `project member remove`, and `wp unwatch --user`
+    naming another user.
   - `--confirm <target>`: `project delete`. The refusal names the project
     it resolved, as `project <name> (<id>)`; copy that name or id into
     `--confirm`, never the reference you typed: confirming what the
@@ -231,6 +232,12 @@ op-cli wp attachments <id>
 op-cli wp attach <id> <path> --description <text> --name <fileName>
 op-cli wp attachment-download <attachment-id> --output <path-or-dir> --force
 # --output - writes the bytes to stdout and cannot be combined with --json or --force
+# attachments by id on any container (work package, comment, meeting, post, wiki page);
+# `attachment download` is the same command as `wp attachment-download`;
+# delete needs --yes and its refusal previews the file name, size, and container
+op-cli attachment get <attachment-id>
+op-cli attachment download <attachment-id> --output <path-or-dir>
+op-cli attachment delete <attachment-id> --yes
 # relations between work packages
 op-cli wp relations <id>
 op-cli wp relate <id> <to>
