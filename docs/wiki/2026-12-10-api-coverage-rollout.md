@@ -1,0 +1,18 @@
+# 2026-12-10 API Coverage Rollout
+
+Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77](https://github.com/hoangvantuan/openproject-cli/issues/77)), started on 2026-12-10 at `hoangvantuan/openproject-cli@29d2227`.
+
+## Delivery model
+
+- On 2026-12-10, the coordinator chose one integration branch per wave (`wave/w0`, `wave/w1`, …), one implementer subagent per issue in its own worktree, a merger step into the integration branch, 2-axis `/code-review` on the whole wave, then one PR per wave closing its issues. Merging to `main` and releasing (one minor version per wave, per #77) wait for the maintainer's approval, per [2026-11-16 Session Decisions](2026-11-16-session-decisions.md).
+- On 2026-12-10, W0's task graph was set as: #78 (ledger) and #80 (`FEATURE_UNAVAILABLE`) in parallel; #79 (confirmation tiers) after #78 merges, so the ledger's tier column can be checked against commands and the two error-catalogue edits do not collide; #81 (skill) after #79 and #80.
+
+## W0 decisions taken by the coordinator (for maintainer review)
+
+- On 2026-12-10, the ledger (`docs/api-coverage.yml`) was given a temporary fourth state `planned` with `issue: <n>` for operations not built yet, alongside ADR-0008's `command` / `internal` / `excluded`. Rationale: #77 defines 1.0.0 as "no unclassified operation", which implies unbuilt operations exist in the ledger until then.
+- On 2026-12-10, the drift check was scoped as a separate npm script that downloads the spec at run time and stays out of `npm test` (network); its comparison logic is unit-tested offline with a fixture spec.
+
+## Related Pages
+
+- [2026-11-16 Session Decisions](2026-11-16-session-decisions.md)
+- [2026-11-16 Subagent Execution Pitfalls](2026-11-16-subagent-pitfalls.md)
