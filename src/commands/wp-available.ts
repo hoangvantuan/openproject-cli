@@ -6,10 +6,10 @@ import {
   rowViewOf,
   type CollectionColumn,
 } from "../core/define.js";
-import { OpCliError } from "../core/errors.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiGet } from "../core/http.js";
 import { parsePageSize } from "../core/paginate.js";
+import { DEFAULT_RELATION_TYPE, normalizeRelationType, RELATION_TYPES } from "./relations.js";
 import type { WpHelpers, WpRegistrar, WpRuntime } from "./wp.js";
 
 const PRINCIPAL_COLUMNS: ReadonlyArray<CollectionColumn> = [
@@ -33,16 +33,6 @@ const CANDIDATE_COLUMNS: ReadonlyArray<CollectionColumn> = [
 ];
 
 /**
- * The relation types the candidates endpoint accepts. The same list as
- * `wp relate --type`; kept here so this module does not reach into wp.ts
- * while #83 moves the relation code into its own module.
- */
-const RELATION_TYPES: ReadonlyArray<string> = [
-  "relates", "duplicates", "duplicated", "blocks", "blocked", "precedes",
-  "follows", "includes", "partof", "requires", "required",
-];
-
-/**
  * An assignable or watching principal: the whole flat record plus its
  * HAL `_type` (User, Group, PlaceholderUser) as `type`, which the
  * flattening drops and the listing needs to tell them apart.
@@ -51,18 +41,6 @@ function principalRow(element: unknown): Record<string, unknown> {
   const record = flattenHalRecord(element);
   const kind = (element as { _type?: unknown } | null)?._type;
   return "type" in record || typeof kind !== "string" ? record : { ...record, type: kind };
-}
-
-function relationType(raw: string): string {
-  const type = raw.trim().toLowerCase();
-  if (!RELATION_TYPES.includes(type)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `relation type "${raw}" is not valid.`,
-      `valid types: ${RELATION_TYPES.join(", ")}.`,
-    );
-  }
-  return type;
 }
 
 type CandidateOptions = {
@@ -88,7 +66,7 @@ async function relationCandidates(
 ): Promise<void> {
   runtime.setJsonMode(options.json === true);
   helpers.requireWpId(reference);
-  const type = relationType(options.type);
+  const type = normalizeRelationType(options.type);
   rowViewOf(CANDIDATE_COLUMNS, options);
   const query = new URLSearchParams({ type });
   if (options.search !== undefined) {
@@ -161,7 +139,7 @@ export const registerWpAvailableCommands: WpRegistrar = (
   wp.command("relation-candidates")
     .description("Search the work packages a new relation from one work package can point at")
     .argument("<id>", "work package id")
-    .option("--type <name>", `relation type: ${RELATION_TYPES.join(", ")}`, "relates")
+    .option("--type <name>", `relation type: ${RELATION_TYPES.join(", ")}`, DEFAULT_RELATION_TYPE)
     .option("--search <text>", "match candidates by id or subject")
     .option("--limit <n>", "maximum number of candidates (the instance default is 10)")
     .option("--json", "emit a flat JSON array")
