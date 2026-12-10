@@ -12,6 +12,11 @@ After upgrading, refresh any separately installed copy of the companion skill
 ## [Unreleased]
 
 ### Added
+- `attachment get|download|delete <attachment-id>`: one attachment by id,
+  whatever container holds it. `attachment delete` needs `--yes`; without it
+  the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
+  name, size, and container. `wp attachment-download` stays as an alias of
+  `attachment download` (#85).
 - `version list|get|create|update|delete|projects|available-projects`: a
   two-tier `version` group. `version delete` needs `--yes` and previews how
   many work packages use the version; OpenProject refuses to delete one in

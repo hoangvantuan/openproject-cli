@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 
 import type { Command } from "commander";
 
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import { defineCollectionCommand } from "../core/define.js";
 import {
   OpCliError,
@@ -14,6 +15,7 @@ import {
 } from "../core/errors.js";
 import { flattenHalRecord, formattableRaw } from "../core/hal.js";
 import {
+  apiDeleteRaw,
   apiGet,
   apiGetBytes,
   apiPostMultipartRaw,
@@ -336,7 +338,9 @@ async function download(
  * Work package attachments. `attach` and `attachment-download` are
  * separate commands rather than flags of `wp attachments`: the download
  * target is an attachment id, not a work package id, the same split as
- * `wp comment` and `wp comment-edit`. There is deliberately no delete.
+ * `wp comment` and `wp comment-edit`. Deleting is `attachment delete`
+ * (tier `--yes`, ADR-0007): an attachment id needs no container, so the
+ * delete lives in the container-independent `attachment` group.
  */
 export function registerAttachmentCommands(
   wp: Command,
@@ -374,9 +378,23 @@ export function registerAttachmentCommands(
     });
 
   // Named after its target, like `comment-edit`: the argument is an
-  // attachment id, never a work package id.
-  wp.command("attachment-download")
-    .description("Download one attachment by id (see `wp attachments`)")
+  // attachment id, never a work package id. Kept as an alias of
+  // `attachment download` (maintainer decision Q3).
+  downloadCommand(
+    wp.command("attachment-download")
+      .description("Download one attachment by id (alias of `attachment download`)"),
+    runtime,
+    helpers,
+  );
+}
+
+/** Declares the download flags and action on `command`; both spellings share it. */
+function downloadCommand(
+  command: Command,
+  runtime: AttachmentRuntime,
+  helpers: WpHelpers,
+): Command {
+  return command
     .argument("<attachment-id>", "id of the attachment, as listed by `wp attachments`")
     .option("--output <path>", "file or directory to write; - writes to stdout (default: the attachment's file name)")
     .option("--force", "overwrite an existing file")
@@ -387,9 +405,128 @@ export function registerAttachmentCommands(
       download(runtime, helpers, reference, options));
 }
 
+/** Container kinds by the collection segment of their href. */
+const CONTAINER_KINDS: Record<string, string> = {
+  work_packages: "work package",
+  activities: "comment",
+  meetings: "meeting",
+  posts: "post",
+  wiki_pages: "wiki page",
+};
+
 /**
- * Seam for the container-independent `attachment` group (#85, maintainer
- * decision Q3: `attachment get|download|delete <id>`). Registers nothing
- * until #85 implements it, so `--help` is unchanged.
+ * What holds an attachment, read from its raw `container` link, e.g.
+ * `work package 3334 (test)`; undefined when the link names none.
  */
-export const registerAttachmentGroup: GroupRegistrar = () => undefined;
+function containerOf(body: unknown): string | undefined {
+  const link = (body as { _links?: { container?: { href?: unknown; title?: unknown } } } | null)
+    ?._links?.container;
+  const match = typeof link?.href === "string"
+    ? /\/api\/v3\/([a-z_]+)\/([^/]+)$/.exec(link.href)
+    : null;
+  if (match === null) {
+    return undefined;
+  }
+  const [, segment = "", id = ""] = match;
+  const kind = CONTAINER_KINDS[segment] ?? segment.replace(/_/g, " ").replace(/s$/, "");
+  return typeof link?.title === "string" && link.title !== ""
+    ? `${kind} ${id} (${link.title})`
+    : `${kind} ${id}`;
+}
+
+/** The flags of a single-attachment read. */
+interface RecordOptions {
+  json?: boolean;
+  fields?: string;
+  profile?: string;
+  project?: string;
+}
+
+/**
+ * The container-independent `attachment` group (#85, maintainer decision
+ * Q3): an attachment id names one attachment whatever holds it (a work
+ * package, a comment, a meeting, a post, a wiki page), so `get`,
+ * `download`, and `delete` need no container. `wp attachment-download`
+ * stays as an alias of `attachment download`.
+ */
+export const registerAttachmentGroup: GroupRegistrar = (program, runtime, helpers) => {
+  const group = program
+    .command("attachment")
+    .description("Inspect, download, and delete one attachment by id, on any container");
+
+  group.command("get")
+    .description("Show one attachment by id (see `wp attachments`)")
+    .argument("<attachment-id>", "id of the attachment")
+    .option("--json", "emit a flat JSON record")
+    .option("--fields <list>", "comma-separated columns to show")
+    .option("--profile <name>", "use this profile for this command only")
+    .option("--project <name-or-id>", "override the profile default project")
+    .action(async (reference: string, options: RecordOptions) => {
+      requireId(reference, "attachment");
+      // A typo in --fields is refused before any traffic.
+      helpers.selectedFields(options.fields, ATTACHMENT_RECORD_SHAPE);
+      const profile = await helpers.openProfile(runtime, options);
+      const body = await apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/attachments/${reference}`);
+      helpers.renderRecord(runtime, options, attachmentRow(body));
+    });
+
+  downloadCommand(
+    group.command("download").description("Download one attachment by id to a file or stdout"),
+    runtime,
+    helpers,
+  );
+
+  confirmationOptions(
+    group.command("delete")
+      .description("Delete one attachment by id after explicit confirmation")
+      .argument("<attachment-id>", "id of the attachment"),
+    "yes",
+  )
+    .option("--json", "emit the deleted attachment, as read before the deletion, as a flat JSON record")
+    .option("--fields <list>", "comma-separated columns to show")
+    .option("--profile <name>", "use this profile for this command only")
+    .option("--project <name-or-id>", "override the profile default project")
+    .action(async (reference: string, options: RecordOptions & ConfirmationFlags) => {
+      requireId(reference, "attachment");
+      helpers.selectedFields(options.fields, ATTACHMENT_RECORD_SHAPE);
+      const profile = await helpers.openProfile(runtime, options);
+      const path = `/api/v3/attachments/${reference}`;
+      // The only traffic without --yes: the read that names the file and
+      // its container for the preview (ADR-0007).
+      const body = await apiGet(profile.instanceUrl, profile.apiKey, path);
+      const record = attachmentRow(body);
+      const fileName = typeof record.fileName === "string" ? record.fileName : undefined;
+      const container = containerOf(body);
+      const size = typeof record.fileSize === "number" ? ` (${String(record.fileSize)} bytes)` : "";
+      requireConfirmation(options, {
+        command: "attachment delete",
+        tier: "yes",
+        target: `attachment ${reference}`,
+        ...(fileName === undefined
+          ? {}
+          : { preview: `${fileName}${size}${container === undefined ? "" : ` on ${container}`}.` }),
+      });
+      const wording: WriteWording = {
+        action: "delete",
+        unknown: "whether the attachment was deleted is unknown",
+        check: `run op-cli attachment get ${reference} before repeating the command.`,
+      };
+      const response = await unknownIfUnfinished(
+        () => apiDeleteRaw(profile.instanceUrl, profile.apiKey, path),
+        wording,
+      );
+      if (response.status < 200 || response.status >= 300) {
+        throw writeFailure(response.status, response.body, wording);
+      }
+      if (options.json === true) {
+        helpers.renderRecord(runtime, options, record, `attachment ${reference} was deleted`);
+        return;
+      }
+      runtime.write(
+        `Deleted attachment ${reference}`
+          + (fileName === undefined ? "" : ` (${fileName})`)
+          + (container === undefined ? "" : ` from ${container}`)
+          + ".\n",
+      );
+    });
+};
