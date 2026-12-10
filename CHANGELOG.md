@@ -46,6 +46,16 @@ After upgrading, refresh any separately installed copy of the companion skill
   many work packages use the version; OpenProject refuses to delete one in
   use (#88).
 - `category list|get`: read-only, because API v3 has no category writes (#88).
+- `wp relation-get <relation-id>` and `wp relation-update <relation-id>
+  [--type] [--description] [--lag]`: read and change one relation; `""`
+  clears the description or lag. `wp relate` gains `--description` and
+  `--lag <days>`; `--lag` applies only to `precedes` and `follows` (#83).
+- File links: `wp file-links <id> [--storage <name-or-id>]` lists the files a
+  work package links in external file storages, `wp file-link-get <id>` shows
+  one, `wp file-link-url <id> [--location|--download]` prints the storage URL
+  without following it, and `wp file-link-delete <id>` removes the link (not
+  the file) with `--yes`. A project without the File storages module exits 9
+  with `FEATURE_UNAVAILABLE` (#86).
 - `time activity-get <activity-id>` shows one time entry activity (name,
   position, default, the projects it is active in), and
   `time available-projects` lists the projects you may log or move time

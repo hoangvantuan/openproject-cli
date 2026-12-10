@@ -58,6 +58,10 @@ _Avoid_: tag, ping
 A file stored on a container (a work package, comment, meeting, post, or wiki page), addressed by its own attachment id (not the container's id), as listed by `wp attachments`. The `attachment` group reads, fetches, and deletes one by that id alone (`wp attachment-download` is an alias of `attachment download`). Deleting one is a dangerous command.
 _Avoid_: upload, file (for the stored record)
 
+**File link**:
+A reference from a work package to a file kept in an external file storage (Nextcloud, OneDrive/SharePoint), addressed by its own file link id, as listed by `wp file-links`. Not an attachment: the file stays on the storage, and deleting the link (a dangerous command) never deletes the file. Needs the project's File storages module.
+_Avoid_: attachment (for a linked file), shortcut
+
 **Reminder**:
 A personal, dated prompt about one work package, visible only to the user who set it; addressed by its own reminder id. A user has at most one active reminder per work package. Set with `wp remind`, listed with `wp reminders` or `reminder list`, changed with `reminder update`; deleting one is a dangerous command.
 _Avoid_: alarm, notification (the instance's in-app message, a separate concept)
