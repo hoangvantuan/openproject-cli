@@ -706,7 +706,7 @@ describe("project vocabulary listings", () => {
     expect(result.stdout).toContain("Sprint 14");
   });
 
-  test("sprints with both paths 404 report the not-found of the projects path (#57)", async () => {
+  test("sprints with both paths 404 report the Backlogs feature as unavailable (#57, ADR-0008)", async () => {
     const root = await makeTempRoom("project-sprints-gone-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const mockAgent = new MockAgent();
@@ -722,8 +722,49 @@ describe("project vocabulary listings", () => {
       .reply(200, projectElement(21, "demo-site", "Demo Site"));
     pool.intercept({ path: "/api/v3/projects/21/sprints?pageSize=100", method: "GET" }).reply(404, gone);
     pool.intercept({ path: "/api/v3/workspaces/21/sprints?pageSize=100", method: "GET" }).reply(404, gone);
-    const result = await runProject(configDir, cacheDir, ["sprints", "21"]);
+    const result = await runProject(configDir, cacheDir, ["sprints", "21", "--json"]);
+    expect(result.exitCode).toBe(9);
+    const error = JSON.parse(result.stderr).error;
+    expect(error.code).toBe("FEATURE_UNAVAILABLE");
+    expect(error.message).toContain("Backlogs");
+    expect(error.message).toContain("/api/v3/projects/21/sprints");
+    expect(error.hint).toMatch(/Backlogs module/);
+    expect(error.hint).not.toMatch(/Enterprise/);
+    expect(error).toMatchObject({
+      feature: "Backlogs",
+      edition: "community",
+      path: "/api/v3/projects/21/sprints",
+    });
+  });
+
+  test("buckets with both paths 404 report the Backlogs feature as unavailable (ADR-0008)", async () => {
+    const root = await makeTempRoom("project-buckets-gone-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const mockAgent = new MockAgent();
+    mockAgent.disableNetConnect();
+    setGlobalDispatcher(mockAgent);
+    cleanups.push(async () => {
+      await mockAgent.close();
+      setGlobalDispatcher(new Agent());
+    });
+    const pool = mockAgent.get(INSTANCE);
+    const gone = { _type: "Error", errorIdentifier: "urn:openproject-org:api:v3:errors:NotFound", message: "gone" };
+    pool.intercept({ path: "/api/v3/projects/21", method: "GET" })
+      .reply(200, projectElement(21, "demo-site", "Demo Site"));
+    pool.intercept({ path: "/api/v3/projects/21/backlog_buckets?pageSize=100", method: "GET" }).reply(404, gone);
+    pool.intercept({ path: "/api/v3/workspaces/21/backlog_buckets?pageSize=100", method: "GET" }).reply(404, gone);
+    const result = await runProject(configDir, cacheDir, ["buckets", "21"]);
+    expect(result.exitCode).toBe(9);
+    expect(result.stderr).toMatch(/^\[FEATURE_UNAVAILABLE\] .*\/api\/v3\/projects\/21\/backlog_buckets/);
+  });
+
+  test("a 404 on the project itself stays NOT_FOUND, not FEATURE_UNAVAILABLE (ADR-0008)", async () => {
+    const root = await makeTempRoom("project-sprints-no-project-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installMockApi({ gets: { [PROJECTS_PAGE]: halCollection(2, ALL_PROJECTS) } });
+    const result = await runProject(configDir, cacheDir, ["sprints", "nowhere"]);
     expect(result.exitCode).toBe(4);
+    expect(result.stderr).toMatch(/^\[NOT_FOUND\]/);
   });
 
   test("versions lists id, name, and status of the project's versions", async () => {

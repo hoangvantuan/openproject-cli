@@ -51,6 +51,14 @@ export const ERROR_CATALOGUE = {
     message: "Could not reach the instance.",
     hint: "check the instance URL and try again.",
   },
+  // A 404 on a collection root (ADR-0008): the instance lacks the
+  // feature (older release, module disabled, no Enterprise token), so
+  // checking the id cannot help. A 404 on one resource stays NOT_FOUND.
+  FEATURE_UNAVAILABLE: {
+    exitCode: 9,
+    message: "The instance does not offer this feature.",
+    hint: "enable the module in the project settings, or upgrade OpenProject.",
+  },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CATALOGUE;

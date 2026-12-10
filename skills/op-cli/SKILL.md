@@ -332,7 +332,7 @@ op-cli notification unread <id> --json
 ## Error contract
 
 Read `[CODE]` on stderr (or `code` in JSON); do not match English prose.
-Codes are a closed set with stable exit codes, 0 through 8.
+Codes are a closed set with stable exit codes, 0 through 9.
 
 | Code | Exit | Recovery action |
 |---|---|---|
@@ -346,3 +346,4 @@ Codes are a closed set with stable exit codes, 0 through 8.
 | NETWORK_ERROR | 6 | check URL and network; after a write, state is unknown, verify first |
 | UNSUPPORTED_VERSION | 7 | instance needs OpenProject v13+ (API v3); upgrade or report |
 | PERMISSION_DENIED | 8 | the account lacks a permission; logging in again will not help, ask an admin or skip that operation |
+| FEATURE_UNAVAILABLE | 9 | the instance lacks the feature (module disabled in the project, older release, or Enterprise only without a token); the hint names which; skip that operation or ask an admin |
