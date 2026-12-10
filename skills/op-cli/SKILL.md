@@ -16,7 +16,6 @@ numeric; use each command's help to distinguish them. Run any command below with
   gap to the user. Never fall back to `curl`, hand-built HTTP calls, or reads
   of `credentials.json`; there is no escape hatch by design. To file a GitHub
   issue for a coverage gap or a CLI bug, follow [REPORTING.md](REPORTING.md).
-  This version has no `user delete` command: report that to the user.
 - Dangerous commands write nothing until confirmed. Without their flag they
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
@@ -26,15 +25,18 @@ numeric; use each command's help to distinguish them. Run any command below with
     - `query delete`
     - `reminder delete`
     - `time delete`
+    - `user unlock`
     - `version delete`
     - `wp delete`
     - `wp file-link-delete`
     - `wp unrelate`
     - `wp unwatch --user` naming another user
-  - `--confirm <target>`: `project delete`. The refusal names the project
-    it resolved, as `project <name> (<id>)`; copy that name or id into
-    `--confirm`, never the reference you typed: confirming what the
-    project really is makes a wrong reference fail. A value that matches
+  - `--confirm <target>`: `project delete`, `user delete`, `user lock`,
+    `user update`. The refusal names the target it resolved, as
+    `project <name> (<id>)` or `user <name> (<id>)`; copy that name or id
+    into `--confirm`, never the reference you typed (a user also accepts
+    the login, never `me`): confirming what the target really is makes a
+    wrong reference fail. A value that matches
     nothing writes nothing, and `--yes` is refused with a hint naming
     `--confirm`.
 
@@ -352,6 +354,28 @@ op-cli category get <id>
 # Paged: --limit, or --all (NDJSON with --json)
 op-cli sprint list --project <reference>
 op-cli sprint get <id>
+
+# users (admin or the manage users permission). <user> is me, an id, an
+# exact login, or an exact name. list is paged (--limit, --all) and filters
+# by --status active|locked|invited|registered, --name (contains), --group.
+op-cli user list --status locked --group Developers
+op-cli user get me
+# create invites by email (OpenProject mails the invitation); with
+# --password-stdin it creates an active account from the password on stdin
+# (needs --login, --first-name, --last-name). create never grants admin:
+# that is user update --admin, gated like every account change below.
+op-cli user create --email ann@example.test --first-name Ann --last-name Lee
+# update, lock, delete need --confirm with the user's id, login, or name
+# (never me); the refusal previews the changed attributes or the
+# memberships. unlock needs --yes. delete is irreversible and answered as
+# accepted: OpenProject removes the account in the background
+op-cli user update <user> --admin --confirm <user>
+op-cli user lock <user> --confirm <user>
+op-cli user unlock <user> --yes
+op-cli user delete <user> --confirm <user>
+# your own preferences; preferences-update changes only the flags given
+op-cli user preferences
+op-cli user preferences-update --time-zone Europe/Paris --no-auto-hide-popups
 
 # work schedule (instance-wide, read-only: an administrator sets it in the
 # UI): days with their working status, the seven week days, holidays.
