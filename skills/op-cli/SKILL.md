@@ -131,12 +131,10 @@ numeric; use each command's help to distinguish them. Run any command below with
     context; a project without sprints or buckets fails naming it.
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
-    commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
-    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`/`file-links`, `wp file-link-get`, `wp relation-get`/`relation-update`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
-    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `sprint list`/`get`, `schedule day`/`days`/`week`/`week-day`/`non-working`/`non-working-day`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
+    output on every command whose `--help` lists `--fields`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
-    refuses the flag; without
-    `--fields` the JSON output carries the whole record.
+    refuses the flag; without `--fields` the JSON output carries the
+    whole record.
   - A truncated list warns on stderr ("Showing X of Y records. Pass --all")
     while data stays on stdout and the exit code stays 0. Notification lists
     instead emit structured pagination in JSON mode; see Notification inbox.
