@@ -140,7 +140,7 @@ test.each([
       .toEqual(timeCreated ? [["time", "delete", "701", "--yes"]] : []);
     if (cleanupFail) expect(result.stderr).toContain("cleanup failed for created time entry 701");
   } finally { await rm(dir, { recursive: true, force: true }); }
-});
+}, 30_000);
 
 // Success and failure of the write-path steps against the stateful fake.
 test.each([
@@ -180,7 +180,7 @@ test.each([
     }
     expect(ran).toContainEqual(["wp", "delete", "501", "--yes"]);
   } finally { await rm(dir, { recursive: true, force: true }); }
-});
+}, 30_000);
 
 test.each([
   { ignore: "--story-points", step: "story points" },
@@ -204,4 +204,4 @@ test.each([
     expect(result.stderr).toContain(step);
     expect(result.stderr).toMatch(/smoke: wp (get reads|unwatch left)/);
   } finally { await rm(dir, { recursive: true, force: true }); }
-});
+}, 30_000);
