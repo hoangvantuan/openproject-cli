@@ -55,8 +55,11 @@ op-cli wp file-links 42 --storage Nextcloud   # files linked in external storage
 op-cli wp remind 42 --at 2026-12-11T09:00 --note "Check CI"   # personal reminder; `wp reminders 42`, `reminder list|update|delete`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
 op-cli wp comment 42 "Ask first" --internal   # internal comment, where the instance supports them
+op-cli wp comment-react 1480 thumbs_up # your emoji reaction on comment (activity) 1480; --remove takes it away
+op-cli wp comment-attach 1480 ./log.txt   # attach to a comment; also `wp comment-attachments`, `wp comment-reactions`, `wp reactions 42`
 op-cli time log 42 --hours 1h30m --activity Development
 op-cli time report --from 2026-08-01 --to 2026-08-31   # closed period
+op-cli time available-projects         # projects you may log time in; `time activity-get <id>` shows one activity
 op-cli project member add web alice Manager   # join members so assignment works
 op-cli project list --search web
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one

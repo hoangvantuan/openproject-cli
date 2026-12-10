@@ -15,12 +15,16 @@ export interface FlatLink {
   readonly name: string | null;
 }
 
-/** Trailing numeric segment of an href ("/api/v3/types/2" -> 2). */
+/**
+ * Trailing numeric segment of an href ("/api/v3/types/2" -> 2). The whole
+ * segment must be digits: an identifier href such as
+ * "/api/v3/projects/proj-2026" names no id, and its trailing digits are not one.
+ */
 export function halRefId(href: string | undefined | null): number | null {
   if (href === undefined || href === null) {
     return null;
   }
-  const match = /(\d+)\/?$/.exec(href);
+  const match = /(?:^|\/)(\d+)\/?$/.exec(href);
   return match === null ? null : Number(match[1]);
 }
 

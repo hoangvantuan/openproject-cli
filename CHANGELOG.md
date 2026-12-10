@@ -27,6 +27,13 @@ After upgrading, refresh any separately installed copy of the companion skill
   the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
   name, size, and container. `wp attachment-download` stays as an alias of
   `attachment download` (#85).
+- Comment attachments and emoji reactions, by the activity id `wp comments`
+  lists: `wp comment-attachments`, `wp comment-attach`, `wp comment-reactions`,
+  and `wp comment-react <activity-id> <reaction> [--remove]`; `wp reactions
+  <id>` lists the reactions on every comment of a work package.
+  `wp comment-react` reads first and never toggles a reaction back: one that
+  is already in the asked state reports `changed: false` with exit 0. An
+  instance without emoji reactions exits 9 with `FEATURE_UNAVAILABLE` (#84).
 - Reminders: `wp remind <id> --at <datetime> [--note]` sets a personal
   reminder on a work package, `wp reminders <id>` and `reminder list` list
   yours, `reminder update <reminder-id>` changes its time or note, and
@@ -45,12 +52,21 @@ After upgrading, refresh any separately installed copy of the companion skill
   without following it, and `wp file-link-delete <id>` removes the link (not
   the file) with `--yes`. A project without the File storages module exits 9
   with `FEATURE_UNAVAILABLE` (#86).
+- `time activity-get <activity-id>` shows one time entry activity (name,
+  position, default, the projects it is active in), and
+  `time available-projects` lists the projects you may log or move time
+  entries in (#89).
 
 ### Changed
 - `project versions`, `project categories`, and `project version create`
   are now aliases of `version list`, `category list`, and `version create`
   until 1.0; `project versions` shows the wider `version list` table
   (sharing, dates, defining project) (#88).
+
+### Fixed
+- A link whose href ends in a project identifier with trailing digits, such
+  as `/api/v3/projects/proj-26007`, no longer reports those digits as the
+  linked record's id; the id is `null` instead (#89).
 
 ## [0.7.0] - 2026-12-10
 

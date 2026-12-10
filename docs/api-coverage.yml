@@ -41,7 +41,7 @@ operations:
     path: "/api/v3/activities/{id}"
     tag: "Activities"
     state: internal
-    used_by: "wp comment-edit (reads the comment before editing)"
+    used_by: "wp comment-edit (reads the comment before editing) and wp comment-reactions / wp comment-react (tell a missing comment from missing emoji reactions)"
     tier: none
   - operationId: update_activity
     method: PATCH
@@ -54,36 +54,36 @@ operations:
     method: GET
     path: "/api/v3/activities/{id}/attachments"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-attachments"
     tier: none
   - operationId: create_activity_attachment
     method: POST
     path: "/api/v3/activities/{id}/attachments"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-attach"
     tier: none
   - operationId: prepare_activity_attachment_upload
     method: POST
     path: "/api/v3/activities/{id}/attachments/prepare"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_activity_emoji_reactions
     method: GET
     path: "/api/v3/activities/{id}/emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-reactions"
     tier: none
   - operationId: toggle_activity_emoji_reaction
     method: PATCH
     path: "/api/v3/activities/{id}/emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-react"
     tier: none
   - operationId: list_ai_text_actions
     method: GET
@@ -1785,22 +1785,22 @@ operations:
     method: POST
     path: "/api/v3/time_entries/{id}/form"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_time_entries_activity
     method: GET
     path: "/api/v3/time_entries/activities/{id}"
     tag: "Time entry activities"
-    state: planned
-    issue: 89
+    state: command
+    command: "time activity-get"
     tier: none
   - operationId: list_available_projects_for_time_entries
     method: GET
     path: "/api/v3/time_entries/available_projects"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: command
+    command: "time available-projects"
     tier: none
   - operationId: validate_time_entry_create_form
     method: POST
@@ -1813,8 +1813,8 @@ operations:
     method: GET
     path: "/api/v3/time_entries/schema"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_time_entry
     method: DELETE
@@ -2170,8 +2170,8 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/activities_emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp reactions"
     tier: none
   - operationId: list_ai_text_actions_by_work_package
     method: GET
