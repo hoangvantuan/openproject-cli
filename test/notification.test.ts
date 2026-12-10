@@ -352,3 +352,97 @@ test.each([
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toContain("USAGE_ERROR");
 });
+
+describe("notification bulk writes (--all)", () => {
+  function bulk(path: "read_ian" | "unread_ian", status: number, check?: (url: URL) => void) {
+    let writes = 0;
+    mock.get(INSTANCE).intercept({ method: "POST", path: (raw) =>
+      new URL(raw, INSTANCE).pathname === `${ROOT}/${path}`,
+    }).reply((options) => {
+      writes += 1;
+      check?.(new URL(options.path, INSTANCE));
+      return { statusCode: status, data: status === 204 ? "" : { _type: "Error", message: "Bad filter." } };
+    }).persist();
+    return () => writes;
+  }
+
+  test("read --all counts the matching unread notifications, then posts the filtered collection", async () => {
+    listReply(page([item(5)], 3, 1, 1), (url) => {
+      expect(parsedFilters(url)).toEqual([
+        { readIAN: { operator: "=", values: ["f"] } },
+        { reason: { operator: "=", values: ["mentioned"] } },
+        { resourceId: { operator: "=", values: ["42"] } },
+        { resourceType: { operator: "=", values: ["WorkPackage"] } },
+      ]);
+      expect(url.searchParams.get("pageSize")).toBe("1");
+    });
+    const writes = bulk("read_ian", 204, (url) => expect(parsedFilters(url)).toEqual([
+      { reason: { operator: "=", values: ["mentioned"] } },
+      { resourceId: { operator: "=", values: ["42"] } },
+      { resourceType: { operator: "=", values: ["WorkPackage"] } },
+    ]));
+    const result = await run(["notification", "read", "--all", "--reason", "mentioned", "--wp", "42", "--json"], env, {});
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ all: true, readIAN: true, matched: 3, outcome: "changed" });
+    expect(writes()).toBe(1);
+  });
+
+  test("unread --all resolves --project and skips the write when nothing matches", async () => {
+    mock.get(INSTANCE).intercept({ method: "GET", path: "/api/v3/projects?pageSize=100" })
+      .reply(200, { _embedded: { elements: [{ id: 13, identifier: "web", name: "Website" }] } });
+    listReply(page([], 0, 1, 1), (url) => expect(parsedFilters(url)).toEqual([
+      { readIAN: { operator: "=", values: ["t"] } },
+      { project: { operator: "=", values: ["13"] } },
+    ]));
+    const writes = bulk("unread_ian", 204);
+    const result = await run(["notification", "unread", "--all", "--project", "web", "--json"], env, {});
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ all: true, readIAN: false, matched: 0, outcome: "already-target" });
+    expect(writes()).toBe(0);
+  });
+
+  test("unfiltered read --all sends no filters to the write", async () => {
+    listReply(page([item(5)], 254, 1, 1));
+    const writes = bulk("read_ian", 204, (url) => expect(parsedFilters(url)).toEqual([]));
+    const result = await run(["notification", "read", "--all"], env, {});
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("changed");
+    expect(result.stdout).toContain("254");
+    expect(writes()).toBe(1);
+  });
+
+  test.each([[400, "failed", 2], [500, "unknown", 2], [200, "unknown", 2]] as const)(
+    "bulk write HTTP %s is %s, retained on stdout, and not retried", async (status, outcome, exitCode) => {
+      listReply(page([item(5)], 2, 1, 1));
+      const writes = bulk("read_ian", status);
+      const result = await run(["notification", "read", "--all", "--json"], env, {});
+      expect(result.exitCode).toBe(exitCode);
+      expect(JSON.parse(result.stdout)).toMatchObject({ all: true, readIAN: true, matched: 2, outcome });
+      expect(writes()).toBe(1);
+    });
+
+  test("a count without total refuses to write", async () => {
+    listReply({ _type: "Collection", _embedded: { elements: [item(5)] } });
+    const writes = bulk("read_ian", 204);
+    const result = await run(["notification", "read", "--all", "--json"], env, {});
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(writes()).toBe(0);
+  });
+});
+
+test.each([
+  ["unread", "--all", "2"], ["read", "1", "--wp", "42"],
+  ["unread", "1", "--project", "web"], ["read", "1", "--reason", "mentioned"],
+  ["read", "--all", "--wp", "x"], ["read", "--all", "--project", ""], ["read", "--all", "--reason", ""],
+])("bulk usage errors need no credentials: %j", async (...args) => {
+  const result = await run(["notification", ...args], {}, {});
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("USAGE_ERROR");
+});
+
+test.each(["read", "unread"])("notification %s help explains --all", async (name) => {
+  const result = await run(["notification", name, "--help"], {}, {});
+  const text = result.stdout.replace(/\s+/g, " ");
+  for (const phrase of ["--all", "mutually exclusive", "matched", "--project"]) expect(text).toContain(phrase);
+});

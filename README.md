@@ -142,8 +142,9 @@ op-cli notification list --status all --project web --json
 op-cli notification list --reason mentioned,assigned --wp 42 --json
 op-cli notification list --all --json                   # all pages, NDJSON
 op-cli notification get 123 --json
-op-cli notification read 123 124 --json                  # explicit IDs only
+op-cli notification read 123 124 --json                  # explicit IDs
 op-cli notification unread 123 --json
+op-cli notification read --all --wp 42 --json            # every match, one write
 ```
 
 `notification list` defaults to 20 records, page 1, sorted by notification ID
@@ -179,11 +180,22 @@ result reports `changed`, `already-target` (verified at pre-read), `failed`, or
 is **unknown**, not proof that nothing changed: fetch the current state before
 considering another write. Writes are not retried. Other IDs continue; partial
 failures retain the complete result array and exit with the first error's code.
-Successful IDs are not rolled back. There is no mark-all or filter-based write.
+Successful IDs are not rolled back.
 
-This surface requires the instance's in-app notifications API and individual
-`read_ian`/`unread_ian` actions. Unsupported endpoints fail explicitly; the CLI
-never falls back to a collection-wide mutation. Compatibility should be
+`read --all` / `unread --all` mark every notification of yours that matches
+`--project`, `--reason`, and `--wp` (same meaning as in `list`) in one write;
+without filters they mark the whole inbox. `--all` and IDs are mutually
+exclusive, and the filters need `--all`. No `--yes` is needed: it changes only
+your own read state. The API returns no count, so the CLI first counts the
+matching notifications not yet in the target state and reports it as
+`matched` in one record, e.g. `{ "all": true, "readIAN": true, "matched": 3,
+"outcome": "changed" }`; with `matched: 0` it writes nothing and reports
+`already-target`. Concurrent inbox changes can make `matched` differ from what
+the write touched.
+
+This surface requires the instance's in-app notifications API and its
+`read_ian`/`unread_ian` actions. Unsupported endpoints fail explicitly; the
+explicit-ID path never falls back to a collection-wide write. Compatibility should be
 smoke-tested against your deployed version before operational use.
 
 ## Companion skill

@@ -432,6 +432,8 @@ op-cli notification list --reason mentioned --wp 42 --all --json
 op-cli notification get <id> --json
 op-cli notification read <id> --json
 op-cli notification unread <id> --json
+op-cli notification read --all --wp <wp-id> --json
+op-cli notification unread --all --project <name-or-id> --reason mentioned --json
 ```
 
 - Default: unread, 20 records, page 1, ID descending, across the current
@@ -456,12 +458,20 @@ op-cli notification unread <id> --json
 - `get`/`read`/`unread` take notification IDs (`id`), not work package IDs
   (`resource.id`). The `--wp` filter takes work package IDs. Use these as
   different identifiers even if their numeric values happen to match.
-- Writes accept explicit, space-separated notification IDs only and deduplicate them.
+- Writes take explicit, space-separated notification IDs (deduplicated), or
+  `--all`; the two are mutually exclusive.
   Inspect each outcome: `changed`, `already-target` (verified at pre-read),
   `failed`, or `unknown`. Other IDs continue after failures; stdout retains
   all results even with a nonzero exit. Successful IDs are not rolled back.
   On `unknown`, read the current state before considering another write;
-  the CLI never retries a write or falls back to marking the whole inbox.
+  the CLI never retries a write, and the ID path never falls back to `--all`.
+- `read --all` / `unread --all` mark every matching notification of the
+  caller in one write, narrowed by `--project`, `--reason`, `--wp` (these
+  need `--all`); without filters the whole inbox. No `--yes`: it is the
+  caller's own state. Prefer a filter scoped to what the user asked about.
+  JSON is one record `{all, readIAN, matched, outcome}`; `matched` is a
+  pre-count of notifications not yet in the target state (the API returns
+  no count), and `matched: 0` writes nothing (`already-target`).
 
 ## Error contract
 

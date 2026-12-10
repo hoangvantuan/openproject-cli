@@ -60,6 +60,11 @@ After upgrading, refresh any separately installed copy of the companion skill
   position, default, the projects it is active in), and
   `time available-projects` lists the projects you may log or move time
   entries in (#89).
+- `notification read --all` / `notification unread --all [--project] [--reason] [--wp]`:
+  mark every matching notification of yours in one write (the whole inbox
+  without filters). No `--yes` needed; `--all` and IDs are mutually exclusive.
+  JSON reports `matched`, the number of notifications not yet in the target
+  state counted just before the write (#91).
 - `sprint list [--project] [--limit|--all]` and `sprint get <sprint-id>`:
   every visible sprint, or with `--project` the ones that project defines
   (`project sprints` still lists the sprints a project may use, shared ones
