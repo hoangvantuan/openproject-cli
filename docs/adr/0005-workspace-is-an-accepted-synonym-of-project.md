@@ -15,3 +15,7 @@ OpenProject 17 renamed projects to workspaces in API v3: project resources link 
 ## Considered options
 
 Renaming to `--workspace` and keeping `--project` as a deprecated alias was rejected: nothing is breaking today, and "project" is what every existing script, skill, and ADR says. Accepting only `--project` was rejected because the API's own vocabulary is moving. Resource references in write payloads (`_links.project`) still use the projects href; the API accepts it and this decision covers collections only.
+
+## Amendment 2026-12-10: portfolios and programs
+
+`GET /api/v3/workspaces` returns a mix of projects, portfolios, and programs. Portfolios and programs are Enterprise features (Premium plan), and Enterprise features are out of scope (ADR-0008): there is no `portfolio` or `program` command, and `--project` / `--workspace` never resolve to one. "Workspace" stays an input synonym of project only.
