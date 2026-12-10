@@ -78,6 +78,7 @@ const PLACEHOLDER = "1";
  */
 const UPDATE_ARGUMENTS: Readonly<Record<string, ReadonlyArray<string>>> = {
   "group update": ["--name", "Renamed", "--yes"],
+  "placeholder-user update": ["--name", "Renamed"],
   "project member update": ["--yes"],
   "project update": ["--name", "Renamed"],
   "query update": ["--name", "Renamed"],
