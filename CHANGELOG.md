@@ -11,6 +11,19 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+- API coverage ledger `docs/api-coverage.yml` (ADR-0008): every operation of
+  the stable OpenProject API v3 spec (349 operations) by `operationId`, each
+  with one state (`command`, `internal`, `excluded`, or temporary `planned`
+  with its issue), its confirmation tier (`none`, `yes`, `confirm`,
+  ADR-0007), and `edition: enterprise` for Enterprise features. The Root,
+  Configuration, OpenAPI, and Values operations are decided (#78).
+- `npm run coverage:check` downloads the latest stable spec and fails when
+  an operation is missing from the ledger, the ledger names one the spec no
+  longer has, or an entry is malformed; it prints the count per state. It
+  needs the network and is not part of `npm test`; the comparison and the
+  committed ledger are tested offline (#78).
+
 ## [0.6.0] - 2026-12-01
 
 ### Added
