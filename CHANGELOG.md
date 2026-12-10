@@ -11,10 +11,17 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-10
+
+### Changed
+
+- The skill states the `--fields` rule (each command's `--help` says whether it
+  takes `--fields`) instead of listing every command (PR #119).
+
 ### Fixed
 
 - The skill and README list `version delete` among the commands that need
-  `--yes`; a test now ties both lists to the ledger.
+  `--yes`; a test now ties both lists to the ledger (PR #119).
 
 ## [0.8.0] - 2026-12-10
 
@@ -276,7 +283,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.5.0...v0.6.0
