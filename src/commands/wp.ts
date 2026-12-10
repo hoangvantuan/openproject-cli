@@ -38,7 +38,12 @@ import {
   parseBaseline,
   withBaseline,
 } from "../core/baseline.js";
-import { offeredFeatures, type Feature } from "../core/feature.js";
+import {
+  CONFIGURATION_PATH,
+  featureUnavailable,
+  offeredFeatures,
+  type KeyedFeature,
+} from "../core/feature.js";
 import { flattenHalRecord, isFlatLink, toFormattable } from "../core/hal.js";
 import { resolveMentions, validateMentionSyntax } from "../core/mentions.js";
 import {
@@ -3012,7 +3017,11 @@ export function schemaRows(schema: unknown): Array<Record<string, unknown>> {
     });
 }
 
-const INTERNAL_COMMENTS: Feature = { name: "Internal comments", edition: "enterprise" };
+const INTERNAL_COMMENTS: KeyedFeature = {
+  name: "Internal comments",
+  edition: "enterprise",
+  key: "internal_comments",
+};
 
 /**
  * Refuses `wp comment --internal` before anything is written when the
@@ -3026,18 +3035,14 @@ async function requireInternalComments(
   getPage: (path: string) => Promise<unknown>,
 ): Promise<void> {
   const offered = await offeredFeatures(getPage);
-  if (offered === undefined || offered.has("internal_comments")) {
+  if (offered === undefined || offered.has(INTERNAL_COMMENTS.key)) {
     return;
   }
-  throw new OpCliError(
-    "FEATURE_UNAVAILABLE",
-    `The instance does not offer ${INTERNAL_COMMENTS.name}; nothing was posted.`,
-    `${INTERNAL_COMMENTS.name} is Enterprise only; it needs an active OpenProject Enterprise token.`,
-    {
-      feature: INTERNAL_COMMENTS.name,
-      edition: INTERNAL_COMMENTS.edition,
-      path: "/api/v3/configuration",
-    },
+  throw featureUnavailable(
+    INTERNAL_COMMENTS,
+    CONFIGURATION_PATH,
+    undefined,
+    `${CONFIGURATION_PATH} does not list ${INTERNAL_COMMENTS.key}; nothing was posted`,
   );
 }
 

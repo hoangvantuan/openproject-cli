@@ -10,7 +10,7 @@ import {
   type CollectionColumn,
 } from "../core/define.js";
 import { OpCliError, UNKNOWN_OUTCOME, writeOnce } from "../core/errors.js";
-import { rewordIfNotOffered, type Feature } from "../core/feature.js";
+import { rewordIfNotOffered, type KeyedFeature } from "../core/feature.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiDeleteRaw, apiPatchRaw, apiPostRaw } from "../core/http.js";
@@ -26,7 +26,11 @@ import { isIdForm } from "../context/resolve.js";
 import type { GroupRegistrar } from "./wp.js";
 
 /** Placeholder users are an Enterprise feature (ADR-0008). */
-const PLACEHOLDER_USERS: Feature = { name: "Placeholder users", edition: "enterprise" };
+const PLACEHOLDER_USERS: KeyedFeature = {
+  name: "Placeholder users",
+  edition: "enterprise",
+  key: "placeholder_users",
+};
 
 const PLACEHOLDER_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },
@@ -54,7 +58,7 @@ function placeholderPath(id: number | string): string {
  * only when the instance does not list `placeholder_users` (ADR-0008).
  */
 function guarded<T>(getPage: GetPage, path: string, call: () => Promise<T>): Promise<T> {
-  return rewordIfNotOffered(PLACEHOLDER_USERS, "placeholder_users", getPage, path, call);
+  return rewordIfNotOffered(PLACEHOLDER_USERS, getPage, path, call);
 }
 
 /** One placeholder user as read: the raw HAL body and its id and name. */

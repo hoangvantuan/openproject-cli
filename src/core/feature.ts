@@ -13,6 +13,16 @@ export interface Feature {
   readonly edition: "community" | "enterprise";
   /** True when a project can switch it off as a module. */
   readonly module?: boolean;
+  /**
+   * Its `availableFeatures` key in /api/v3/configuration (e.g.
+   * `custom_actions`), when the instance lists one for it.
+   */
+  readonly key?: string;
+  /**
+   * What else an Enterprise feature needs besides the token, worded for
+   * the hint ("an administrator enables it and connects an LLM provider").
+   */
+  readonly setup?: string;
 }
 
 export const BACKLOGS: Feature = { name: "Backlogs", edition: "community", module: true };
@@ -35,7 +45,8 @@ function withoutQuery(path: string): string {
 
 function hintFor(feature: Feature): string {
   if (feature.edition === "enterprise") {
-    return `${feature.name} is Enterprise only; it needs an active OpenProject Enterprise token.`;
+    return `${feature.name} is Enterprise only; `
+      + `${feature.setup ?? "it needs an active OpenProject Enterprise token"}.`;
   }
   return feature.module === true
     ? `enable the ${feature.name} module in the project settings, or upgrade OpenProject.`
@@ -43,16 +54,33 @@ function hintFor(feature: Feature): string {
 }
 
 /**
- * The FEATURE_UNAVAILABLE error for a 404 on this feature's collection
- * root, or for another status the caller proved means the same.
+ * The FEATURE_UNAVAILABLE error for `path`: "The instance does not offer
+ * <feature>: <reason>." The reason defaults to "<path> answered <status>"
+ * when the caller knows the status (a 404 on the collection root, or
+ * another status it proved means the same), else "<path> refused the
+ * request". `details` adds caller facts (a run id, an API reason).
  */
-export function featureUnavailable(feature: Feature, path: string, status = 404): OpCliError {
+export function featureUnavailable(
+  feature: Feature,
+  path: string,
+  status?: number,
+  reason?: string,
+  details: Readonly<Record<string, unknown>> = {},
+): OpCliError {
   const bare = withoutQuery(path);
+  const why = reason
+    ?? (status === undefined ? `${bare} refused the request` : `${bare} answered ${String(status)}`);
   return new OpCliError(
     "FEATURE_UNAVAILABLE",
-    `The instance does not offer ${feature.name}: ${bare} answered ${String(status)}.`,
+    `The instance does not offer ${feature.name}: ${why}.`,
     hintFor(feature),
-    { status, feature: feature.name, edition: feature.edition, path: bare },
+    {
+      ...(status === undefined ? {} : { status }),
+      feature: feature.name,
+      edition: feature.edition,
+      path: bare,
+      ...details,
+    },
   );
 }
 
@@ -76,14 +104,17 @@ export async function requireFeature<T>(
     return await read();
   } catch (error) {
     if (error instanceof OpCliError && error.code === "NOT_FOUND" && isCollectionRoot(path)) {
-      throw featureUnavailable(feature, path);
+      throw featureUnavailable(feature, path, 404);
     }
     throw error;
   }
 }
 
 /** Where the instance lists the feature keys it offers (`availableFeatures`). */
-const CONFIGURATION_PATH = "/api/v3/configuration";
+export const CONFIGURATION_PATH = "/api/v3/configuration";
+
+/** A feature the instance names in its `availableFeatures` list. */
+export type KeyedFeature = Feature & { readonly key: string };
 
 /**
  * The feature keys the instance offers (`availableFeatures` of
@@ -139,13 +170,12 @@ function refusalStatus(error: OpCliError): number | "unknown" | undefined {
 /**
  * Runs a read or write of `path` (one resource, not a collection root)
  * and turns its 400/403/404/422 into FEATURE_UNAVAILABLE only when the
- * instance's `availableFeatures` lacks `key` (ADR-0008, W6 design §0.2c).
- * The configuration is read only after such a failure; when it lists the
- * key, or cannot be read, the original error stands unchanged.
+ * instance's `availableFeatures` lacks the feature's key (ADR-0008, W6
+ * design §0.2c). The configuration is read only after such a failure;
+ * when it lists the key, or cannot be read, the original error stands.
  */
 export async function rewordIfNotOffered<T>(
-  feature: Feature,
-  key: string,
+  feature: KeyedFeature,
   getPage: (path: string) => Promise<unknown>,
   path: string,
   read: () => Promise<T>,
@@ -158,19 +188,10 @@ export async function rewordIfNotOffered<T>(
       throw error;
     }
     const offered = await offeredFeatures(getPage);
-    if (offered === undefined || offered.has(key)) {
+    if (offered === undefined || offered.has(feature.key)) {
       throw error;
     }
-    if (status !== "unknown") {
-      throw featureUnavailable(feature, path, status);
-    }
-    const bare = withoutQuery(path);
-    throw new OpCliError(
-      "FEATURE_UNAVAILABLE",
-      `The instance does not offer ${feature.name}: ${bare} refused the request.`,
-      hintFor(feature),
-      { feature: feature.name, edition: feature.edition, path: bare },
-    );
+    throw featureUnavailable(feature, path, status === "unknown" ? undefined : status);
   }
 }
 
@@ -193,7 +214,7 @@ export async function requireFeatureBelow<T>(
   } catch (error) {
     if (error instanceof OpCliError && error.code === "NOT_FOUND") {
       await readParent();
-      throw featureUnavailable(feature, path);
+      throw featureUnavailable(feature, path, 404);
     }
     throw error;
   }

@@ -893,7 +893,7 @@ describe("wp comment", () => {
 
     expect(result.exitCode).toBe(9);
     expect(result.stderr).toMatch(
-      /^\[FEATURE_UNAVAILABLE\] The instance does not offer Internal comments; nothing was posted\./,
+      /^\[FEATURE_UNAVAILABLE\] The instance does not offer Internal comments: \/api\/v3\/configuration does not list internal_comments; nothing was posted\./,
     );
     expect(result.stderr).toContain("Internal comments is Enterprise only");
     expect(writes).toEqual([]);

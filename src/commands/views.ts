@@ -238,7 +238,7 @@ export const registerViewGroup: GroupRegistrar = (program, runtime, helpers) => 
     );
     if (response.status === 404) {
       // A missing query answers 422 (spec), so a 404 here is the view type.
-      throw featureUnavailable(type.feature ?? VIEWS, path);
+      throw featureUnavailable(type.feature ?? VIEWS, path, 404);
     }
     if (response.status >= 400) {
       throw writeFailure(response.status, response.body, wording);

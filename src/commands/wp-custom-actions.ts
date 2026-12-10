@@ -14,27 +14,26 @@ import {
   writeFailure,
   type WriteWording,
 } from "../core/errors.js";
-import { rewordIfNotOffered, type Feature } from "../core/feature.js";
+import { featureUnavailable, rewordIfNotOffered, type KeyedFeature } from "../core/feature.js";
 import { flattenHalRecord, formattableRaw } from "../core/hal.js";
 import { apiPostRaw } from "../core/http.js";
-import { closestNames, isIdForm, matchByName } from "../context/resolve.js";
+import { liveSource, type GetPage } from "../context/principals.js";
+import { isIdForm, resolveName } from "../context/resolve.js";
 // wp.ts imports this module, so only types are read from it at load time.
 import type { WpHelpers, WpRegistrar, WpRuntime } from "./wp.js";
 
 /** Custom actions are Enterprise only (ADR-0008). */
-const CUSTOM_ACTIONS: Feature = { name: "Custom actions", edition: "enterprise" };
-
-/** The `availableFeatures` key of /api/v3/configuration for them. */
-const FEATURE_KEY = "custom_actions";
+const CUSTOM_ACTIONS: KeyedFeature = {
+  name: "Custom actions",
+  edition: "enterprise",
+  key: "custom_actions",
+};
 
 const COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },
   { title: "NAME", field: "name" },
   { title: "DESCRIPTION", field: "description" },
 ];
-
-type GetPage = (path: string) => Promise<unknown>;
-
 
 /** One custom action a work package offers: its id and its name. */
 interface OfferedAction {
@@ -81,11 +80,11 @@ async function readWorkPackage(
   ) as { lockVersion?: unknown; _links?: Record<string, unknown> } | null;
   const links = body?._links ?? {};
   if (!("customActions" in links)) {
-    throw new OpCliError(
-      "FEATURE_UNAVAILABLE",
-      `The instance does not offer ${CUSTOM_ACTIONS.name}: work package ${reference} carries no customActions link.`,
-      `${CUSTOM_ACTIONS.name} is Enterprise only; it needs an active OpenProject Enterprise token.`,
-      { feature: CUSTOM_ACTIONS.name, edition: CUSTOM_ACTIONS.edition, path },
+    throw featureUnavailable(
+      CUSTOM_ACTIONS,
+      path,
+      undefined,
+      `work package ${reference} carries no customActions link`,
     );
   }
   const raw = links.customActions;
@@ -104,7 +103,7 @@ async function readWorkPackage(
 async function actionRow(getPage: GetPage, action: OfferedAction): Promise<Record<string, unknown>> {
   const path = customActionPath(action.id);
   const record = flattenHalRecord(
-    await rewordIfNotOffered(CUSTOM_ACTIONS, FEATURE_KEY, getPage, path, () => getPage(path)),
+    await rewordIfNotOffered(CUSTOM_ACTIONS, getPage, path, () => getPage(path)),
   );
   return {
     id: action.id,
@@ -138,11 +137,11 @@ async function listCustomActions(
  * an id or an exact, case-sensitive name. Finding it there is also the
  * proof that it applies to this work package, so a miss never writes.
  */
-function pickAction(
+async function pickAction(
   actions: ReadonlyArray<OfferedAction>,
   raw: string,
   reference: string,
-): OfferedAction {
+): Promise<OfferedAction> {
   if (actions.length === 0) {
     throw new OpCliError(
       "NOT_FOUND",
@@ -154,27 +153,17 @@ function pickAction(
   if (byId !== undefined) {
     return byId;
   }
-  const match = matchByName(
-    raw,
-    actions.map((action) => ({ name: action.name, owner: "custom action", value: action.id })),
-  );
-  if (match.kind === "unique") {
-    return { id: match.entry.value, name: match.entry.name };
-  }
-  if (match.kind === "ambiguous") {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `custom action "${raw}" is ambiguous. Candidates: `
-        + `${match.candidates.map((entry) => String(entry.value)).join(", ")}.`,
-      "name the custom action by its id; op-cli wp custom-actions lists them.",
-    );
-  }
-  throw new OpCliError(
-    "NOT_FOUND",
-    `custom action "${raw}" does not apply to work package ${reference}. `
-      + `Custom actions that apply, closest first: ${closestNames(raw, actions.map((action) => action.name))}.`,
-    `run op-cli wp custom-actions ${reference} to list them with their ids.`,
-  );
+  const id = await resolveName(raw, liveSource(
+    "custom action",
+    () => Promise.resolve(actions.map((action) => ({
+      name: action.name,
+      owner: "custom action",
+      value: action.id,
+    }))),
+    `pass the exact name (case counts) or the id; op-cli wp custom-actions ${reference} `
+      + "lists the custom actions that apply to this work package.",
+  ));
+  return actions.find((action) => action.id === id) ?? { id, name: raw };
 }
 
 function runWording(reference: string): WriteWording {
@@ -202,10 +191,10 @@ async function runCustomAction(
   helpers.requireWpId(reference);
   const { profile, getPage } = await helpers.openConnection(runtime, options);
   const { lockVersion, actions } = await readWorkPackage(helpers, getPage, reference);
-  const action = pickAction(actions, raw, reference);
+  const action = await pickAction(actions, raw, reference);
   const path = `${customActionPath(action.id)}/execute`;
   const wording = runWording(reference);
-  const body = await rewordIfNotOffered(CUSTOM_ACTIONS, FEATURE_KEY, getPage, path, async () => {
+  const body = await rewordIfNotOffered(CUSTOM_ACTIONS, getPage, path, async () => {
     const response = await unknownIfUnfinished(
       () => apiPostRaw(profile.instanceUrl, profile.apiKey, path, {
         lockVersion,
