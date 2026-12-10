@@ -1,7 +1,5 @@
-import type { Command } from "commander";
-
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand } from "../core/define.js";
+import { defineCollectionCommand, withRecordOptions, type RecordOptions } from "../core/define.js";
 import {
   OpCliError,
   unknownIfUnfinished,
@@ -162,18 +160,6 @@ async function readRelation(profile: ActiveProfile, reference: string): Promise<
   }
 }
 
-interface RecordFlags {
-  json?: boolean;
-  fields?: string;
-  profile?: string;
-  project?: string;
-}
-
-const RECORD_OPTIONS = (command: Command, json: string): Command => command
-  .option("--json", json)
-  .option("--fields <list>", "comma-separated columns to show")
-  .option("--profile <name>", "use this profile for this command only")
-  .option("--project <name-or-id>", "override the profile default project");
 
 /** Registered from `registerWpCommands`, like the attachment commands. */
 export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
@@ -190,7 +176,7 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
     helpers.collectionRuntime,
   ));
 
-  RECORD_OPTIONS(wp.command("relate")
+  withRecordOptions(wp.command("relate")
     .description("Relate one work package to another")
     .argument("<id>")
     .argument("<to>", "work package id this one relates to")
@@ -200,7 +186,7 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
       "--lag <days>",
       "days between closing this work package and starting the other; precedes and follows only",
     ), "emit a flat JSON record")
-    .action(async (reference: string, toReference: string, options: RecordFlags & {
+    .action(async (reference: string, toReference: string, options: RecordOptions & {
       type?: string;
       description?: string;
       lag?: string;
@@ -235,7 +221,7 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
     .option("--fields <list>", "comma-separated columns to show")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, other: string, options: ConfirmationFlags & RecordFlags) => {
+    .action(async (reference: string, other: string, options: ConfirmationFlags & RecordOptions) => {
       requireWpId(reference);
       requireWpId(other);
       // Destructive: --fields misuse is refused before any traffic, so a
@@ -301,10 +287,10 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
       }
     });
 
-  RECORD_OPTIONS(wp.command("relation-get")
+  withRecordOptions(wp.command("relation-get")
     .description("Show one relation by id")
     .argument("<relation-id>", "id of the relation, as listed by `wp relations`"), "emit a flat JSON record")
-    .action(async (reference: string, options: RecordFlags) => {
+    .action(async (reference: string, options: RecordOptions) => {
       runtime.setJsonMode(options.json === true);
       requireRelationId(reference);
       // --fields misuse is refused before any traffic.
@@ -313,14 +299,14 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
       renderRecord(runtime, options, relationRecord(await readRelation(profile, reference)));
     });
 
-  RECORD_OPTIONS(wp.command("relation-update")
+  withRecordOptions(wp.command("relation-update")
     .description("Change the type, description or lag of one relation (its ends cannot change)")
     .argument("<relation-id>", "id of the relation, as listed by `wp relations`")
     .option("--type <name>", `new relation type: ${RELATION_TYPES.join(", ")}`)
     .option("--description <text>", 'new description; "" clears it')
     .option("--lag <days>", 'new lag in days, precedes and follows only; "" clears it'),
   "emit a flat JSON record")
-    .action(async (reference: string, options: RecordFlags & {
+    .action(async (reference: string, options: RecordOptions & {
       type?: string;
       description?: string;
       lag?: string;

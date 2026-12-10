@@ -1,6 +1,12 @@
 import type { Command } from "commander";
 
-import { emitRows, rowViewOf, type CollectionColumn, type ParsedOptions } from "../core/define.js";
+import {
+  emitRows,
+  rowViewOf,
+  withRecordOptions,
+  type CollectionColumn,
+  type RecordOptions,
+} from "../core/define.js";
 import {
   OpCliError,
   unknownIfUnfinished,
@@ -106,23 +112,6 @@ async function activityReactions(
   return elementsOf(collection).map(reactionRow);
 }
 
-/** The flags of a list command: --json, --fields, --profile, --project. */
-type ListOptions = ParsedOptions & {
-  json?: boolean;
-  fields?: string;
-  profile?: string;
-  project?: string;
-};
-
-/** The record flags every command here shares. */
-function recordFlags(command: Command, json: string): Command {
-  return command
-    .option("--json", json)
-    .option("--fields <list>", "comma-separated columns to show")
-    .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", "override the profile default project");
-}
-
 /** What a reaction toggle says when its outcome cannot be known. */
 const REACT_WRITE = (activityId: string): WriteWording => ({
   action: "reaction change",
@@ -173,12 +162,12 @@ export const registerActivityCommands: WpRegistrar = (wp, runtime, helpers) => {
 };
 
 function registerCommentAttachments(wp: Command, runtime: WpRuntime, helpers: WpHelpers): void {
-  recordFlags(
+  withRecordOptions(
     wp.command("comment-attachments")
       .description("List the attachments of one comment by activity id (see `wp comments`)")
       .argument("<activity-id>", "id of the comment, as listed by `wp comments`"),
     "emit a JSON array",
-  ).action(async (activityId: string, options: ListOptions) => {
+  ).action(async (activityId: string, options: RecordOptions) => {
     runtime.setJsonMode(options.json === true);
     requireActivityId(activityId);
     // A typo in --fields is refused before any traffic.
@@ -195,7 +184,7 @@ function registerCommentAttachments(wp: Command, runtime: WpRuntime, helpers: Wp
     emitRows(runtime, ATTACHMENT_COLUMNS, rows, options);
   });
 
-  recordFlags(
+  withRecordOptions(
     wp.command("comment-attach")
       .description("Upload a file as an attachment of one comment by activity id (see `wp comments`)")
       .argument("<activity-id>", "id of the comment, as listed by `wp comments`")
@@ -213,12 +202,12 @@ function registerCommentAttachments(wp: Command, runtime: WpRuntime, helpers: Wp
 }
 
 function registerReactions(wp: Command, runtime: WpRuntime, helpers: WpHelpers): void {
-  recordFlags(
+  withRecordOptions(
     wp.command("comment-reactions")
       .description("List the emoji reactions of one comment by activity id (see `wp comments`)")
       .argument("<activity-id>", "id of the comment, as listed by `wp comments`"),
     "emit a JSON array",
-  ).action(async (activityId: string, options: ListOptions) => {
+  ).action(async (activityId: string, options: RecordOptions) => {
     runtime.setJsonMode(options.json === true);
     requireActivityId(activityId);
     rowViewOf(REACTION_COLUMNS, options);
@@ -226,12 +215,12 @@ function registerReactions(wp: Command, runtime: WpRuntime, helpers: WpHelpers):
     emitRows(runtime, REACTION_COLUMNS, await activityReactions(profile, activityId), options);
   });
 
-  recordFlags(
+  withRecordOptions(
     wp.command("reactions")
       .description("List the emoji reactions on every comment of one work package")
       .argument("<id>", "work package id"),
     "emit a JSON array",
-  ).action(async (reference: string, options: ListOptions) => {
+  ).action(async (reference: string, options: RecordOptions) => {
     runtime.setJsonMode(options.json === true);
     helpers.requireWpId(reference);
     rowViewOf(WP_REACTION_COLUMNS, options);

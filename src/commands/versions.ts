@@ -1,7 +1,5 @@
-import type { Command } from "commander";
-
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { emitRows, rowViewOf, type CollectionColumn } from "../core/define.js";
+import { emitRows, rowViewOf, withRecordOptions, type CollectionColumn } from "../core/define.js";
 import {
   OpCliError,
   unknownIfUnfinished,
@@ -242,17 +240,12 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     };
   };
 
-  const withScope = (command: Command, projectHelp: string): Command => command
-    .option("--json", "emit a flat JSON array")
-    .option("--fields <list>", "comma-separated columns to show")
-    .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", projectHelp);
-
-  withScope(
+  withRecordOptions(
     version
       .command("list")
       .description("List versions: those a project may use, or every version visible")
       .option("--sharing <mode>", `only versions shared this way: ${SHARING_HELP}`),
+    "emit a flat JSON array",
     "list the versions this project may use (default: the profile project; without one, every visible version)",
   ).action(async (options: ListOptions & { sharing?: string }) => {
     runtime.setJsonMode(options.json === true);
@@ -437,11 +430,12 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     emitRows(helpers.collectionRuntime, VERSION_PROJECT_COLUMNS, await read(getPage), options);
   };
 
-  withScope(
+  withRecordOptions(
     version
       .command("projects")
       .description("List the projects that may use one version (its defining project and those it is shared with)")
       .argument("<id>", "version id"),
+    "emit a flat JSON array",
     "override the profile default project",
   ).action(async (reference: string, options: ListOptions) => {
     runtime.setJsonMode(options.json === true);
@@ -454,10 +448,11 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     ));
   });
 
-  withScope(
+  withRecordOptions(
     version
       .command("available-projects")
       .description("List the projects you may create versions in (manage versions permission)"),
+    "emit a flat JSON array",
     "override the profile default project",
   ).action(async (options: ListOptions) => {
     runtime.setJsonMode(options.json === true);

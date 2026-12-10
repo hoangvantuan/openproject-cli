@@ -99,6 +99,30 @@ export function defineLookupCommand<Row, Data>(
 export const PAGED_JSON_HELP =
   "emit a flat JSON array, or NDJSON (one record per line) with --all";
 
+/** The flags withRecordOptions declares, as commander parses them. */
+export type RecordOptions = ParsedOptions & {
+  json?: boolean;
+  fields?: string;
+  profile?: string;
+  project?: string;
+};
+
+/**
+ * Declare the output and context flags of a record or list command:
+ * --json (with its help), --fields, --profile and --project.
+ */
+export function withRecordOptions(
+  command: Command,
+  json: string,
+  projectHelp = "override the profile default project",
+): Command {
+  return command
+    .option("--json", json)
+    .option("--fields <list>", "comma-separated columns to show")
+    .option("--profile <name>", "use this profile for this command only")
+    .option("--project <name-or-id>", projectHelp);
+}
+
 export interface CollectionColumn {
   readonly title: string;
   readonly field: string;

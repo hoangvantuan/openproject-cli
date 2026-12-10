@@ -1,7 +1,6 @@
-import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { emitRows, rowViewOf, type ParsedOptions } from "../core/define.js";
+import { emitRows, rowViewOf, withRecordOptions, type RecordOptions } from "../core/define.js";
 import { OpCliError, unknownIfUnfinished, writeFailure, type WriteWording } from "../core/errors.js";
 import { requireFeatureBelow, type Feature } from "../core/feature.js";
 import { flattenHalRecord, isFlatLink } from "../core/hal.js";
@@ -29,13 +28,6 @@ const FILE_LINK_COLUMNS = [
   { title: "STORAGE", field: "storage" },
   { title: "CREATED", field: "createdAt" },
 ] as const;
-
-interface CommonOptions {
-  json?: boolean;
-  fields?: string;
-  profile?: string;
-  project?: string;
-}
 
 /**
  * One file link as a flat record (ADR-0003), with the linked file's name
@@ -138,24 +130,18 @@ function describeFileLink(row: Record<string, unknown>): string {
     + "the file itself stays on the storage.";
 }
 
-const COMMON = (command: Command, json: string): Command => command
-  .option("--json", json)
-  .option("--fields <list>", "comma-separated columns to show")
-  .option("--profile <name>", "use this profile for this command only")
-  .option("--project <name-or-id>", "override the profile default project");
-
 /** `wp file-links`, `wp file-link-get`, `wp file-link-url`, `wp file-link-delete`. */
 export const registerFileLinkCommands: WpRegistrar = (wp, runtime, helpers) => {
-  COMMON(wp.command("file-links")
+  withRecordOptions(wp.command("file-links")
     .description("List the files a work package links in external file storages (not attachments)")
     .argument("<id>", "work package id")
     .option("--storage <name-or-id>", "only the links to files in this storage"), "emit a flat JSON array")
-    .action(async (reference: string, options: ParsedOptions & { storage?: string }) => {
+    .action(async (reference: string, options: RecordOptions & { storage?: string }) => {
       runtime.setJsonMode(options.json === true);
       // --fields misuse is refused before any traffic.
       rowViewOf(FILE_LINK_COLUMNS, options);
       helpers.requireWpId(reference);
-      const profile = await helpers.openProfile(runtime, options as CommonOptions);
+      const profile = await helpers.openProfile(runtime, options);
       const root = `/api/v3/work_packages/${reference}/file_links`;
       const storage = options.storage === undefined ? undefined : await resolveStorage(profile, options.storage);
       const path = storage === undefined
@@ -198,10 +184,10 @@ export const registerFileLinkCommands: WpRegistrar = (wp, runtime, helpers) => {
       emitRows(runtime, FILE_LINK_COLUMNS, rows, options);
     });
 
-  COMMON(wp.command("file-link-get")
+  withRecordOptions(wp.command("file-link-get")
     .description("Show one file link: the linked file, its storage and its work package")
     .argument("<file-link-id>", "id of the file link, as listed by `wp file-links`"), "emit a flat JSON record")
-    .action(async (reference: string, options: CommonOptions) => {
+    .action(async (reference: string, options: RecordOptions) => {
       runtime.setJsonMode(options.json === true);
       requireFileLinkId(reference);
       const profile = await helpers.openProfile(runtime, options);
@@ -216,7 +202,7 @@ export const registerFileLinkCommands: WpRegistrar = (wp, runtime, helpers) => {
     .option("--json", "emit { id, url, kind }")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: CommonOptions & { location?: boolean; download?: boolean }) => {
+    .action(async (reference: string, options: RecordOptions & { location?: boolean; download?: boolean }) => {
       runtime.setJsonMode(options.json === true);
       requireFileLinkId(reference);
       if (options.location === true && options.download === true) {
@@ -242,7 +228,7 @@ export const registerFileLinkCommands: WpRegistrar = (wp, runtime, helpers) => {
     .argument("<file-link-id>", "id of the file link, as listed by `wp file-links`"), "yes")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: CommonOptions & ConfirmationFlags) => {
+    .action(async (reference: string, options: RecordOptions & ConfirmationFlags) => {
       requireFileLinkId(reference);
       const profile = await helpers.openProfile(runtime, options);
       const row = await getFileLink(profile, reference);
