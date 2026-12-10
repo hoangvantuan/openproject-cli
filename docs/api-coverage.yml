@@ -41,7 +41,7 @@ operations:
     path: "/api/v3/activities/{id}"
     tag: "Activities"
     state: internal
-    used_by: "wp comment-edit (reads the comment before editing)"
+    used_by: "wp comment-edit (reads the comment before editing) and wp comment-reactions / wp comment-react (tell a missing comment from missing emoji reactions)"
     tier: none
   - operationId: update_activity
     method: PATCH
@@ -54,36 +54,36 @@ operations:
     method: GET
     path: "/api/v3/activities/{id}/attachments"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-attachments"
     tier: none
   - operationId: create_activity_attachment
     method: POST
     path: "/api/v3/activities/{id}/attachments"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-attach"
     tier: none
   - operationId: prepare_activity_attachment_upload
     method: POST
     path: "/api/v3/activities/{id}/attachments/prepare"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_activity_emoji_reactions
     method: GET
     path: "/api/v3/activities/{id}/emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-reactions"
     tier: none
   - operationId: toggle_activity_emoji_reaction
     method: PATCH
     path: "/api/v3/activities/{id}/emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-react"
     tier: none
   - operationId: list_ai_text_actions
     method: GET
@@ -2170,8 +2170,8 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/activities_emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp reactions"
     tier: none
   - operationId: list_ai_text_actions_by_work_package
     method: GET
