@@ -65,7 +65,7 @@ interface HalLinkBody {
  * link that names a resource, plus the unset attributes whose href is
  * null: "no version" is data.
  */
-function namesAResource(link: unknown, flat: FlatLink): boolean {
+function namesAResource(link: unknown, flat: { readonly id: unknown; readonly name: unknown }): boolean {
   const body = link as HalLinkBody | null | undefined;
   if (typeof body === "object" && body !== null && body.method !== undefined) {
     return false;
@@ -74,6 +74,21 @@ function namesAResource(link: unknown, flat: FlatLink): boolean {
     return true;
   }
   return typeof body?.href !== "string";
+}
+
+/**
+ * The collections whose resources API v3 names by a string code instead
+ * of a number (`/api/v3/project_statuses/at_risk`). Only these: most
+ * hrefs ending in a word are forms, schemas, or sub-collections.
+ */
+const STRING_ID_HREF = /\/api\/v3\/project_statuses\/([^/?#]+)\/?$/;
+
+/** The flat link of a record: a FlatLink, or `{ id: <code>, name }` for a string-id resource. */
+function recordLinkOf(link: unknown): { readonly id: number | string | null; readonly name: string | null } {
+  const flat = flattenHalLink(link);
+  const href = (link as HalLinkBody | null | undefined)?.href;
+  const code = flat.id === null && typeof href === "string" ? STRING_ID_HREF.exec(href)?.[1] : undefined;
+  return code === undefined ? flat : { ...flat, id: decodeURIComponent(code) };
 }
 
 function isFlatLink(value: unknown): value is FlatLink {
@@ -101,7 +116,8 @@ function flattenValue(value: unknown): unknown {
  * Flatten one HAL resource in place: `_type` is dropped, `_embedded` is
  * stripped (embedded resources are never merged into the record), every
  * `_links` entry except `self` and the operations shrinks to
- * `{ id, name }`, and scalars pass through untouched. The result is the
+ * `{ id, name }` (the id is a string code only for project statuses),
+ * and scalars pass through untouched. The result is the
  * bare record; nothing wraps it. See ADR-0003 for what the shape
  * promises.
  */
@@ -126,10 +142,10 @@ export function flattenHalRecord(
         continue;
       }
       if (Array.isArray(link)) {
-        flat[key] = link.map(flattenHalLink);
+        flat[key] = link.map(recordLinkOf);
         continue;
       }
-      const flatLink = flattenHalLink(link);
+      const flatLink = recordLinkOf(link);
       if (namesAResource(link, flatLink)) {
         flat[key] = flatLink;
       }

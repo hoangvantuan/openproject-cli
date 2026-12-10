@@ -25,7 +25,8 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `project assignees <project>` lists who a work package in the project may
   be assigned to; `project available-parents [--project <p>] [--search
   <text>]` lists the projects that may become a project's parent,
-  portfolios and programs included (#103).
+  portfolios and programs included, marked by TYPE (`project`,
+  `portfolio`, or `program`, as in `query available-projects`) (#103).
 - `phase get <id>` shows one project phase; `phase-definition list|get`
   reads the instance's phase definitions (by id or exact name) (#103).
 <!-- #104 -->
@@ -64,6 +65,8 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `project update`, `time update`, and `version update` refuse an unknown
   `--fields` name before sending anything; before, the change was written
   first and only the output failed.
+- The project `status` in JSON records carries its code as the id
+  (`{"id": "at_risk", "name": "At risk"}`); before, the id was `null`.
 
 ## [0.9.0] - 2026-12-10
 

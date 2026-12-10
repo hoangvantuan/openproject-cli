@@ -16,7 +16,7 @@ import { emitRows, rowViewOf, withRecordOptions, type CollectionColumn } from ".
 import { OpCliError, rewordNotFound } from "../core/errors.js";
 import { flattenHalRecord, lastSegment } from "../core/hal.js";
 import { embeddedElements, halElements } from "../core/paginate.js";
-import { rankByCloseness } from "../context/resolve.js";
+import { closestNames } from "../context/resolve.js";
 import {
   PROJECTS_COLLECTION,
   withMovedRetry,
@@ -116,7 +116,7 @@ function filterNotFound(reference: string, known?: ReadonlyArray<string>): OpCli
     known === undefined || known.length === 0
       ? `query filter "${reference}" not found.`
       : `query filter "${reference}" not found. Valid values, closest first: `
-        + `${rankByCloseness(reference, known).join(", ")}.`,
+        + `${closestNames(reference, known)}.`,
     "run op-cli query filters to see the filters of the scope.",
   );
 }
