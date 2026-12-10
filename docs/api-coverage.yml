@@ -1666,15 +1666,15 @@ operations:
     method: GET
     path: "/api/v3/sprints"
     tag: "Sprints"
-    state: planned
-    issue: 90
+    state: command
+    command: "sprint list"
     tier: none
   - operationId: get_sprint
     method: GET
     path: "/api/v3/sprints/{id}"
     tag: "Sprints"
-    state: planned
-    issue: 90
+    state: command
+    command: "sprint get"
     tier: none
   - operationId: list_statuses
     method: GET

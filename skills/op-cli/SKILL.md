@@ -125,7 +125,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
     `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
-    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
+    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `sprint list`/`get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
     `--fields` the JSON output carries the whole record.
@@ -324,6 +324,13 @@ op-cli version available-projects
 # the project settings). `project categories <reference>` is an alias
 op-cli category list --project <reference>
 op-cli category get <id>
+# sprints (Backlogs module): every visible sprint, or with --project (or a
+# default project) only the ones that project defines; `project sprints
+# <reference>` also lists sprints shared into the project. Sprints are
+# read-only and addressed by id; wp --sprint still takes a name.
+# Paged: --limit, or --all (NDJSON with --json)
+op-cli sprint list --project <reference>
+op-cli sprint get <id>
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes
