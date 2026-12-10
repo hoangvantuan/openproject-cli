@@ -224,6 +224,7 @@ operations:
     state: planned
     issue: 101
     tier: none
+    edition: enterprise
   - operationId: get_custom_field_item
     method: GET
     path: "/api/v3/custom_field_items/{id}"
@@ -231,6 +232,7 @@ operations:
     state: planned
     issue: 101
     tier: none
+    edition: enterprise
   - operationId: get_custom_field_item_branch
     method: GET
     path: "/api/v3/custom_field_items/{id}/branch"
@@ -238,6 +240,7 @@ operations:
     state: planned
     issue: 101
     tier: none
+    edition: enterprise
   - operationId: get_custom_option
     method: GET
     path: "/api/v3/custom_options/{id}"
@@ -1017,7 +1020,7 @@ operations:
     tag: "Hourly rates"
     state: planned
     issue: 102
-    tier: none
+    tier: yes
   - operationId: delete_principal_hourly_rate
     method: DELETE
     path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
