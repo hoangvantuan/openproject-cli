@@ -7,7 +7,7 @@ Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77
 - On 2026-12-10, the coordinator chose one integration branch per wave (`wave/w0`, `wave/w1`, …), one implementer subagent per issue in its own worktree, a merger step into the integration branch, 2-axis `/code-review` on the whole wave, then one PR per wave closing its issues. Merging to `main` and releasing (one minor version per wave, per #77) wait for the maintainer's approval, per [2026-11-16 Session Decisions](2026-11-16-session-decisions.md).
 - On 2026-12-10, W0's task graph was set as: #78 (ledger) and #80 (`FEATURE_UNAVAILABLE`) in parallel; #79 (confirmation tiers) after #78 merges, so the ledger's tier column can be checked against commands and the two error-catalogue edits do not collide; #81 (skill) after #79 and #80.
 
-## W0 decisions taken by the coordinator (for maintainer review)
+## W0 decisions taken by the coordinator (approved by the maintainer on 2026-12-10)
 
 - On 2026-12-10, the ledger (`docs/api-coverage.yml`) was given a temporary fourth state `planned` with `issue: <n>` for operations not built yet, alongside ADR-0008's `command` / `internal` / `excluded`. Rationale: #77 defines 1.0.0 as "no unclassified operation", which implies unbuilt operations exist in the ledger until then.
 - On 2026-12-10, the drift check was scoped as a separate npm script that downloads the spec at run time and stays out of `npm test` (network); its comparison logic is unit-tested offline with a fixture spec.
@@ -20,6 +20,9 @@ Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77
 
 - On 2026-12-10, #80 was merged into `wave/w0` at `hoangvantuan/openproject-cli@663af07`. As of that commit, the seam is `requireFeature(feature, path, read)` in `src/core/feature.ts`; a collection root is detected by a non-numeric last path segment; the Enterprise hint comes from the command's declared `edition`, not from `availableFeatures`. `project sprints` / `project buckets` moved from exit 4 to exit 9 when Backlogs is missing (breaking, noted in CHANGELOG).
 - On 2026-12-10, two frictions were seen: `npx vitest run` in the main checkout also collects tests from `.claude/worktrees/*` (agent worktrees), and `test/smoke-script.test.ts` case "scoped failure cleans owned records: 'time update'" hit the 5 s per-test timeout under concurrent full runs while passing alone (17/17, three times).
+- On 2026-12-10, #78 was merged into `wave/w0` at `hoangvantuan/openproject-cli@461cc94`. A live `npm run coverage:check` that day against `https://www.openproject.org/docs/api/v3/spec.json` reported 349 operations: `command` 54, `internal` 10, `excluded` 5, `planned` 280, "Ledger matches the spec". As of that commit the check is plain `.mjs` in `scripts/` and parses YAML with the new dev dependency `yaml`. The CLI also calls two paths absent from the spec (`/attachments/{id}/content`, `backlog_buckets`), which the ledger cannot list.
+- On 2026-12-10, the maintainer decided that `project unstar` (`unfavorite_project`) and `wp unwatch` (`remove_watcher`) are exempt from `--yes`: a DELETE that only undoes the caller's own reversible personal state is not dangerous. #79 was briefed to amend ADR-0007 and to let the ledger accept a DELETE with tier `none` only with an explicit reason.
+- On 2026-12-10, the two frictions above were fixed on `chore/test-isolation` (`94f5725`, PR [#115](https://github.com/hoangvantuan/openproject-cli/pull/115)): `vitest.config.ts` excludes `.claude/**`, `.gitignore` ignores `.claude/worktrees/`, and the smoke subprocess cases get a 30 s test timeout.
 
 ## Related Pages
 
