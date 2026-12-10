@@ -20,7 +20,6 @@ import {
   apiPatchRaw,
   apiPost,
   apiPostRaw,
-  authenticate,
   type RawWriteResponse,
 } from "../core/http.js";
 import {
@@ -30,13 +29,13 @@ import {
   parsePageSize,
   withPageSize,
 } from "../core/paginate.js";
+import { isIdForm, rankByCloseness } from "../context/resolve.js";
 import {
-  isIdForm,
-  rankByCloseness,
-  resolveName,
-  type LookupSource,
-  type NamedEntry,
-} from "../context/resolve.js";
+  PRINCIPALS_COLLECTION,
+  resolvePrincipalId,
+  resolveRoleIds,
+  ROLES_COLLECTION,
+} from "../context/principals.js";
 import {
   parseProjectOverride,
   type ActiveProfile,
@@ -124,105 +123,7 @@ function collectValue(value: string, previous: Array<string>): Array<string> {
   return [...previous, value];
 }
 
-const PRINCIPALS_COLLECTION = "/api/v3/principals";
-const ROLES_COLLECTION = "/api/v3/roles";
 const MEMBERSHIPS_COLLECTION = "/api/v3/memberships";
-
-
-/**
- * One live lookup over an uncached collection. Stored metadata has a
- * refresh to re-read the disk store; here refresh simply walks again.
- */
-function liveSource<V>(
-  label: string,
-  walk: () => Promise<ReadonlyArray<NamedEntry<V>>>,
-): LookupSource<V> {
-  let cache: Promise<ReadonlyArray<NamedEntry<V>>> | undefined;
-  return {
-    label,
-    load: () => {
-      cache ??= walk();
-      return cache;
-    },
-    refresh: async () => {
-      cache = walk();
-      await cache;
-    },
-  };
-}
-
-/** Every principal of the instance, walked page by page in server order. */
-async function walkPrincipals(
-  getPage: GetPage,
-): Promise<ReadonlyArray<NamedEntry<number>>> {
-  const entries: Array<NamedEntry<number>> = [];
-  for await (const element of halElements<Record<string, unknown>>(
-    getPage,
-    withPageSize(PRINCIPALS_COLLECTION, DEFAULT_PAGE_SIZE),
-  )) {
-    if (typeof element.id === "number" && typeof element.name === "string") {
-      entries.push({
-        name: element.name,
-        owner: "principal",
-        value: element.id,
-      });
-    }
-  }
-  return entries;
-}
-
-/** Every role of the instance; the API names them `name` (RoleModel). */
-async function walkRoles(
-  getPage: GetPage,
-): Promise<ReadonlyArray<NamedEntry<number>>> {
-  const entries: Array<NamedEntry<number>> = [];
-  for await (const element of halElements<Record<string, unknown>>(
-    getPage,
-    withPageSize(ROLES_COLLECTION, DEFAULT_PAGE_SIZE),
-  )) {
-    if (typeof element.id === "number" && typeof element.name === "string") {
-      entries.push({ name: element.name, owner: "role", value: element.id });
-    }
-  }
-  return entries;
-}
-
-/**
- * One membership principal, by name, id, or me. Ids pass through
- * untouched; only a name costs the principals walk.
- */
-async function resolvePrincipalId(
-  profile: ActiveProfile,
-  raw: string,
-): Promise<number> {
-  if (raw === "me") {
-    return (await authenticate(profile.instanceUrl, profile.apiKey)).id;
-  }
-  if (isIdForm(raw)) {
-    return Number(raw);
-  }
-  const getPage: GetPage = (path) =>
-    apiGet(profile.instanceUrl, profile.apiKey, path);
-  return resolveName(
-    raw,
-    liveSource("principal", () => walkPrincipals(getPage)),
-  );
-}
-
-/** Membership roles, each by name or id; one walk serves them all. */
-async function resolveRoleIds(
-  profile: ActiveProfile,
-  raws: ReadonlyArray<string>,
-): Promise<Array<number>> {
-  const getPage: GetPage = (path) =>
-    apiGet(profile.instanceUrl, profile.apiKey, path);
-  const source = liveSource("role", () => walkRoles(getPage));
-  const ids: Array<number> = [];
-  for (const raw of raws) {
-    ids.push(isIdForm(raw) ? Number(raw) : await resolveName(raw, source));
-  }
-  return ids;
-}
 
 /**
  * The shared tail of every single-record command: --fields validated
@@ -910,8 +811,8 @@ export function registerProjectCommands(
         project: parseProjectOverride(options.project),
       });
       const hit = await resolveProjectRef(getPage, reference);
-      const principalId = await resolvePrincipalId(profile, principal);
-      const roleIds = await resolveRoleIds(profile, roles);
+      const principalId = await resolvePrincipalId(getPage, principal);
+      const roleIds = await resolveRoleIds(getPage, roles);
       const payload = {
         _links: {
           project: { href: `${PROJECTS_COLLECTION}/${String(hit.id)}` },
@@ -950,7 +851,7 @@ export function registerProjectCommands(
         project: parseProjectOverride(options.project),
       });
       const hit = await resolveProjectRef(getPage, reference);
-      const principalId = await resolvePrincipalId(profile, principal);
+      const principalId = await resolvePrincipalId(getPage, principal);
       // One membership per (project, principal): filter both ends and
       // expect exactly one record back.
       const filters: Array<WpFilter> = [
