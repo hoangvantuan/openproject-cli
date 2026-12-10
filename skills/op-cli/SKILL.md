@@ -21,8 +21,8 @@ numeric; use each command's help to distinguish them. Run any command below with
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
-    `attachment delete`, `project member remove`, `reminder delete`, and
-    `wp unwatch --user` naming another user.
+    `attachment delete`, `project member remove`, `reminder delete`,
+    `wp file-link-delete`, and `wp unwatch --user` naming another user.
   - `--confirm <target>`: `project delete`. The refusal names the project
     it resolved, as `project <name> (<id>)`; copy that name or id into
     `--confirm`, never the reference you typed: confirming what the
@@ -124,7 +124,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
-    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`, `wp relation-get`/`relation-update`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
+    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`/`file-links`, `wp file-link-get`, `wp relation-get`/`relation-update`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
     `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
@@ -238,6 +238,17 @@ op-cli wp attachment-download <attachment-id> --output <path-or-dir> --force
 op-cli attachment get <attachment-id>
 op-cli attachment download <attachment-id> --output <path-or-dir>
 op-cli attachment delete <attachment-id> --yes
+# file links: files a work package links in an external file storage
+# (Nextcloud, OneDrive/SharePoint), not attachments; addressed by the file
+# link id the list shows. --storage takes a storage name or id. A project
+# without the File storages module is FEATURE_UNAVAILABLE. file-link-url
+# prints the storage URL and never follows it; --location gives the folder,
+# --download a fresh download URL. Deleting a link needs --yes and leaves
+# the file on the storage. Creating file links is not covered yet
+op-cli wp file-links <id> --storage <name-or-id>
+op-cli wp file-link-get <file-link-id>
+op-cli wp file-link-url <file-link-id> --download
+op-cli wp file-link-delete <file-link-id> --yes
 # comment attachments and emoji reactions, by the activity id `wp comments` lists;
 # comment-react adds your reaction, --remove takes it away; already in that state
 # is reported with exit 0 ("changed": false), not toggled back
