@@ -338,6 +338,16 @@ op-cli project update <reference> --status at_risk --status-explanation Waiting
 # and project list leaves them out with a stderr note
 # <!-- #103 -->
 # <!-- #104 -->
+# what queries can use: filters with their operators (project in context,
+# or --global), one filter with its name and value types, one column,
+# operator, or sort order by id (sort order spelled like --sort), and the
+# projects and portfolios a query can belong to
+op-cli query filters --global
+op-cli query filter-get assignee --project web
+op-cli query column-get subject
+op-cli query operator-get =
+op-cli query sort-by-get status:desc
+op-cli query available-projects --json
 # <!-- #105 -->
 # versions: list (the ones a project may use, or with no project in
 # context every visible version; --sharing narrows), get, create, update by
