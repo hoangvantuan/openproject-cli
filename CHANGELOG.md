@@ -14,6 +14,13 @@ After upgrading, refresh any separately installed copy of the companion skill
 ### Added
 
 <!-- #110 -->
+- `placeholder-user list|get|create|update|delete` manage placeholder users
+  (Enterprise only; admin): `list` filters by `--search` and `--group`,
+  `get`/`update`/`delete` take an id or the exact name, `update --name`
+  renames, and `delete` needs `--confirm` with the id or name after a
+  preview of the memberships and work packages it affects; OpenProject
+  finishes the deletion in the background. Without an Enterprise token the
+  commands exit 9 with `[FEATURE_UNAVAILABLE]`.
 <!-- #111 -->
 <!-- #112 -->
 - `op-cli ai actions|run|run-get|run-cancel` (Enterprise only, #113): list

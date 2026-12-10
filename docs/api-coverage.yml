@@ -883,40 +883,40 @@ operations:
     method: GET
     path: "/api/v3/placeholder_users"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user list"
     tier: none
     edition: enterprise
   - operationId: create_placeholder_user
     method: POST
     path: "/api/v3/placeholder_users"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user create"
     tier: none
     edition: enterprise
   - operationId: delete_placeholder_user
     method: DELETE
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user delete"
     tier: confirm
     edition: enterprise
   - operationId: get_placeholder_user
     method: GET
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user get"
     tier: none
     edition: enterprise
   - operationId: update_placeholder_user
     method: PATCH
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user update"
     tier: none
     edition: enterprise
   - operationId: list_portfolios
