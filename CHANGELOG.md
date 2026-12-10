@@ -40,6 +40,10 @@ After upgrading, refresh any separately installed copy of the companion skill
   reason; `project unstar` and `wp unwatch` are exempt because they only
   undo reversible personal state. A new offline test checks every command's
   confirmation flag against its ledger tier (#79).
+- `wp unwatch --user` naming another user now needs `--yes`: without it the
+  command exits 10 with `CONFIRMATION_REQUIRED`, names the user, and removes
+  nothing. Removing your own watch (default, or `--user` with your own id or
+  name) still needs no flag.
 
 ### Changed
 - **Breaking:** `wp delete`, `time delete`, and `query delete` without
@@ -59,6 +63,8 @@ After upgrading, refresh any separately installed copy of the companion skill
 - Companion skill: teaches the two confirmation tiers (preview, user
   approval, then `--yes` or `--confirm` with the exact target) and how to
   report `FEATURE_UNAVAILABLE` to the user instead of filing an issue (#81).
+  `project delete --confirm` takes the name or id the refusal shows, not
+  the reference typed on the first run.
 
 ## [0.6.0] - 2026-12-01
 

@@ -348,6 +348,7 @@ describe("wp unwatch", () => {
 
   test("a 403 on the list stays PERMISSION_DENIED when removing someone else", async () => {
     const { calls } = installApi([
+      { method: "GET", path: "/api/v3/users/me", body: ME },
       { method: "GET", path: WATCHERS, status: 403, body: { message: "no" } },
     ]);
 
@@ -372,16 +373,61 @@ describe("wp unwatch", () => {
     expect(result.stderr).toContain("unknown");
   });
 
-  test("--user accepts a numeric id", async () => {
+  // ADR-0007: removing someone else's watch changes another person's
+  // state, so it needs --yes; removing your own stays ungated.
+  test("removing another user's watch without --yes is CONFIRMATION_REQUIRED naming the user", async () => {
     const { calls } = installApi([
+      { method: "GET", path: "/api/v3/users/me", body: ME },
+      { method: "GET", path: WATCHERS, body: collection([user(9, "Linh Nguyen")]) },
+    ]);
+
+    const result = await runWp(["unwatch", "12", "--user", "9"]);
+
+    expect(result.exitCode).toBe(10);
+    expect(result.stderr).toMatch(/^\[CONFIRMATION_REQUIRED\]/);
+    expect(result.stderr).toContain("Linh Nguyen (9)");
+    expect(result.stderr).toContain("--yes");
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  test("removing another user's watch with --yes deletes it", async () => {
+    const { calls } = installApi([
+      { method: "GET", path: "/api/v3/users/me", body: ME },
       { method: "GET", path: WATCHERS, body: collection([user(9, "Linh Nguyen")]) },
       { method: "DELETE", path: `${WATCHERS}/9`, status: 204 },
+    ]);
+
+    const result = await runWp(["unwatch", "12", "--user", "9", "--yes"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(writes(calls).map((call) => call.path)).toEqual([`${WATCHERS}/9`]);
+    expect(result.stdout).toContain("Linh Nguyen (9) no longer watches work package 12.");
+  });
+
+  test("another user who is not watching is reported without a gate: nothing to write", async () => {
+    const { calls } = installApi([
+      { method: "GET", path: "/api/v3/users/me", body: ME },
+      { method: "GET", path: WATCHERS, body: collection([user(5, "Tuan Ha")]) },
     ]);
 
     const result = await runWp(["unwatch", "12", "--user", "9"]);
 
     expect(result.exitCode).toBe(0);
-    expect(writes(calls).map((call) => call.path)).toEqual([`${WATCHERS}/9`]);
-    expect(result.stdout).toContain("Linh Nguyen");
+    expect(result.stdout).toContain("not watching");
+    expect(writes(calls)).toHaveLength(0);
   });
+
+  test("--user naming the caller's own id needs no --yes", async () => {
+    const { calls } = installApi([
+      { method: "GET", path: "/api/v3/users/me", body: ME },
+      { method: "GET", path: WATCHERS, body: collection([user(5, "Tuan Ha")]) },
+      { method: "DELETE", path: `${WATCHERS}/5`, status: 204 },
+    ]);
+
+    const result = await runWp(["unwatch", "12", "--user", "5"]);
+
+    expect(result.exitCode).toBe(0);
+    expect(writes(calls).map((call) => call.path)).toEqual([`${WATCHERS}/5`]);
+  });
+
 });

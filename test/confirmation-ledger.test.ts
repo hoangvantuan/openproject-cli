@@ -134,3 +134,19 @@ test("the gated commands are the ones ADR-0007 names", async () => {
     "wp unrelate: yes",
   ]);
 });
+
+// ADR-0007's self-only exemption: `wp unwatch` keeps ledger tier `none`
+// for the caller's own watch, yet takes a conditional `--yes` for someone
+// else's. Its help must not use the gate wording (that would claim tier
+// `yes`), and the ledger's `exempt` text must state the condition.
+test("wp unwatch gates only another user's watch, and the ledger says so", async () => {
+  const entries = optionEntries(await helpOf(["wp", "unwatch"]));
+  const { entries: ledger } = validateLedger(await readFile("docs/api-coverage.yml", "utf8"));
+  const removeWatcher = (ledger as Array<LedgerEntry & { readonly exempt?: string }>)
+    .find((entry) => entry.operationId === "remove_watcher");
+
+  expect(entries.some((entry) => entry.startsWith("--yes ") && entry.includes("another user"))).toBe(true);
+  expect(entries.some((entry) => entry.includes(GATE_WORDING))).toBe(false);
+  expect(removeWatcher?.tier).toBe("none");
+  expect(removeWatcher?.exempt).toMatch(/another user.*--yes/);
+});

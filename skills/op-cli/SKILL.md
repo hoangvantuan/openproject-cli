@@ -21,11 +21,13 @@ numeric; use each command's help to distinguish them. Run any command below with
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
-    `project member remove`.
-  - `--confirm <target>`: `project delete`. The value is the project's
-    exact id, identifier, or name, copied from the refusal or the user's
-    words; a value that matches nothing writes nothing, and `--yes` is
-    refused with a hint naming `--confirm`.
+    `project member remove`, and `wp unwatch --user` naming another user.
+  - `--confirm <target>`: `project delete`. The refusal names the project
+    it resolved, as `project <name> (<id>)`; copy that name or id into
+    `--confirm`, never the reference you typed: confirming what the
+    project really is makes a wrong reference fail. A value that matches
+    nothing writes nothing, and `--yes` is refused with a hint naming
+    `--confirm`.
 
   To run one: run it without the flag, show the user the preview from the
   refusal message, and repeat it with the flag the hint names only after
@@ -33,7 +35,9 @@ numeric; use each command's help to distinguish them. Run any command below with
   ends the attempt, so report it rather than reaching the same result by
   another route. Deleting a work package also deletes its descendants, and
   `wp delete` names their count in the preview. `project unstar` and
-  `wp unwatch` undo only your own state and need no flag.
+  `wp unwatch` for yourself undo only your own state and need no flag;
+  `wp unwatch --user` naming someone else removes their watch and needs
+  `--yes`.
 - Commands whose `--help` says "Enterprise only" need an instance with an
   active OpenProject Enterprise token.
 - `FEATURE_UNAVAILABLE` means the instance lacks the feature: an older
@@ -198,6 +202,8 @@ op-cli wp list --accountable me
 op-cli wp watchers <id>
 op-cli wp watch <id> --user Linh
 op-cli wp unwatch <id>
+# removing someone else's watch needs --yes after the user approves
+op-cli wp unwatch <id> --user Linh --yes
 op-cli wp list --watcher me
 # create without staying on the watcher list (creators are auto-subscribed)
 op-cli wp create Quiet --no-watch
@@ -250,8 +256,10 @@ op-cli project version create <reference> 1.0.0 --status open --start 2026-12-01
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes
-# delete a project: --confirm takes its exact id, identifier, or name
-op-cli project delete <reference> --confirm <reference>
+# delete a project: run it once without --confirm, then copy the name (or
+# id) the refusal names as "project <name> (<id>)" into --confirm
+op-cli project delete <reference>
+op-cli project delete <reference> --confirm <name-from-preview>
 # queries (saved work package views): list, then inspect one by id, exact
 # name, or default; a default project scopes both, --global keeps queries
 # without a project, --all-projects ignores the default project; a name

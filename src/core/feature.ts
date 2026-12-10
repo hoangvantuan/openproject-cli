@@ -23,9 +23,13 @@ export const BACKLOGS: Feature = { name: "Backlogs", edition: "community", modul
  * `/api/v3/projects/5/meetings` are roots; `/api/v3/meetings/5` is not.
  */
 export function isCollectionRoot(path: string): boolean {
-  const bare = path.split("?")[0] ?? path;
-  const last = bare.replace(/\/+$/, "").split("/").pop() ?? "";
+  const last = withoutQuery(path).replace(/\/+$/, "").split("/").pop() ?? "";
   return last !== "" && !/^\d+$/.test(last);
+}
+
+/** The path without its query string. */
+function withoutQuery(path: string): string {
+  return path.split("?")[0] ?? path;
 }
 
 function hintFor(feature: Feature): string {
@@ -39,7 +43,7 @@ function hintFor(feature: Feature): string {
 
 /** The FEATURE_UNAVAILABLE error for a 404 on this feature's collection root. */
 export function featureUnavailable(feature: Feature, path: string): OpCliError {
-  const bare = path.split("?")[0] ?? path;
+  const bare = withoutQuery(path);
   return new OpCliError(
     "FEATURE_UNAVAILABLE",
     `The instance does not offer ${feature.name}: ${bare} answered 404.`,

@@ -8,7 +8,8 @@
 #
 # tier is the confirmation tier of ADR-0007: none | yes | confirm.
 # exempt: a DELETE with tier none must say why it is not dangerous (it only
-# undoes the caller's own reversible personal state, ADR-0007).
+# undoes the caller's own reversible personal state, ADR-0007), and name any
+# condition under which the command still asks for --yes.
 # edition: enterprise marks an operation of a paid-plan feature (ADR-0008).
 # tag is the first tag the spec gives the operation.
 #
@@ -817,14 +818,14 @@ operations:
     tag: "Notifications"
     state: planned
     issue: 91
-    tier: yes
+    tier: none
   - operationId: unread_notifications
     method: POST
     path: "/api/v3/notifications/unread_ian"
     tag: "Notifications"
     state: planned
     issue: 91
-    tier: yes
+    tier: none
   - operationId: get_notification
     method: GET
     path: "/api/v3/notifications/{id}"
@@ -2334,7 +2335,7 @@ operations:
     state: command
     command: "wp unwatch"
     tier: none
-    exempt: "undoes a watch (the caller's own by default); wp watch restores it"
+    exempt: "removing the caller's own watch only undoes their own state, which wp watch restores; removing another user's watch (--user naming someone else) needs --yes"
   - operationId: validate_work_package_create_form
     method: POST
     path: "/api/v3/work_packages/form"
