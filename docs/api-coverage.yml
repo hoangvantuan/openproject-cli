@@ -1244,8 +1244,8 @@ operations:
     method: POST
     path: "/api/v3/projects/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "same create as create_work_package under a project path; wp create posts to /api/v3/work_packages with _links.project"
     tier: none
   - operationId: validate_project_work_package_create_form
     method: POST
@@ -2206,29 +2206,29 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/available_assignees"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-assignees"
     tier: none
   - operationId: list_available_projects_for_work_package
     method: GET
     path: "/api/v3/work_packages/{id}/available_projects"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-projects"
     tier: none
   - operationId: list_available_relation_candidates
     method: GET
     path: "/api/v3/work_packages/{id}/available_relation_candidates"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp relation-candidates"
     tier: none
   - operationId: list_available_watchers_for_work_package
     method: GET
     path: "/api/v3/work_packages/{id}/available_watchers"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-watchers"
     tier: none
   - operationId: create_work_package_file_link
     method: POST
@@ -2248,22 +2248,22 @@ operations:
     method: POST
     path: "/api/v3/work_packages/{id}/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_work_package_pdf
     method: GET
     path: "/api/v3/work_packages/{id}/pdf"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp pdf"
     tier: none
   - operationId: list_work_package_revisions
     method: GET
     path: "/api/v3/work_packages/{id}/revisions"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp revisions"
     tier: none
   - operationId: create_relation
     method: POST
@@ -2276,29 +2276,29 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/repository_branches"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-branches"
     tier: none
   - operationId: list_work_package_repository_commits
     method: GET
     path: "/api/v3/work_packages/{id}/repository_commits"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-commits"
     tier: none
   - operationId: list_work_package_repository_issues
     method: GET
     path: "/api/v3/work_packages/{id}/repository_issues"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-issues"
     tier: none
   - operationId: list_work_package_repository_merge_requests
     method: GET
     path: "/api/v3/work_packages/{id}/repository_merge_requests"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-merge-requests"
     tier: none
   - operationId: list_work_package_reminders
     method: GET
@@ -2340,15 +2340,15 @@ operations:
     method: POST
     path: "/api/v3/work_packages/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_work_package_schemas
     method: GET
     path: "/api/v3/work_packages/schemas"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "lists schemas by id filter; wp schema reads the one schema of a work package's project and type"
     tier: none
   - operationId: get_work_package_schema
     method: GET
@@ -2452,8 +2452,8 @@ operations:
     method: POST
     path: "/api/v3/workspaces/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "same create as create_work_package under a workspaces path; wp create posts to /api/v3/work_packages with _links.project"
     tier: none
   - operationId: validate_workspace_work_package_create_form
     method: POST

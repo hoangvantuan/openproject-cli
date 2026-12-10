@@ -11,6 +11,18 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `wp available-assignees`, `wp available-watchers`, `wp available-projects`:
+  who a work package can be assigned to or watched by, and where it can move (#82).
+- `wp relation-candidates <id> [--type] [--search] [--limit]`: the work packages a
+  new relation can point at (#82).
+- `wp pdf <id>`: export a work package as PDF with the template options of the API;
+  saved like `wp attachment-download` (#82).
+- `wp revisions` and `wp repository-branches|repository-commits|repository-issues|repository-merge-requests`:
+  linked repository revisions and GitHub/GitLab code; `FEATURE_UNAVAILABLE` where the
+  instance lacks the integration (#82).
+
 ## [0.7.0] - 2026-12-10
 
 Wave W0 of the full API coverage plan (#77): dangerous commands now refuse

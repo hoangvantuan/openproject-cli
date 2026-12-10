@@ -237,6 +237,28 @@ op-cli wp relate <id> <to>
 op-cli wp unrelate <id> <other> --yes
 # which fields exist for a work package's project and type
 op-cli wp schema <id>
+# who and where a work package can go: assignable users and groups (TYPE
+# column), possible watchers, projects it can move to
+op-cli wp available-assignees <id>
+op-cli wp available-watchers <id>
+op-cli wp available-projects <id>
+# work packages a new relation can point at: a top-N search by id or subject
+# (default 10, --type defaults to relates); no --all, narrow with --search
+op-cli wp relation-candidates <id> --type follows --search login --limit 20
+# export a PDF; the file name comes from the instance (else wp-<id>.pdf);
+# refuses to overwrite without --force, `--output -` writes to stdout;
+# --template attributes|contract|artefact, and each template's own options
+# (an option of another template is refused); a template not enabled for the
+# type is USAGE_ERROR; FEATURE_UNAVAILABLE on releases without the export
+op-cli wp pdf <id> --output <path-or-dir> --force
+op-cli wp pdf <id> --template artefact --toc --hyphenation
+# linked code: repository revisions, and GitHub/GitLab branches, commits,
+# issues, merge requests (FEATURE_UNAVAILABLE without the integration)
+op-cli wp revisions <id>
+op-cli wp repository-branches <id>
+op-cli wp repository-commits <id>
+op-cli wp repository-issues <id>
+op-cli wp repository-merge-requests <id>
 # log and manage time; hours accept 1.5, 1h30m, PT1H30M
 op-cli time log <id> --hours 1h30m --activity Development
 op-cli time list --wp <id> --from today
