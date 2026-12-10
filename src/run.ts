@@ -337,8 +337,8 @@ export async function run(
     setJsonMode: (on) => { jsonOutput = on; },
   });
 
-  // W1 seams: each top-level group's module creates its own
-  // program.command(<noun>) once implemented; empty seams add nothing.
+  // Top-level groups added by W1: each module creates its own
+  // program.command(<noun>) and shares one runtime and helper set.
   const groupHelpers = wpHelpers(groupRuntime);
   for (const register of [
     registerAttachmentGroup, // #85 attachment get|download|delete
