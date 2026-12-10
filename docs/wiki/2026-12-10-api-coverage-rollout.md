@@ -12,6 +12,10 @@ Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77
 - On 2026-12-10, the ledger (`docs/api-coverage.yml`) was given a temporary fourth state `planned` with `issue: <n>` for operations not built yet, alongside ADR-0008's `command` / `internal` / `excluded`. Rationale: #77 defines 1.0.0 as "no unclassified operation", which implies unbuilt operations exist in the ledger until then.
 - On 2026-12-10, the drift check was scoped as a separate npm script that downloads the spec at run time and stays out of `npm test` (network); its comparison logic is unit-tested offline with a fixture spec.
 
+## Live testing
+
+- On 2026-12-10, the maintainer allowed implementer subagents to test against a live OpenProject instance through op-cli's `default` profile, writing only inside the sandbox project `test-project`; everything outside it is read-only. The instance URL is kept out of this repo on purpose.
+
 ## Related Pages
 
 - [2026-11-16 Session Decisions](2026-11-16-session-decisions.md)
