@@ -11,36 +11,44 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-10
+
+Wave W3 of the full API coverage plan (#77): users, groups, and access. New
+`user`, `group`, `role`, `action`, `capability`, `help-text`, and `label`
+groups; project memberships gain `get`, `update`, and `available-projects`;
+users gain preferences, hourly rates, working hours, and non-working times;
+types, statuses, priorities, and custom fields gain `get` (#98–#102, PR #121).
+
 ### Added
 
 - `project member get <project> <principal>` shows one membership with its
   roles; `project member update <project> <principal> <role...> --yes`
   replaces its role set (preview `Roles: A → A, B`, no email unless
   `--notify`, the same set writes nothing); `project member
-  available-projects` lists the projects you may add members to (#100).
+  available-projects` lists the projects you may add members to (#100, PR #121).
 - New read-only groups `role list|get` (`--grantable`), `action list|get`,
   and `capability list|get`; `capability list` needs `--user`, an explicit
-  `--project`, or `--global`, and takes `--action` (#100).
+  `--project`, or `--global`, and takes `--action` (#100, PR #121).
 - `type get`, `status get`, and `priority get` show one type, status, or
-  priority by exact name or id (#101).
+  priority by exact name or id (#101, PR #121).
 - `custom-field get` shows one custom field by id, `customFieldN` key, or
   name in the project's fields; `custom-field option-get` shows one list
   option; `custom-field items`, `item-get`, and `item-branch` read the items
   of a hierarchy custom field (Enterprise only; without it they exit 9 with
-  `[FEATURE_UNAVAILABLE]`) (#101).
+  `[FEATURE_UNAVAILABLE]`) (#101, PR #121).
 - `help-text list` and `help-text get` read the help texts administrators
-  attach to attributes, by id, attribute, or caption (#101).
+  attach to attributes, by id, attribute, or caption (#101, PR #121).
 - `label list`, `label get`, and `label create` handle work package labels;
   `label list --project` orders them by use in that project, and creating
-  an existing name returns that label instead (#101).
+  an existing name returns that label instead (#101, PR #121).
 - `group list|get|create|update|delete` manage the instance's groups
-  (#99). `group update --name/--add-member/--remove-member` sends the full
+  (#99, PR #121). `group update --name/--add-member/--remove-member` sends the full
   member list the API expects and needs `--yes`; its refusal previews the
   removed members and how many projects they lose the group's roles in.
   `group delete` needs `--confirm` with the group's id or name and reports
   the deletion as accepted, since OpenProject finishes it in the background.
 - `user list|get|create|update|lock|unlock|delete` manage the instance's
-  users (admin or the manage users permission, #98). A user is `me`, an
+  users (admin or the manage users permission; #98, PR #121). A user is `me`, an
   id, an exact login, or an exact name. `user create` invites by email;
   `--password-stdin` creates an active user instead, and create never
   grants admin. `user update`, `user lock`, and `user delete` need
@@ -48,9 +56,9 @@ After upgrading, refresh any separately installed copy of the companion skill
   `--yes`.
 - `user preferences` shows your own preferences, and `user
   preferences-update` changes your time zone, date and time formats, or
-  pop-up behaviour (#98).
+  pop-up behaviour (#98, PR #121).
 - `user rates|rate-get|rate-add|rate-update|rate-delete` manage a user's
-  hourly rates (#102). `rate-add` needs `--project` (only an explicit flag
+  hourly rates (#102, PR #121). `rate-add` needs `--project` (only an explicit flag
   counts) or `--default`; `rate-update` and `rate-delete` need `--yes`,
   since booked costs are recalculated, and preview the rate they change.
 - `user working-hours|working-hours-get|working-hours-add|
@@ -58,20 +66,20 @@ After upgrading, refresh any separately installed copy of the companion skill
   (`--hours 8,8,8,8,8,0,0`, Monday first; `--availability` in percent), and
   `user non-working|non-working-get|non-working-add|non-working-update|
   non-working-delete` their personal non-working times (`--year`, `--from`,
-  `--to`) (#102). Only a working hours record that starts in the future can
+  `--to`) (#102, PR #121). Only a working hours record that starts in the future can
   change; both deletes need `--yes`.
 
 ### Fixed
 
 - `project member add <project> <principal> <role>` now resolves a role by
   its name (`Manager`); before, only role ids worked, because the CLI read a
-  `title` the roles API does not send.
+  `title` the roles API does not send (PR #121).
 - `project member add` and `project member remove` now drop the project's
   stored member list, so `meta members` and assignee names see the change
-  on their next use instead of after `meta refresh`.
+  on their next use instead of after `meta refresh` (PR #121).
 - A user, group, or role name that is not found now points to the command
   that lists them (`op-cli user list`, `op-cli group list`, `op-cli role
-  list`) instead of `meta refresh`, which never lists them.
+  list`) instead of `meta refresh`, which never lists them (PR #121).
 
 ## [0.8.2] - 2026-12-10
 
@@ -361,7 +369,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.7.0...v0.8.0
