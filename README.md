@@ -162,6 +162,15 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   order by id, and `query available-projects` lists the projects and
   portfolios a query can belong to.
 <!-- #105 -->
+- **Views and grids.** `view list` shows the views you can see (`--project`
+  as typed, never the default project; `--global`; `--type table`,
+  `team-planner`, `calendar`, `gantt`, or `bim`), `view get <id-or-name>`
+  one of them, and `view create <query>` publishes a saved query as a view
+  (`--type table`, `team-planner` (Enterprise only), or `calendar`). API v3
+  has no view update or delete; deleting the query removes its views.
+  `grid list` (`--my-page`, or `--project <p>` with `--boards`) and
+  `grid get <id>` show the widget layouts of My page, project overviews and
+  boards; grids are read-only.
 - **Finding things needs no id.** `wp list --search <text>` matches
   subjects server-side, `--created-after` / `--updated-after` bound by
   date, `--due-before` / `--due-after` / `--overdue` bound by due date

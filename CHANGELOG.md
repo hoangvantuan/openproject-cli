@@ -28,6 +28,12 @@ After upgrading, refresh any separately installed copy of the companion skill
   belong to. There is no `query columns` listing: no read of the API
   returns the allowed columns or sort orders.
 <!-- #105 -->
+- `view list|get|create`: list the views you can see (`--project`,
+  `--global`, `--type`), show one by id or exact name, and publish a saved
+  query as a table, team planner (Enterprise only), or calendar view.
+  API v3 has no view update or delete; deleting the query removes its views.
+- `grid list|get`: the widget layouts of My page (`--my-page`), project
+  overviews (`--project`) and boards (`--project --boards`), read-only.
 
 ### Fixed
 
