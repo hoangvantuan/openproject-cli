@@ -10,7 +10,13 @@ import {
   type CollectionColumn,
 } from "../core/define.js";
 import { OpCliError, UNKNOWN_OUTCOME, writeOnce } from "../core/errors.js";
-import { rewordIfNotOffered, type KeyedFeature } from "../core/feature.js";
+import {
+  CONFIGURATION_PATH,
+  featureUnavailable,
+  offeredFeatures,
+  rewordIfNotOffered,
+  type KeyedFeature,
+} from "../core/feature.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiDeleteRaw, apiPatchRaw, apiPostRaw } from "../core/http.js";
@@ -69,12 +75,38 @@ interface PlaceholderRead {
 }
 
 /**
+ * The id a placeholder user name resolves to. The principals walk works
+ * on every edition, so a Community instance answers a name with a miss;
+ * that miss is FEATURE_UNAVAILABLE when the instance does not list
+ * `placeholder_users` (ADR-0008), and stands otherwise.
+ */
+async function placeholderIdByName(getPage: GetPage, raw: string): Promise<number> {
+  try {
+    return (await resolvePlaceholderRef(getPage, raw)).id;
+  } catch (error) {
+    if (!(error instanceof OpCliError) || !["USAGE_ERROR", "NOT_FOUND"].includes(error.code)) {
+      throw error;
+    }
+    const offered = await offeredFeatures(getPage);
+    if (offered === undefined || offered.has(PLACEHOLDER_USERS.key)) {
+      throw error;
+    }
+    throw featureUnavailable(
+      PLACEHOLDER_USERS,
+      CONFIGURATION_PATH,
+      undefined,
+      `${CONFIGURATION_PATH} does not list ${PLACEHOLDER_USERS.key}`,
+    );
+  }
+}
+
+/**
  * One placeholder user by id or exact name. An id is read directly; a
  * name costs the principals walk first (resolvePlaceholderRef), then the
  * read.
  */
 async function readPlaceholder(getPage: GetPage, raw: string): Promise<PlaceholderRead> {
-  const id = isIdForm(raw) ? Number(raw) : (await resolvePlaceholderRef(getPage, raw)).id;
+  const id = isIdForm(raw) ? Number(raw) : await placeholderIdByName(getPage, raw);
   const path = placeholderPath(id);
   const body = await guarded(getPage, path, () => readRecord(
     getPage,
