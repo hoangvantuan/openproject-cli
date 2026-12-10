@@ -66,6 +66,11 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
 - **Errors are a closed set.** Every failure prints a stable code on stderr,
   such as `[CONFLICT]` or `[PROFILE_NOT_FOUND]`, with exit codes 0 through 10.
   Run `op-cli doctor` when something does not work.
+- **A missing feature is not a missing record.** When the instance lacks a
+  feature (a module disabled in the project, an older OpenProject release,
+  or an Enterprise feature without a token), the command exits 9 with
+  `[FEATURE_UNAVAILABLE]` and the hint names the module or the Enterprise
+  requirement; a 404 on one record stays `[NOT_FOUND]` (exit 4).
 - **A project in context narrows listings.** `--project`, or a profile's
   default project, scopes `wp list`, `wp count`, `time list`, and
   `time report` to that project and its subprojects. Without one, those
@@ -182,6 +187,7 @@ mappings; do not build on it.
 npm run build   # compile src/ to dist/
 npm test        # unit tests over fixtures from a real instance
 npm run lint
+npm run coverage:check   # network: compare docs/api-coverage.yml with the latest API spec
 scripts/smoke.sh              # REQUIRED gate before publishing
 npm publish --access public   # scoped package; public is not the default
 ```

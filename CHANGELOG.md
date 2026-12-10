@@ -11,60 +11,68 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
+Wave W0 of the full API coverage plan (#77): dangerous commands now refuse
+without explicit confirmation, a missing feature has its own error code, and
+every OpenProject API v3 operation is tracked in a coverage ledger.
+
+### Changed
+- **Breaking:** two new exit codes. `FEATURE_UNAVAILABLE` exits 9 and
+  `CONFIRMATION_REQUIRED` exits 10; the closed set now spans exit codes 0
+  through 10 (#79, #80, PR #116).
+- **Breaking:** `project delete` no longer takes `--yes`. It needs
+  `--confirm <id, identifier, or name>`, compared exactly with the resolved
+  project; `--yes`, a missing `--confirm`, or a mismatch exits 10 with
+  `CONFIRMATION_REQUIRED` and a preview of the subprojects and work packages
+  it would delete (#79, PR #116).
+- **Breaking:** `wp delete`, `time delete`, and `query delete` without
+  `--yes` exit 10 with `CONFIRMATION_REQUIRED` instead of 1 with
+  `USAGE_ERROR`, and write nothing (#79, PR #116).
+- **Breaking:** `project member remove` and `wp unrelate` without `--yes`
+  exit 10 with `CONFIRMATION_REQUIRED` and remove nothing (#79, PR #116).
+- **Breaking:** `project sprints` and `project buckets` fail with
+  `FEATURE_UNAVAILABLE` (exit 9) instead of `NOT_FOUND` (exit 4) when the
+  Backlogs collection answers 404 on both the projects and workspaces paths.
+  Scripts matching exit 4 for that case need updating (#80, PR #116).
+- **Breaking:** `wp unwatch --user` naming another user needs `--yes`;
+  without it the command exits 10 with `CONFIRMATION_REQUIRED`, names the
+  user, and removes nothing. Removing your own watch (default, or `--user`
+  with your own id or name) still needs no flag (#79, PR #116).
+- Companion skill: teaches the two confirmation tiers (preview, user
+  approval, then `--yes` or `--confirm` with the exact target) and how to
+  report `FEATURE_UNAVAILABLE` to the user instead of filing an issue.
+  `project delete --confirm` takes the name or id the refusal shows, not
+  the reference typed on the first run (#81, PR #116).
+
 ### Added
-- API coverage ledger `docs/api-coverage.yml` (ADR-0008): every operation of
-  the stable OpenProject API v3 spec (349 operations) by `operationId`, each
-  with one state (`command`, `internal`, `excluded`, or temporary `planned`
-  with its issue), its confirmation tier (`none`, `yes`, `confirm`,
-  ADR-0007), and `edition: enterprise` for Enterprise features. The Root,
-  Configuration, OpenAPI, and Values operations are decided (#78).
-- `npm run coverage:check` downloads the latest stable spec and fails when
-  an operation is missing from the ledger, the ledger names one the spec no
-  longer has, or an entry is malformed; it prints the count per state. It
-  needs the network and is not part of `npm test`; the comparison and the
-  committed ledger are tested offline (#78).
+- New closed error code `CONFIRMATION_REQUIRED` (exit 10): a dangerous
+  command (ADR-0007) given no confirmation wrote nothing; the message
+  previews what it would remove (descendants, subprojects, work packages,
+  relations) and the hint names the flag. JSON errors carry `command`,
+  `tier`, `target`, and `preview`. `wp unrelate` previews the relations it
+  would remove (#79, PR #116).
 - New closed error code `FEATURE_UNAVAILABLE` (exit 9): a 404 on a feature's
   collection root means the instance lacks the feature (a module disabled in
   the project, an older release, or an Enterprise feature without a token).
   The hint names the module or the Enterprise requirement; a 404 on one
   resource stays `NOT_FOUND`. Decision recorded in
-  `docs/adr/0008-api-coverage-ledger.md` (#80).
-- New closed error code `CONFIRMATION_REQUIRED` (exit 10): a dangerous
-  command (ADR-0007) given no confirmation wrote nothing; the message
-  previews what it would remove (descendants, subprojects, work packages,
-  relations) and the hint names the flag. JSON errors carry `command`,
-  `tier`, `target`, and `preview` (#79).
-- `project member remove` and `wp unrelate` now need `--yes`; `wp unrelate`
-  previews the relations it would remove (#79).
+  `docs/adr/0008-api-coverage-ledger.md` (#80, PR #116).
+- API coverage ledger `docs/api-coverage.yml` (ADR-0008): every operation of
+  the stable OpenProject API v3 spec (349 operations) by `operationId`, each
+  with one state (`command`, `internal`, `excluded`, or temporary `planned`
+  with its issue), its confirmation tier (`none`, `yes`, `confirm`,
+  ADR-0007), and `edition: enterprise` for Enterprise features. The Root,
+  Configuration, OpenAPI, and Values operations are decided (#78, PR #116).
+- `npm run coverage:check` downloads the latest stable spec and fails when
+  an operation is missing from the ledger, the ledger names one the spec no
+  longer has, or an entry is malformed; it prints the count per state. It
+  needs the network and is not part of `npm test`; the comparison and the
+  committed ledger are tested offline (#78, PR #116).
 - The coverage ledger accepts tier `none` on a DELETE only with an `exempt`
-  reason; `project unstar` and `wp unwatch` are exempt because they only
-  undo reversible personal state. A new offline test checks every command's
-  confirmation flag against its ledger tier (#79).
-- `wp unwatch --user` naming another user now needs `--yes`: without it the
-  command exits 10 with `CONFIRMATION_REQUIRED`, names the user, and removes
-  nothing. Removing your own watch (default, or `--user` with your own id or
-  name) still needs no flag.
-
-### Changed
-- **Breaking:** `wp delete`, `time delete`, and `query delete` without
-  `--yes` exit 10 with `CONFIRMATION_REQUIRED` instead of 1 with
-  `USAGE_ERROR` (#79).
-- **Breaking:** `project delete` no longer takes `--yes`. It needs
-  `--confirm <id, identifier, or name>`, compared exactly with the resolved
-  project; `--yes`, a missing `--confirm`, or a mismatch exits 10 with
-  `CONFIRMATION_REQUIRED` and a preview of the subprojects and work packages
-  it would delete (#79).
-- **Breaking:** `project member remove` and `wp unrelate` without `--yes`
-  exit 10 with `CONFIRMATION_REQUIRED` and remove nothing (#79).
-- **Breaking:** `project sprints` and `project buckets` fail with
-  `FEATURE_UNAVAILABLE` (exit 9) instead of `NOT_FOUND` (exit 4) when the
-  Backlogs collection answers 404 on both the projects and workspaces paths.
-  Scripts matching exit 4 for that case need updating (#80).
-- Companion skill: teaches the two confirmation tiers (preview, user
-  approval, then `--yes` or `--confirm` with the exact target) and how to
-  report `FEATURE_UNAVAILABLE` to the user instead of filing an issue (#81).
-  `project delete --confirm` takes the name or id the refusal shows, not
-  the reference typed on the first run.
+  reason; `project unstar` and `wp unwatch` of your own watch are exempt
+  because they only undo reversible personal state. An offline test checks
+  every command's confirmation flag against its ledger tier (#79, PR #116).
 
 ## [0.6.0] - 2026-12-01
 
@@ -174,7 +182,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.3.1...v0.4.0
