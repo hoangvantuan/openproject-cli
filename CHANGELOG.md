@@ -26,7 +26,8 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `custom-field get` shows one custom field by id, `customFieldN` key, or
   name in the project's fields; `custom-field option-get` shows one list
   option; `custom-field items`, `item-get`, and `item-branch` read the items
-  of a hierarchy custom field (Enterprise only) (#101).
+  of a hierarchy custom field (Enterprise only; without it they exit 9 with
+  `[FEATURE_UNAVAILABLE]`) (#101).
 - `help-text list` and `help-text get` read the help texts administrators
   attach to attributes, by id, attribute, or caption (#101).
 - `label list`, `label get`, and `label create` handle work package labels;
@@ -65,6 +66,12 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `project member add <project> <principal> <role>` now resolves a role by
   its name (`Manager`); before, only role ids worked, because the CLI read a
   `title` the roles API does not send.
+- `project member add` and `project member remove` now drop the project's
+  stored member list, so `meta members` and assignee names see the change
+  on their next use instead of after `meta refresh`.
+- A user, group, or role name that is not found now points to the command
+  that lists them (`op-cli user list`, `op-cli group list`, `op-cli role
+  list`) instead of `meta refresh`, which never lists them.
 
 ## [0.8.2] - 2026-12-10
 
