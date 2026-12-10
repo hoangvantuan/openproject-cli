@@ -68,6 +68,7 @@ op-cli capability list --user me --project web   # who may do what where; also -
 op-cli project list --search web
 op-cli project copy web Web2 --identifier web-2 --only members,versions   # OpenProject's copy, in the background
 op-cli project assignees web           # who a work package may be assigned to; also `available-parents`
+op-cli portfolio list                  # portfolios (Enterprise only); also get, update, delete --confirm; same verbs for `program`
 op-cli phase-definition list           # life cycle phases; `phase-definition get <id-or-name>`, `phase get <id>`
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
@@ -198,6 +199,16 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   that name the placeholder user, which OpenProject replaces with
   "Deleted user" in the background.
 <!-- #111 -->
+- **Portfolios and programs (Enterprise only).** They group projects but are
+  not projects, so `--project` never names one. `portfolio list` and
+  `program list` take the `project list` filters (`--search`, `--active` or
+  `--archived`, `--favorite`); `get`, `update` and `delete` take an id,
+  identifier, or exact name. `update` changes `--name`, `--description`,
+  `--public`, `--status` and `--status-explanation` only. `delete` needs
+  `--confirm`, previews the programs, projects, work packages and members
+  it takes with it, and OpenProject finishes it in the background. API v3
+  cannot create either kind; create them in the web UI. A Community
+  instance answers `[FEATURE_UNAVAILABLE]` (exit 9).
 <!-- #112 -->
 <!-- #113 -->
 <!-- #114 -->
@@ -215,8 +226,9 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
   `user rate-update`, `user rate-delete`, `user working-hours-delete`,
   `user non-working-delete`, and `wp unwatch --user` naming another user
-  need `--yes`; `group delete`, `placeholder-user delete`, `project archive`, `project delete`,
-  `user delete`, `user lock`, and `user update` need `--confirm` followed by the
+  need `--yes`; `group delete`, `placeholder-user delete`, `portfolio delete`,
+  `program delete`, `project archive`, `project delete`, `user delete`, `user lock`,
+  and `user update` need `--confirm` followed by the
   target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the
   wrong record. Without the flag the command prints what it would remove

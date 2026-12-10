@@ -80,6 +80,8 @@ const UPDATE_ARGUMENTS: Readonly<Record<string, ReadonlyArray<string>>> = {
   "group update": ["--name", "Renamed", "--yes"],
   "placeholder-user update": ["--name", "Renamed"],
   "project member update": ["--yes"],
+  "portfolio update": ["--name", "Renamed"],
+  "program update": ["--name", "Renamed"],
   "project update": ["--name", "Renamed"],
   "query update": ["--name", "Renamed"],
   "reminder update": ["--note", "Renamed"],
