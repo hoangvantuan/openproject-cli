@@ -25,6 +25,8 @@ Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77
 - On 2026-12-10, the two frictions above were fixed on `chore/test-isolation` (`94f5725`, PR [#115](https://github.com/hoangvantuan/openproject-cli/pull/115)): `vitest.config.ts` excludes `.claude/**`, `.gitignore` ignores `.claude/worktrees/`, and the smoke subprocess cases get a 30 s test timeout.
 
 - On 2026-12-10, PR #115 was merged into `main` (`3282a60`) by the coordinator and `main` merged into `wave/w0` (`d42cc47`).
+- On 2026-12-10, #79 was merged into `wave/w0` at `hoangvantuan/openproject-cli@16a44df` (48 files / 978 tests passed in the main checkout; `coverage:check` still matched). As of that commit the gate is `confirmationOptions` / `requireConfirmation` in `src/core/confirm.ts`, `CONFIRMATION_REQUIRED` is exit 10, the ledger has an `exempt` field allowed only on DELETE with tier `none`, and `test/confirmation-ledger.test.ts` cross-checks `--help` with ledger tiers both ways. Gated: tier `yes` for `wp delete`, `time delete`, `query delete`, `wp unrelate`, `project member remove`; tier `confirm` for `project delete`.
+- Open points carried from #79 to the W0 review-fix stage (2026-12-10): `wp unwatch --user <other>` removes someone else's watch yet sits under the self-only exemption; bulk `wp create --stdin` and `notification read` stay tier `none` on the reading that creation and marking-as-read are not "bulk changes" under ADR-0007.
 
 ## Related Pages
 
