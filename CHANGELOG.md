@@ -11,6 +11,20 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+- New closed error code `FEATURE_UNAVAILABLE` (exit 9): a 404 on a feature's
+  collection root means the instance lacks the feature (a module disabled in
+  the project, an older release, or an Enterprise feature without a token).
+  The hint names the module or the Enterprise requirement; a 404 on one
+  resource stays `NOT_FOUND`. Decision recorded in
+  `docs/adr/0008-api-coverage-ledger.md` (#80).
+
+### Changed
+- **Breaking:** `project sprints` and `project buckets` fail with
+  `FEATURE_UNAVAILABLE` (exit 9) instead of `NOT_FOUND` (exit 4) when the
+  Backlogs collection answers 404 on both the projects and workspaces paths.
+  Scripts matching exit 4 for that case need updating (#80).
+
 ## [0.6.0] - 2026-12-01
 
 ### Added
