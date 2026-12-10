@@ -184,8 +184,8 @@ operations:
     method: GET
     path: "/api/v3/categories/{id}"
     tag: "Categories"
-    state: planned
-    issue: 88
+    state: command
+    command: "category get"
     tier: none
   - operationId: get_configuration
     method: GET
@@ -1266,7 +1266,7 @@ operations:
     path: "/api/v3/projects/{id}/categories"
     tag: "Categories"
     state: command
-    command: "project categories"
+    command: "category list"
     tier: none
   - operationId: list_sprints_in_project
     method: GET
@@ -1287,7 +1287,7 @@ operations:
     path: "/api/v3/projects/{id}/versions"
     tag: "Versions"
     state: command
-    command: "project versions"
+    command: "version list"
     tier: none
   - operationId: unfavorite_project
     method: DELETE
@@ -1995,78 +1995,78 @@ operations:
     method: GET
     path: "/api/v3/versions"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version list"
     tier: none
   - operationId: create_version
     method: POST
     path: "/api/v3/versions"
     tag: "Versions"
     state: command
-    command: "project version create"
+    command: "version create"
     tier: none
   - operationId: list_available_projects_for_versions
     method: GET
     path: "/api/v3/versions/available_projects"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version available-projects"
     tier: none
   - operationId: validate_version_create_form
     method: POST
     path: "/api/v3/versions/form"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_version_schema
     method: GET
     path: "/api/v3/versions/schema"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: get_version
     method: GET
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version get"
     tier: none
   - operationId: delete_version
     method: DELETE
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version delete"
     tier: yes
   - operationId: update_version
     method: PATCH
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version update"
     tier: none
   - operationId: validate_version_update_form
     method: POST
     path: "/api/v3/versions/{id}/form"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_projects_with_version
     method: GET
     path: "/api/v3/versions/{id}/projects"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version projects"
     tier: none
   - operationId: list_workspaces_with_version
     method: GET
     path: "/api/v3/versions/{id}/workspaces"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version projects"
     tier: none
   - operationId: list_views
     method: GET
@@ -2397,7 +2397,7 @@ operations:
     path: "/api/v3/workspaces/{id}/categories"
     tag: "Categories"
     state: command
-    command: "project categories"
+    command: "category list"
     tier: none
   - operationId: unfavorite_workspace
     method: DELETE
@@ -2467,7 +2467,7 @@ operations:
     path: "/api/v3/workspaces/{id}/versions"
     tag: "Versions"
     state: command
-    command: "project versions"
+    command: "version list"
     tier: none
   - operationId: list_labels_by_workspace
     method: GET

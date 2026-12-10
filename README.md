@@ -57,6 +57,8 @@ op-cli query list --starred            # saved work package views; `query get <i
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
 op-cli query update Roadmap --name Plan --clear-filters   # change only the flags you pass
 op-cli wp move 42 archive              # move a work package to another project
+op-cli version list --project web     # versions; also get, create, update, delete <id> --yes
+op-cli category list --project web    # read-only; `category get <id>`
 op-cli doctor            # diagnose connectivity, credentials, versions
 op-cli update            # self-update; prints the right command for Volta/Homebrew
 ```
@@ -75,6 +77,14 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   default project, scopes `wp list`, `wp count`, `time list`, and
   `time report` to that project and its subprojects. Without one, those
   four commands report instance-wide.
+- **Versions and categories have their own groups.** `version
+  list|get|create|update|delete|projects|available-projects` and `category
+  list|get` take the project from `--project`; `version list` without a
+  project lists every version you can see. `project versions`,
+  `project categories`, and `project version create` are aliases until
+  1.0. Categories are read-only: the OpenProject API has no category
+  writes. OpenProject refuses to delete a version that work packages still
+  use; `version delete` shows how many before asking for `--yes`.
 - **Workspace is another word for project.** OpenProject 17 renamed projects
   to workspaces in its API. `--workspace` is accepted wherever `--project` is
   (both may name the same project; different projects are refused), and
