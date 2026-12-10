@@ -60,3 +60,5 @@ Danh sách `operationId` từng endpoint sẽ nằm trong sổ coverage (W0), kh
 - **Portfolios + Programs** — 10 endpoint (Portfolios, Programs)
 - **AI text assistant** — 6 endpoint (AI)
 - **Tuỳ chọn Enterprise trong endpoint Community** — internal comments, baseline cũ hơn hôm qua, storage OneDrive/SharePoint, custom field hierarchy/weighted items
+
+Test Enterprise chạy trên instance của maintainer (có Enterprise token đang hoạt động): chỉ ghi dữ liệu trong một project sandbox được chỉ định, ngoài project đó chỉ đọc. Issue: #110–#114, tổng #77.
