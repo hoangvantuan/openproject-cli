@@ -21,6 +21,12 @@ After upgrading, refresh any separately installed copy of the companion skill
 - New read-only groups `role list|get` (`--grantable`), `action list|get`,
   and `capability list|get`; `capability list` needs `--user`, an explicit
   `--project`, or `--global`, and takes `--action` (#100).
+- `group list|get|create|update|delete` manage the instance's groups
+  (#99). `group update --name/--add-member/--remove-member` sends the full
+  member list the API expects and needs `--yes`; its refusal previews the
+  removed members and how many projects they lose the group's roles in.
+  `group delete` needs `--confirm` with the group's id or name and reports
+  the deletion as accepted, since OpenProject finishes it in the background.
 
 ### Fixed
 
