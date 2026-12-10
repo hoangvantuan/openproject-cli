@@ -7,25 +7,25 @@ import {
   PROJECT_UNUSED_HELP,
   requireKnownFields,
   withRecordOptions,
-  type ParsedOptions,
   type RecordOptions,
 } from "../core/define.js";
 import { OpCliError, UNKNOWN_OUTCOME, writeOnce } from "../core/errors.js";
-import { filtersQuery, type WpFilter } from "../core/filters.js";
-import { flattenHalRecord, toFormattable } from "../core/hal.js";
+import { filtersQuery } from "../core/filters.js";
+import { flattenHalRecord } from "../core/hal.js";
 import { apiDeleteRaw, apiPatchRaw } from "../core/http.js";
 import { collectionTotal } from "../core/paginate.js";
 import { joinAnd, plural } from "../core/plural.js";
 import type { GetPage } from "../context/principals.js";
 import {
-  optionalBooleanFlag,
   PROGRAMS_COLLECTION,
   PROJECT_FIELDS,
   PROJECT_STATUSES,
   PROJECTS_COLLECTION,
   projectLabel,
-  projectStatusLink,
+  projectListFilters,
+  projectUpdatePayload,
   resolveWorkspaceRef,
+  type ProjectUpdateValues,
   WORKSPACE_KINDS,
   type ProjectHit,
   type WorkspaceKind,
@@ -82,7 +82,7 @@ function buildWorkspaceKindGroup(
         );
       }
     },
-    filters: (options) => Promise.resolve(listFilters(options)),
+    filters: (options) => Promise.resolve(projectListFilters(options)),
     feature: { feature },
     row: (element) => flattenHalRecord(element),
     columns: LIST_COLUMNS,
@@ -136,7 +136,7 @@ function buildWorkspaceKindGroup(
     "emit a flat JSON record",
   ).action(async (reference: string, options: UpdateOptions) => {
     runtime.setJsonMode(options.json === true);
-    const payload = updatePayload(kind, options);
+    const payload = projectUpdatePayload(kind, options);
     // Refused before any traffic; a custom field name is checked
     // against the returned record, with the done prefix.
     requireKnownFields(options.fields, PROJECT_FIELDS, CUSTOM_FIELD_NAME);
@@ -243,58 +243,4 @@ function capitalised(text: string): string {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }
 
-type UpdateOptions = RecordOptions & {
-  readonly name?: string;
-  readonly description?: string;
-  readonly public?: string;
-  readonly status?: string;
-  readonly statusExplanation?: string;
-};
-
-/**
- * The PATCH body of an update, with the `project update` values and
- * checks; USAGE_ERROR before any traffic when nothing would change.
- */
-function updatePayload(kind: WorkspaceKind, options: UpdateOptions): Record<string, unknown> {
-  const isPublic = optionalBooleanFlag(options.public !== undefined, options.public, "public");
-  const status = options.status === undefined ? undefined : projectStatusLink(options.status);
-  const payload: Record<string, unknown> = {};
-  if (options.name !== undefined) {
-    payload.name = options.name;
-  }
-  if (options.description !== undefined) {
-    payload.description = toFormattable(options.description);
-  }
-  if (isPublic !== undefined) {
-    payload.public = isPublic;
-  }
-  if (options.statusExplanation !== undefined) {
-    payload.statusExplanation = toFormattable(options.statusExplanation);
-  }
-  if (status !== undefined) {
-    payload._links = { status };
-  }
-  if (Object.keys(payload).length === 0) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `${kind} update needs at least one value to change.`,
-      "pass --name, --description, --public true|false, --status, or --status-explanation.",
-    );
-  }
-  return payload;
-}
-
-/** The `project list` filters, same flags and wire. */
-function listFilters(options: ParsedOptions): Array<WpFilter> {
-  const filters: Array<WpFilter> = [];
-  if (options.active === true || options.archived === true) {
-    filters.push({ name: "active", operator: "=", values: [options.active === true ? "t" : "f"] });
-  }
-  if (options.favorite === true) {
-    filters.push({ name: "favorited", operator: "=", values: ["t"] });
-  }
-  if (typeof options.search === "string" && options.search !== "") {
-    filters.push({ name: "name_and_identifier", operator: "~", values: [options.search] });
-  }
-  return filters;
-}
+type UpdateOptions = RecordOptions & ProjectUpdateValues;
