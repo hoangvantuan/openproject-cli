@@ -1,6 +1,7 @@
 import {
   defineCollectionCommand,
   PROJECT_UNUSED_HELP,
+  requireKnownFields,
   withRecordOptions,
   type CollectionColumn,
 } from "../core/define.js";
@@ -36,6 +37,11 @@ const GROUP_COLUMNS: ReadonlyArray<CollectionColumn> = [
 ];
 
 const GROUP_ARGUMENT_HELP = "group id or exact name";
+
+/** The fields of a flat group record (live get_group), checked before `group update` reads. */
+const GROUP_FIELDS: ReadonlyArray<string> = [
+  "id", "name", "createdAt", "updatedAt", "organizationalUnit", "memberships", "members",
+];
 
 /** The flat group record plus its member count, the MEMBERS column. */
 function groupRow(element: unknown): Record<string, unknown> {
@@ -192,6 +198,7 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
       );
     }
     refuseAddAndRemove(options.addMember, options.removeMember);
+    requireKnownFields(options.fields, GROUP_FIELDS);
     const { profile, getPage } = await open(options);
     const read = await readGroup(getPage, reference);
     const current = membersOf(flattenHalRecord(read.body));

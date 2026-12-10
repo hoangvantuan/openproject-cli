@@ -385,6 +385,9 @@ describe("group update", () => {
     const both = await op(["group", "update", "23", "--add-member", "bob", "--remove-member", "bob"]);
     expect(both.exitCode).toBe(1);
     expect(both.stderr).toContain("[USAGE_ERROR]");
+    const fields = await op(["group", "update", "23", "--name", "Ops", "--yes", "--fields", "nope"]);
+    expect(fields.exitCode).toBe(1);
+    expect(fields.stderr).toContain('field "nope" is not a column');
     expect(calls).toHaveLength(0);
   });
 });

@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, type CollectionColumn } from "../core/define.js";
+import { defineCollectionCommand, requireKnownFields, type CollectionColumn } from "../core/define.js";
 import {
   OpCliError,
   unknownIfUnfinished,
@@ -25,7 +25,7 @@ import {
   resolveUserRef,
   type GetPage,
 } from "../context/principals.js";
-import { isIdForm, rankByCloseness } from "../context/resolve.js";
+import { isIdForm } from "../context/resolve.js";
 import type { GroupRuntime } from "./wp.js";
 import type { UserRegistrar } from "./users.js";
 
@@ -95,22 +95,6 @@ function accountAttributes(flags: AccountFlags): Record<string, unknown> {
     payload[key] = value.trim();
   }
   return payload;
-}
-
-/** --fields checked against a known record shape, before any traffic. */
-function requireKnownFields(raw: string | undefined, known: ReadonlyArray<string>): void {
-  if (raw === undefined) {
-    return;
-  }
-  const unknown = raw.split(",").map((name) => name.trim())
-    .find((name) => name !== "" && !known.includes(name));
-  if (unknown !== undefined) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `field "${unknown}" is not a column. Valid fields, closest first: ${rankByCloseness(unknown, known).join(", ")}.`,
-      "run the command without --fields to list every available column.",
-    );
-  }
 }
 
 /** A user write that never retries: a 5xx or an unfinished request is an unknown outcome. */

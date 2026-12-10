@@ -245,6 +245,36 @@ export interface CollectionRuntime {
 }
 
 /**
+ * --fields checked against the fields a row or record is known to carry,
+ * so a typo is refused before any traffic: the requested names in order,
+ * each once, or undefined without --fields. An `update` whose record
+ * shape is known up front calls it before its first request.
+ */
+export function requireKnownFields(
+  fields: unknown,
+  known: ReadonlyArray<string>,
+): ReadonlyArray<string> | undefined {
+  if (typeof fields !== "string") {
+    return undefined;
+  }
+  const requested = [
+    ...new Set(
+      fields.split(",").map((name) => name.trim()).filter((name) => name !== ""),
+    ),
+  ];
+  const missing = requested.find((name) => !known.includes(name));
+  if (missing !== undefined) {
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `field "${missing}" is not a column. Valid fields, closest first: `
+        + `${rankByCloseness(missing, known).join(", ")}.`,
+      "run the command without --fields to list every available column.",
+    );
+  }
+  return requested;
+}
+
+/**
  * The column view behind one invocation: --fields validated against the
  * declared columns (before any traffic) plus the row picker it implies.
  * Without --fields the table shows every declared column while JSON keeps
@@ -257,24 +287,9 @@ export function rowViewOf(
   readonly view: ReadonlyArray<CollectionColumn>;
   readonly pick: (row: Record<string, unknown>) => Record<string, unknown>;
 } {
-  const fields = options.fields;
-  if (typeof fields !== "string") {
+  const requested = requireKnownFields(options.fields, columns.map((column) => column.field));
+  if (requested === undefined) {
     return { view: columns, pick: (row) => row };
-  }
-  const requested = [
-    ...new Set(
-      fields.split(",").map((name) => name.trim()).filter((name) => name !== ""),
-    ),
-  ];
-  const declared = columns.map((column) => column.field);
-  const missing = requested.find((name) => !declared.includes(name));
-  if (missing !== undefined) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `field "${missing}" is not a column. Valid fields, closest first: `
-        + `${rankByCloseness(missing, declared).join(", ")}.`,
-      "run the command without --fields to list every available column.",
-    );
   }
   const view = requested.map((name) => columns.find((column) => column.field === name)!);
   return {

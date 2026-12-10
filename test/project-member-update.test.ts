@@ -266,16 +266,18 @@ describe("project member update", () => {
     expect(result.stderr).toContain("Roles is not a grantable role.");
   });
 
-  test("a bad --fields name after the write names what was done", async () => {
-    installApi({
-      gets: memberGets(),
+  test("a bad --fields name is refused before any traffic", async () => {
+    const writes = installApi({
+      gets: {},
       patches: [{ path: "/api/v3/memberships/241", status: 200, body: ADMIN_ONLY }],
     });
     const result = await op([
       "project", "member", "update", "12", "me", "Reader", "--yes", "--fields", "nope",
     ]);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("membership 241 was updated");
+    expect(result.stderr).toContain('field "nope" is not a column');
+    expect(result.stderr).toContain("roles");
+    expect(writes).toEqual([]);
   });
 });
 

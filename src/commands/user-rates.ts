@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, type CollectionColumn } from "../core/define.js";
+import { defineCollectionCommand, requireKnownFields, type CollectionColumn } from "../core/define.js";
 import {
   OpCliError,
   unknownIfUnfinished,
@@ -30,6 +30,9 @@ const RATE_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "RATE", field: "rate" },
   { title: "PROJECT", field: "project" },
 ];
+
+/** The fields of a flat hourly rate record (HourlyRateModel), checked before `rate-update` reads. */
+const RATE_FIELDS: ReadonlyArray<string> = ["id", "validFrom", "rate", "principal", "project"];
 
 export const USER_ARGUMENT_HELP = "me, id, exact login, or exact name";
 
@@ -310,6 +313,7 @@ export const registerUserRateCommands: UserRegistrar = (user, runtime, helpers) 
         "pass --rate, --from, or both; a rate's project cannot change after it was added.",
       );
     }
+    requireKnownFields(options.fields, RATE_FIELDS);
     const { profile, getPage } = await openUserConnection(runtime, helpers, options);
     const { owner, rate } = await readRateRecord(getPage, reference, rateId);
     const changes = Object.entries(wanted).filter(([key, value]) => rate[key] !== value);

@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, type CollectionColumn } from "../core/define.js";
+import { defineCollectionCommand, requireKnownFields, type CollectionColumn } from "../core/define.js";
 import { OpCliError } from "../core/errors.js";
 import type { Feature } from "../core/feature.js";
 import { flattenHalRecord } from "../core/hal.js";
@@ -42,6 +42,12 @@ const WORKING_HOURS_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "SUN", field: "sundayHours" },
   { title: "AVAILABILITY", field: "availabilityFactor" },
 ];
+
+/** The fields of a flat working hours record (UserWorkingHoursModel), checked before an update reads. */
+const WORKING_HOURS_FIELDS: ReadonlyArray<string> = ["id", "validFrom", ...DAY_FIELDS, "availabilityFactor", "user"];
+
+/** The fields of a flat non-working time (UserNonWorkingTimeModel), checked before an update reads. */
+const NON_WORKING_FIELDS: ReadonlyArray<string> = ["id", "startDate", "endDate", "user"];
 
 const NON_WORKING_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },
@@ -258,6 +264,7 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
         "pass --from, --hours, --availability, or a combination.",
       );
     }
+    requireKnownFields(options.fields, WORKING_HOURS_FIELDS);
     const { profile, getPage } = await openUserConnection(runtime, helpers, options);
     const { owner, record } = await readRecord(getPage, reference, id, WORKING_HOURS);
     const target = `working hours record ${id} of ${userLabel(owner)}`;
@@ -415,6 +422,7 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
       );
     }
     requireOrderedRange(startDate, endDate);
+    requireKnownFields(options.fields, NON_WORKING_FIELDS);
     const { profile, getPage } = await openUserConnection(runtime, helpers, options);
     const { owner, record } = await readRecord(getPage, reference, id, NON_WORKING);
     const target = `non-working time ${id} of ${userLabel(owner)}`;

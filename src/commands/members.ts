@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, type CollectionRuntime } from "../core/define.js";
+import { defineCollectionCommand, requireKnownFields, type CollectionRuntime } from "../core/define.js";
 import { flattenHalRecord, halRefId } from "../core/hal.js";
 import { apiPatchRaw } from "../core/http.js";
 import { isIdForm } from "../context/resolve.js";
@@ -32,6 +32,11 @@ type Options = {
 };
 
 type UpdateOptions = Options & ConfirmationFlags & { readonly notify?: boolean };
+
+/** The fields of a flat membership record (live get_membership), checked before `update` reads. */
+const MEMBERSHIP_FIELDS: ReadonlyArray<string> = [
+  "id", "createdAt", "updatedAt", "project", "principal", "roles",
+];
 
 /** The roles a membership record links to, in its order. */
 function linkedRoles(membership: unknown): Array<{ id: number; name: string }> {
@@ -85,6 +90,8 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
     .action(async (reference: string, principal: string, roles: Array<string>, options: UpdateOptions) => {
+      runtime.setJsonMode(options.json === true);
+      requireKnownFields(options.fields, MEMBERSHIP_FIELDS);
       const { getPage } = await helpers.connect(runtime, options);
       const profile = await runtime.resolve({
         profile: options.profile,
