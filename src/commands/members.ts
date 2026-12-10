@@ -1,12 +1,12 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, requireKnownFields, type CollectionRuntime } from "../core/define.js";
+import { defineCollectionCommand, requireKnownFields } from "../core/define.js";
 import { flattenHalRecord, halRefId } from "../core/hal.js";
 import { apiPatchRaw } from "../core/http.js";
 import { isIdForm } from "../context/resolve.js";
 import { resolvePrincipalId, resolveRoleIds, resolveRoleRef, ROLES_COLLECTION } from "../context/principals.js";
-import { resolveProjectRef } from "../context/projectref.js";
+import { projectLabel, resolveProjectRef } from "../context/projectref.js";
 import {
   LIST_COLUMNS,
   MEMBERSHIPS_COLLECTION,
@@ -117,12 +117,12 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
       const names = (set: ReadonlyArray<{ name: string }>): string =>
         set.map((role) => role.name).join(", ");
       const target = `the roles of membership ${String(membershipId)} of ${JSON.stringify(principal)} `
-        + `in project ${hit.name} (${String(hit.id)})`;
+        + `in project ${projectLabel(hit)}`;
 
       if (sameIds(before.map((role) => role.id), after.map((role) => role.id))) {
         runtime.writeErr(
           `membership ${String(membershipId)} of ${JSON.stringify(principal)} in project `
-            + `${hit.name} (${String(hit.id)}) already has the roles ${names(before)}; nothing changed.\n`,
+            + `${projectLabel(hit)} already has the roles ${names(before)}; nothing changed.\n`,
         );
         helpers.renderRecord(runtime, options, flattenHalRecord(current));
         return;
@@ -162,16 +162,6 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
 
   // The listing's nextByOffset points at /api/v3/projects (live
   // 2026-12-10), so --all keeps paging available_projects (reroot).
-  const collectionRuntime: CollectionRuntime = {
-    connect: async (options) => (await helpers.connect(runtime, {
-      ...(typeof options.profile === "string" ? { profile: options.profile } : {}),
-      ...(typeof options.project === "string" ? { project: options.project } : {}),
-      json: options.json === true,
-    })).getPage,
-    write: runtime.write,
-    writeErr: runtime.writeErr,
-    setJsonMode: runtime.setJsonMode,
-  };
   member.addCommand(defineCollectionCommand({
     name: "available-projects",
     description: "List the projects in which you may create memberships",
@@ -180,5 +170,5 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
     reroot: true,
     row: (element) => flattenHalRecord(element),
     columns: LIST_COLUMNS,
-  }, collectionRuntime));
+  }, helpers.collectionRuntime(runtime)));
 };

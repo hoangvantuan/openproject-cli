@@ -3,7 +3,6 @@ import {
   emitRows,
   rowViewOf,
   type CollectionColumn,
-  type CollectionRuntime,
   type ParsedOptions,
 } from "../core/define.js";
 import { flattenHalRecord } from "../core/hal.js";
@@ -12,10 +11,11 @@ import {
   PROJECTS_COLLECTION,
   resolveProjectRef,
   withMovedRetry,
+  workspaceKind,
   WORKSPACES_COLLECTION,
 } from "../context/projectref.js";
 // project.ts imports this module, so only types are read from it.
-import type { ProjectRegistrar } from "./project.js";
+import type { ProjectRegistrar, ScopeOptions } from "./project.js";
 
 const AVAILABLE_PARENTS_PATH = `${PROJECTS_COLLECTION}/available_parent_projects`;
 
@@ -31,13 +31,6 @@ const ASSIGNEE_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "NAME", field: "name" },
   { title: "LOGIN", field: "login" },
 ];
-
-type ScopeOptions = ParsedOptions & {
-  readonly json?: boolean;
-  readonly fields?: string;
-  readonly profile?: string;
-  readonly project?: string;
-};
 
 /**
  * #103 Project lookups: `project assignees` and `project
@@ -57,7 +50,7 @@ export const registerProjectLookups: ProjectRegistrar = (project, runtime, helpe
     .option("--fields <list>", "comma-separated columns to show")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: ScopeOptions) => {
+    .action(async (reference: string, options: ParsedOptions & ScopeOptions) => {
       runtime.setJsonMode(options.json === true);
       // An unknown --fields name is refused before any traffic.
       rowViewOf(ASSIGNEE_COLUMNS, options);
@@ -76,16 +69,6 @@ export const registerProjectLookups: ProjectRegistrar = (project, runtime, helpe
   // paging available_parent_projects (reroot). Portfolios and programs
   // stay: they are valid parents, marked by TYPE.
 
-  const collectionRuntime: CollectionRuntime = {
-    connect: async (options) => (await helpers.connect(runtime, {
-      ...(typeof options.profile === "string" ? { profile: options.profile } : {}),
-      ...(typeof options.project === "string" ? { project: options.project } : {}),
-      json: options.json === true,
-    })).getPage,
-    write: runtime.write,
-    writeErr: runtime.writeErr,
-    setJsonMode: runtime.setJsonMode,
-  };
   project.addCommand(defineCollectionCommand({
     name: "available-parents",
     description: "List the projects that may become the parent of a project",
@@ -107,8 +90,8 @@ export const registerProjectLookups: ProjectRegistrar = (project, runtime, helpe
     reroot: true,
     row: (element) => ({
       ...flattenHalRecord(element),
-      type: (element as { _type?: unknown })._type ?? null,
+      type: workspaceKind(element),
     }),
     columns: PARENT_COLUMNS,
-  }, collectionRuntime));
+  }, helpers.collectionRuntime(runtime)));
 };

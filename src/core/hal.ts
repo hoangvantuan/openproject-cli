@@ -28,6 +28,15 @@ export function halRefId(href: string | undefined | null): number | null {
   return match === null ? null : Number(match[1]);
 }
 
+/** The last path segment of an href, decoded; undefined when there is none. */
+export function lastSegment(href: unknown): string | undefined {
+  if (typeof href !== "string") {
+    return undefined;
+  }
+  const tail = href.split("/").filter((part) => part !== "").pop();
+  return tail === undefined ? undefined : decodeURIComponent(tail);
+}
+
 export function flattenHalLink(link: unknown): FlatLink {
   const body = link as HalLinkBody | null | undefined;
   if (typeof body !== "object" || body === null || Array.isArray(body)) {

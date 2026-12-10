@@ -257,6 +257,15 @@ export interface CollectionRuntime {
 }
 
 /**
+ * The runtime of a list that only an explicit --project scopes: its
+ * filters resolve the flag, so the profile opens without it and the
+ * profile's default project never counts.
+ */
+export function explicitProjectOnly(runtime: CollectionRuntime): CollectionRuntime {
+  return { ...runtime, connect: (options) => runtime.connect({ ...options, project: undefined }) };
+}
+
+/**
  * The flat name of a custom field value on a record (`customField12`),
  * the API's own pattern for them (spec `CustomFieldProperties`).
  */

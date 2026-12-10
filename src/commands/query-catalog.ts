@@ -4,7 +4,6 @@ import type { Command } from "commander";
 // action time are read from it.
 import {
   connectQuery,
-  lastSegment,
   QUERIES_COLLECTION,
   renderQueryRecord,
   type QueryConnection,
@@ -15,13 +14,13 @@ import {
 import { LIST_COLUMNS } from "./project.js";
 import { emitRows, rowViewOf, withRecordOptions, type CollectionColumn } from "../core/define.js";
 import { OpCliError, rewordNotFound } from "../core/errors.js";
-import { flattenHalRecord } from "../core/hal.js";
+import { flattenHalRecord, lastSegment } from "../core/hal.js";
 import { embeddedElements, halElements } from "../core/paginate.js";
 import { rankByCloseness } from "../context/resolve.js";
 import {
-  nonProjectKind,
   PROJECTS_COLLECTION,
   withMovedRetry,
+  workspaceKind,
   WORKSPACES_COLLECTION,
 } from "../context/projectref.js";
 
@@ -283,7 +282,7 @@ function registerAvailableProjects(query: Command, runtime: QueryRuntime): void 
     const rows: Array<Record<string, unknown>> = [];
     // The server ignores pageSize here; one page holds them all.
     for await (const element of halElements<unknown>(getPage, AVAILABLE_PROJECTS)) {
-      rows.push({ ...flattenHalRecord(element), type: nonProjectKind(element) ?? "project" });
+      rows.push({ ...flattenHalRecord(element), type: workspaceKind(element) });
     }
     emitRows(runtime, AVAILABLE_PROJECT_COLUMNS, rows, options);
   });

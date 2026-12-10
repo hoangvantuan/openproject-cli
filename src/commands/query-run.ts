@@ -2,7 +2,7 @@ import type { Command } from "commander";
 
 import { OpCliError } from "../core/errors.js";
 import { PAGED_JSON_HELP, type CollectionColumn } from "../core/define.js";
-import { flattenHalRecord } from "../core/hal.js";
+import { flattenHalRecord, lastSegment } from "../core/hal.js";
 import { allPageSize, halElements, parsePageSize, withPageSize } from "../core/paginate.js";
 import { rankByCloseness } from "../context/resolve.js";
 import { instancePathOf } from "../context/projectref.js";
@@ -11,7 +11,6 @@ import {
   addQueryScopeOptions,
   connectQuery,
   fetchQuery,
-  lastSegment,
   resolveQueryRef,
   type QueryRuntime,
   type QueryScopeOptions,
