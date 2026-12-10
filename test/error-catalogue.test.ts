@@ -92,6 +92,7 @@ test("every surfaced error belongs to the closed error catalogue", async () => {
       await run(["auth", "status"], env, {}),
       await run(["doctor"], env, {}),
       await run(["project", "sprints", "21"], env, {}),
+      await run(["time", "delete", "3001"], env, {}),
     ];
     const closedCatalogue: Record<string, true> = {
       USAGE_ERROR: true,
@@ -103,6 +104,7 @@ test("every surfaced error belongs to the closed error catalogue", async () => {
       UNSUPPORTED_VERSION: true,
       NETWORK_ERROR: true,
       FEATURE_UNAVAILABLE: true,
+      CONFIRMATION_REQUIRED: true,
     };
     const surfacedCodes = new Set<string>();
 

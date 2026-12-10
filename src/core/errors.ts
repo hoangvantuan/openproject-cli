@@ -59,6 +59,13 @@ export const ERROR_CATALOGUE = {
     message: "The instance does not offer this feature.",
     hint: "enable the module in the project settings, or upgrade OpenProject.",
   },
+  // A dangerous command without its confirmation flag (ADR-0007): nothing
+  // was written; the message previews what the command would change.
+  CONFIRMATION_REQUIRED: {
+    exitCode: 10,
+    message: "The command needs explicit confirmation.",
+    hint: "repeat the command with --yes or --confirm, as its --help says.",
+  },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CATALOGUE;
