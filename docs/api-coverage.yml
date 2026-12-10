@@ -249,43 +249,43 @@ operations:
     method: GET
     path: "/api/v3/days/non_working"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule non-working"
     tier: none
   - operationId: get_non_working_day
     method: GET
     path: "/api/v3/days/non_working/{date}"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule non-working-day"
     tier: none
   - operationId: list_week_days
     method: GET
     path: "/api/v3/days/week"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule week"
     tier: none
   - operationId: get_week_day
     method: GET
     path: "/api/v3/days/week/{day}"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule week-day"
     tier: none
   - operationId: list_days
     method: GET
     path: "/api/v3/days"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule days"
     tier: none
   - operationId: get_day
     method: GET
     path: "/api/v3/days/{date}"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule day"
     tier: none
   - operationId: list_documents
     method: GET
@@ -1547,8 +1547,8 @@ operations:
     method: GET
     path: "/api/v3/relations/{id}"
     tag: "Relations"
-    state: planned
-    issue: 83
+    state: command
+    command: "wp relation-get"
     tier: none
   - operationId: delete_relation
     method: DELETE
@@ -1561,8 +1561,8 @@ operations:
     method: PATCH
     path: "/api/v3/relations/{id}"
     tag: "Relations"
-    state: planned
-    issue: 83
+    state: command
+    command: "wp relation-update"
     tier: none
   - operationId: get_repository_branch
     method: GET
@@ -1666,15 +1666,15 @@ operations:
     method: GET
     path: "/api/v3/sprints"
     tag: "Sprints"
-    state: planned
-    issue: 90
+    state: command
+    command: "sprint list"
     tier: none
   - operationId: get_sprint
     method: GET
     path: "/api/v3/sprints/{id}"
     tag: "Sprints"
-    state: planned
-    issue: 90
+    state: command
+    command: "sprint get"
     tier: none
   - operationId: list_statuses
     method: GET

@@ -46,6 +46,10 @@ After upgrading, refresh any separately installed copy of the companion skill
   many work packages use the version; OpenProject refuses to delete one in
   use (#88).
 - `category list|get`: read-only, because API v3 has no category writes (#88).
+- `wp relation-get <relation-id>` and `wp relation-update <relation-id>
+  [--type] [--description] [--lag]`: read and change one relation; `""`
+  clears the description or lag. `wp relate` gains `--description` and
+  `--lag <days>`; `--lag` applies only to `precedes` and `follows` (#83).
 - File links: `wp file-links <id> [--storage <name-or-id>]` lists the files a
   work package links in external file storages, `wp file-link-get <id>` shows
   one, `wp file-link-url <id> [--location|--download]` prints the storage URL
@@ -61,6 +65,17 @@ After upgrading, refresh any separately installed copy of the companion skill
   without filters). No `--yes` needed; `--all` and IDs are mutually exclusive.
   JSON reports `matched`, the number of notifications not yet in the target
   state counted just before the write (#91).
+- `sprint list [--project] [--limit|--all]` and `sprint get <sprint-id>`:
+  every visible sprint, or with `--project` the ones that project defines
+  (`project sprints` still lists the sprints a project may use, shared ones
+  included); `FEATURE_UNAVAILABLE` where the instance lacks Backlogs (#90).
+- `schedule days|day|week|week-day|non-working|non-working-day`: the
+  instance-wide work schedule, read-only. `schedule days` lists days with
+  their working status (`--from`/`--to` together, `--working` or
+  `--non-working`), `schedule week` the seven week days (`week-day` takes 1-7
+  or an English day name), `schedule non-working` the holidays an
+  administrator set (`--year` or `--from`/`--to`). An instance without the
+  work schedule exits 9 with `FEATURE_UNAVAILABLE` (#92).
 
 ### Changed
 - `project versions`, `project categories`, and `project version create`

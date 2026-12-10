@@ -48,6 +48,7 @@ op-cli wp list --backlog-inbox          # in neither a sprint nor a backlog buck
 op-cli wp watchers <id>                # list watchers; also `wp watch` / `wp unwatch`, `wp list --watcher me`
 op-cli wp attach 42 ./trace.log        # upload; `wp attachments 42` lists, `wp attachment-download <id>` fetches
 op-cli wp pdf 42 --template contract   # export a PDF; refuses to overwrite without --force, `--output -` streams
+op-cli wp relate 42 43 --type precedes --lag 2   # also `wp relations`, `wp relation-get|relation-update <relation-id>`, `wp unrelate --yes`
 op-cli wp available-assignees 42       # also available-watchers, available-projects, relation-candidates --search <text>
 op-cli wp repository-commits 42        # linked GitHub/GitLab code; also repository-branches|issues|merge-requests, revisions
 op-cli attachment get 1350             # any attachment by id; also `attachment download`, `attachment delete <id> --yes`
@@ -68,6 +69,8 @@ op-cli query update Roadmap --name Plan --clear-filters   # change only the flag
 op-cli wp move 42 archive              # move a work package to another project
 op-cli version list --project web     # versions; also get, create, update, delete <id> --yes
 op-cli category list --project web    # read-only; `category get <id>`
+op-cli sprint list --project web      # sprints the project defines; `sprint get <id>` shows one
+op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working   # instance-wide work schedule, read-only; also week, non-working --year 2026
 op-cli doctor            # diagnose connectivity, credentials, versions
 op-cli update            # self-update; prints the right command for Volta/Homebrew
 ```

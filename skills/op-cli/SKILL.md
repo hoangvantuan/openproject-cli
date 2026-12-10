@@ -124,8 +124,8 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
-    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`/`file-links`, `wp file-link-get`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
-    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
+    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`/`file-links`, `wp file-link-get`, `wp relation-get`/`relation-update`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
+    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `sprint list`/`get`, `schedule day`/`days`/`week`/`week-day`/`non-working`/`non-working-day`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
     `--fields` the JSON output carries the whole record.
@@ -259,9 +259,13 @@ op-cli wp comment-react <activity-id> thumbs_up
 op-cli wp comment-react <activity-id> thumbs_up --remove
 # every reaction on every comment of one work package
 op-cli wp reactions <id>
-# relations between work packages
+# relations between work packages; relations take their numeric id.
+# --lag (whole days) applies only to precedes and follows; the instance may
+# store "A precedes B" as "B follows A". --description "" or --lag "" clears.
 op-cli wp relations <id>
-op-cli wp relate <id> <to>
+op-cli wp relate <id> <to> --type precedes --lag 2 --description <text>
+op-cli wp relation-get <relation-id>
+op-cli wp relation-update <relation-id> --type follows --lag 3
 op-cli wp unrelate <id> <other> --yes
 # reminders: personal (only you see yours), at most one active per work
 # package; --at takes YYYY-MM-DD (09:00 local), YYYY-MM-DDTHH:MM (local) or
@@ -335,6 +339,26 @@ op-cli version available-projects
 # the project settings). `project categories <reference>` is an alias
 op-cli category list --project <reference>
 op-cli category get <id>
+# sprints (Backlogs module): every visible sprint, or with --project (or a
+# default project) only the ones that project defines; `project sprints
+# <reference>` also lists sprints shared into the project. Sprints are
+# read-only and addressed by id; wp --sprint still takes a name.
+# Paged: --limit, or --all (NDJSON with --json)
+op-cli sprint list --project <reference>
+op-cli sprint get <id>
+
+# work schedule (instance-wide, read-only: an administrator sets it in the
+# UI): days with their working status, the seven week days, holidays.
+# --from and --to go together (neither: the instance default window, this
+# month and the next for days, this year for non-working); dates YYYY-MM-DD;
+# week-day takes 1 (Monday) to 7 or an English name. non-working-day on a
+# date that is no holiday is NOT_FOUND
+op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working
+op-cli schedule day 2026-12-25
+op-cli schedule week
+op-cli schedule week-day friday
+op-cli schedule non-working --year 2026
+op-cli schedule non-working-day 2026-12-25
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes

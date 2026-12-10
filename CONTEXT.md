@@ -66,6 +66,10 @@ _Avoid_: attachment (for a linked file), shortcut
 A personal, dated prompt about one work package, visible only to the user who set it; addressed by its own reminder id. A user has at most one active reminder per work package. Set with `wp remind`, listed with `wp reminders` or `reminder list`, changed with `reminder update`; deleting one is a dangerous command.
 _Avoid_: alarm, notification (the instance's in-app message, a separate concept)
 
+**Work schedule**:
+The instance-wide working week days and non-working days (holidays) that scheduling uses to compute dates and durations, read with `op-cli schedule`. Set by an administrator; not per project.
+_Avoid_: calendar, working hours
+
 **Query**:
 A saved work package view stored on the instance: a name, filters, columns, sort order, and grouping, owned by a user, either public or private, and belonging to one project or to none (a global query). Addressed by id, by exact name, or as `default` (the unsaved default view of a project or of the instance); listed with `op-cli query list` and shown with `op-cli query get`. It describes a view; it does not hold work packages.
 _Avoid_: filter (one clause inside a query), report, view, saved search
