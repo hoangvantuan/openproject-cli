@@ -11,85 +11,94 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10
+
+Wave W1 of the full API coverage plan (#77): the work-package core. Work
+packages gain relations, file links, comment attachments and reactions,
+reminders, and repository views; new `attachment`, `version`, `category`,
+`reminder`, `sprint`, and `schedule` groups; bulk notification read/unread.
+
 ### Added
 
 - `wp available-assignees`, `wp available-watchers`, `wp available-projects`:
-  who a work package can be assigned to or watched by, and where it can move (#82).
+  who a work package can be assigned to or watched by, and where it can move (#82, PR #118).
 - `wp relation-candidates <id> [--type] [--search] [--limit]`: the work packages a
-  new relation can point at (#82).
+  new relation can point at (#82, PR #118).
 - `wp pdf <id>`: export a work package as PDF with the template options of the API;
-  saved like `wp attachment-download` (#82).
+  saved like `wp attachment-download` (#82, PR #118).
 - `wp revisions` and `wp repository-branches|repository-commits|repository-issues|repository-merge-requests`:
   linked repository revisions and GitHub/GitLab code; `FEATURE_UNAVAILABLE` where the
-  instance lacks the integration (#82).
-- `attachment get|download|delete <attachment-id>`: one attachment by id,
-  whatever container holds it. `attachment delete` needs `--yes`; without it
-  the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
-  name, size, and container. `wp attachment-download` stays as an alias of
-  `attachment download` (#85).
+  instance lacks the integration (#82, PR #118).
 - Comment attachments and emoji reactions, by the activity id `wp comments`
   lists: `wp comment-attachments`, `wp comment-attach`, `wp comment-reactions`,
   and `wp comment-react <activity-id> <reaction> [--remove]`; `wp reactions
   <id>` lists the reactions on every comment of a work package.
   `wp comment-react` reads first and never toggles a reaction back: one that
   is already in the asked state reports `changed: false` with exit 0. An
-  instance without emoji reactions exits 9 with `FEATURE_UNAVAILABLE` (#84).
+  instance without emoji reactions exits 9 with `FEATURE_UNAVAILABLE` (#84, PR #118).
+- `wp relation-get <relation-id>` and `wp relation-update <relation-id>
+  [--type] [--description] [--lag]`: read and change one relation; `""`
+  clears the description or lag. `wp relate` gains `--description` and
+  `--lag <days>`; `--lag` applies only to `precedes` and `follows` (#83, PR #118).
+- File links: `wp file-links <id> [--storage <name-or-id>]` lists the files a
+  work package links in external file storages, `wp file-link-get <id>` shows
+  one, `wp file-link-url <id> [--location|--download]` prints the storage URL
+  without following it, and `wp file-link-delete <id>` removes the link (not
+  the file) with `--yes`. A project without the File storages module exits 9
+  with `FEATURE_UNAVAILABLE` (#86, PR #118).
+- `attachment get|download|delete <attachment-id>`: one attachment by id,
+  whatever container holds it. `attachment delete` needs `--yes`; without it
+  the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
+  name, size, and container. `wp attachment-download` stays as an alias of
+  `attachment download` (#85, PR #118).
 - Reminders: `wp remind <id> --at <datetime> [--note]` sets a personal
   reminder on a work package, `wp reminders <id>` and `reminder list` list
   yours, `reminder update <reminder-id>` changes its time or note, and
   `reminder delete <reminder-id>` removes it with `--yes`. `--at` takes
   `YYYY-MM-DD` (09:00 local time), `YYYY-MM-DDTHH:MM` in local time, or an
   explicit offset; a second active reminder on one work package exits 5
-  with `CONFLICT` (#87).
+  with `CONFLICT` (#87, PR #118).
 - `version list|get|create|update|delete|projects|available-projects`: a
   two-tier `version` group. `version delete` needs `--yes` and previews how
   many work packages use the version; OpenProject refuses to delete one in
-  use (#88).
-- `category list|get`: read-only, because API v3 has no category writes (#88).
-- `wp relation-get <relation-id>` and `wp relation-update <relation-id>
-  [--type] [--description] [--lag]`: read and change one relation; `""`
-  clears the description or lag. `wp relate` gains `--description` and
-  `--lag <days>`; `--lag` applies only to `precedes` and `follows` (#83).
-- File links: `wp file-links <id> [--storage <name-or-id>]` lists the files a
-  work package links in external file storages, `wp file-link-get <id>` shows
-  one, `wp file-link-url <id> [--location|--download]` prints the storage URL
-  without following it, and `wp file-link-delete <id>` removes the link (not
-  the file) with `--yes`. A project without the File storages module exits 9
-  with `FEATURE_UNAVAILABLE` (#86).
+  use (#88, PR #118).
+- `category list|get`: read-only, because API v3 has no category writes (#88, PR #118).
 - `time activity-get <activity-id>` shows one time entry activity (name,
   position, default, the projects it is active in), and
   `time available-projects` lists the projects you may log or move time
-  entries in (#89).
+  entries in (#89, PR #118).
 - `notification read --all` / `notification unread --all [--project] [--reason] [--wp]`:
   mark every matching notification of yours in one write (the whole inbox
   without filters). No `--yes` needed; `--all` and IDs are mutually exclusive.
   JSON reports `matched`, the number of notifications not yet in the target
-  state counted just before the write (#91).
+  state counted just before the write (#91, PR #118).
 - `sprint list [--project] [--limit|--all]` and `sprint get <sprint-id>`:
   every visible sprint, or with `--project` the ones that project defines
   (`project sprints` still lists the sprints a project may use, shared ones
-  included); `FEATURE_UNAVAILABLE` where the instance lacks Backlogs (#90).
+  included); `FEATURE_UNAVAILABLE` where the instance lacks Backlogs (#90, PR #118).
 - `schedule days|day|week|week-day|non-working|non-working-day`: the
   instance-wide work schedule, read-only. `schedule days` lists days with
   their working status (`--from`/`--to` together, `--working` or
   `--non-working`), `schedule week` the seven week days (`week-day` takes 1-7
   or an English day name), `schedule non-working` the holidays an
   administrator set (`--year` or `--from`/`--to`). An instance without the
-  work schedule exits 9 with `FEATURE_UNAVAILABLE` (#92).
+  work schedule exits 9 with `FEATURE_UNAVAILABLE` (#92, PR #118).
 
 ### Changed
+
 - `project versions`, `project categories`, and `project version create`
   are now aliases of `version list`, `category list`, and `version create`
   until 1.0; `project versions` shows the wider `version list` table
-  (sharing, dates, defining project) (#88).
+  (sharing, dates, defining project) (#88, PR #118).
 
 ### Fixed
+
 - A link whose href ends in a project identifier with trailing digits, such
   as `/api/v3/projects/proj-26007`, no longer reports those digits as the
-  linked record's id; the id is `null` instead (#89).
+  linked record's id; the id is `null` instead (#89, PR #118).
 - `time log` and `time update` refuse a `--spent-on` that is not a real
   calendar day, such as `2026-02-30`, with `USAGE_ERROR` before any request;
-  before, only the YYYY-MM-DD shape was checked (#89).
+  before, only the YYYY-MM-DD shape was checked (#89, PR #118).
 
 ## [0.7.0] - 2026-12-10
 
@@ -262,7 +271,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.4.0...v0.5.0
