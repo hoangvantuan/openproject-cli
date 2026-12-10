@@ -391,6 +391,18 @@ op-cli grid get <grid-id>
 # <!-- #110 -->
 # <!-- #111 -->
 # <!-- #112 -->
+# AI text assistant (Enterprise only): the actions offered everywhere, for
+# one work package, or for a new work package of a type in a project; a run
+# sends the text to the instance's LLM provider (may cost money), waits
+# (--timeout seconds, default 120; --no-wait returns the queued run) and
+# prints the text. It writes nothing: apply the text with wp update
+# --description. Never send text the user did not mean to share.
+op-cli ai actions --wp <id>
+op-cli ai actions --project <reference> --type Bug
+op-cli ai run Proofread --text <text>
+op-cli ai run Summarize --wp <id> --json
+op-cli ai run-get <run> --after 3
+op-cli ai run-cancel <run>
 # <!-- #113 -->
 # <!-- #114 -->
 # versions: list (the ones a project may use, or with no project in

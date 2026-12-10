@@ -84,6 +84,7 @@ op-cli user working-hours-add me --from 2027-01-01 --hours 8,8,8,8,6,0,0   # als
 op-cli user non-working-add me --from 2027-03-01 --to 2027-03-05   # personal days off; also non-working --year, -get, -update, -delete
 op-cli type get Bug                   # one type, status, or priority by name or id; `meta types|statuses|priorities` list them
 op-cli custom-field get Severity --project web   # one custom field by id, customFieldN, or name; also option-get, items (Enterprise)
+op-cli ai run Proofread --text "teh quick fox"   # AI text action (Enterprise only); also `ai actions`, `ai run-get|run-cancel <run>`
 op-cli help-text list                 # admin help texts; `help-text get customField10`
 op-cli label list --project web       # work package labels; `label get <id-or-name>`, `label create <name>`
 op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working   # instance-wide work schedule, read-only; also week, non-working --year 2026
@@ -191,6 +192,16 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
 <!-- #110 -->
 <!-- #111 -->
 <!-- #112 -->
+- **AI text assistant (Enterprise only).** `ai actions` lists the AI text
+  actions the instance offers (Proofread, Summarize, …), everywhere, for one
+  work package (`--wp`), or for a new work package (`--project` with
+  `--type`). `ai run <action> --text <text>` (or `--stdin`, or `--wp` alone
+  to use the work package's description) sends the text to the instance's
+  LLM provider, which may cost money, waits for the result (`--timeout`,
+  default 120 s; `--no-wait` returns at once) and prints it. A run writes
+  nothing to OpenProject: apply the text with `wp update --description`.
+  `ai run-get <run>` reads one of your runs, `ai run-cancel <run>` asks
+  OpenProject to stop it.
 <!-- #113 -->
 <!-- #114 -->
 - **Finding things needs no id.** `wp list --search <text>` matches

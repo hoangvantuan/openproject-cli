@@ -16,6 +16,13 @@ After upgrading, refresh any separately installed copy of the companion skill
 <!-- #110 -->
 <!-- #111 -->
 <!-- #112 -->
+- `op-cli ai actions|run|run-get|run-cancel` (Enterprise only, #113): list
+  the AI text actions offered everywhere, for a work package (`--wp`) or
+  for a type in a project (`--project` with `--type`); run one on a text
+  (`--text`, `--stdin`, or a work package's description) and print the
+  result, polling as the API asks (`--timeout`, `--no-wait`); read or
+  cancel one of your runs. A run sends the text to the instance's LLM
+  provider and writes nothing to OpenProject.
 <!-- #113 -->
 <!-- #114 -->
 
