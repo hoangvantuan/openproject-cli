@@ -7,6 +7,7 @@ import {
   writeFailure,
   type WriteWording,
 } from "../core/errors.js";
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import {
   applyScalars,
   SCALAR_OPTIONS,
@@ -3495,14 +3496,12 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     }
   };
 
-  wp.command("delete")
+  confirmationOptions(wp.command("delete")
     .description("Delete one work package after explicit confirmation")
-    .argument("<id>")
-    .option("--yes", "confirm the deletion")
+    .argument("<id>"), "yes")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: {
-      yes?: boolean;
+    .action(async (reference: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
@@ -3512,21 +3511,21 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         project: parseProjectOverride(options.project),
       });
       // Without --yes the only traffic is the descendant read: the
-      // refusal names what the cascade would destroy, but no write ever
-      // leaves without the flag, terminal or not.
+      // refusal previews what the cascade would destroy, but no write
+      // ever leaves without the flag, terminal or not.
       const descendants = await countDescendants(profile, reference);
-      if (options.yes !== true) {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          `wp delete refuses to remove work package ${reference} without confirmation.`
-            + (descendants !== undefined && descendants > 0
-              ? ` Work package ${reference} has ${descendants} `
-                + `${descendants === 1 ? "descendant" : "descendants"};`
-                + " they are deleted with it."
-              : ""),
-          "repeat the command with --yes to confirm the deletion.",
-        );
-      }
+      requireConfirmation(options, {
+        command: "wp delete",
+        tier: "yes",
+        target: `work package ${reference}`,
+        ...(descendants !== undefined && descendants > 0
+          ? {
+            preview: `Work package ${reference} has ${descendants} `
+              + `${descendants === 1 ? "descendant" : "descendants"};`
+              + " they are deleted with it.",
+          }
+          : {}),
+      });
       await apiDelete(
         profile.instanceUrl,
         profile.apiKey,

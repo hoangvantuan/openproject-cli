@@ -115,35 +115,39 @@ async function runWpWithIo(
 }
 
 describe("wp delete", () => {
-  test("without --yes exits 1 and deletes nothing even without a terminal", async () => {
+  test("without --yes exits 10 and deletes nothing even without a terminal", async () => {
     const root = await makeTempRoom("wp-delete-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const api = installDeleteApi(204);
     const result = await runWpWithIo(configDir, cacheDir, ["delete", "675"], {});
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("--yes");
+    expect(result.exitCode).toBe(10);
+    expect(result.stderr).toBe(
+      "[CONFIRMATION_REQUIRED] wp delete refuses to remove work package 675 without confirmation."
+        + " Hint: repeat the command with --yes to confirm.\n",
+    );
     expect(api.deleteCalls()).toBe(0);
   });
 
-  test("without --yes exits 1 and deletes nothing even with a terminal attached", async () => {
+  test("without --yes exits 10 and deletes nothing even with a terminal attached", async () => {
     const root = await makeTempRoom("wp-delete-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const api = installDeleteApi(204);
     const result = await runWpWithIo(configDir, cacheDir, ["delete", "675"], {
       stdinIsTTY: true,
     });
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(10);
     expect(api.deleteCalls()).toBe(0);
   });
 
-  test("without --yes the refusal names the descendant count", async () => {
+  test("without --yes the refusal previews the descendant count", async () => {
     const root = await makeTempRoom("wp-delete-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const api = installDeleteApi(204, 2);
     const result = await runWpWithIo(configDir, cacheDir, ["delete", "675"], {});
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(10);
     expect(result.stderr).toContain(
-      "Work package 675 has 2 descendants; they are deleted with it.",
+      "[CONFIRMATION_REQUIRED] wp delete refuses to remove work package 675 without confirmation."
+        + " Work package 675 has 2 descendants; they are deleted with it.",
     );
     expect(result.stderr).toContain("--yes");
     expect(api.deleteCalls()).toBe(0);
@@ -154,7 +158,7 @@ describe("wp delete", () => {
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     installDeleteApi(204, 1);
     const result = await runWpWithIo(configDir, cacheDir, ["delete", "675"], {});
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(10);
     expect(result.stderr).toContain("has 1 descendant;");
     expect(result.stderr).not.toContain("1 descendants");
   });
