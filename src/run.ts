@@ -15,7 +15,13 @@ import { authenticate, bindRequestTimeout } from "./core/http.js";
 import { renderProfilesTable, renderStatusTable } from "./output/table.js";
 import { registerMetaCommands } from "./commands/meta.js";
 import { registerDoctorCommand } from "./commands/doctor.js";
-import { registerWpCommands } from "./commands/wp.js";
+import { registerWpCommands, wpHelpers, type GroupRuntime } from "./commands/wp.js";
+import { registerAttachmentGroup } from "./commands/attachments.js";
+import { registerCategoryGroup } from "./commands/categories.js";
+import { registerReminderGroup } from "./commands/reminders.js";
+import { registerScheduleGroup } from "./commands/schedule.js";
+import { registerSprintGroup } from "./commands/sprints.js";
+import { registerVersionGroup } from "./commands/versions.js";
 import { registerProjectCommands } from "./commands/project.js";
 import { registerQueryCommands } from "./commands/query.js";
 import { installWorkspaceAlias } from "./core/workspace-alias.js";
@@ -244,7 +250,8 @@ export async function run(
   const wp = program
     .command("wp")
     .description("Inspect and manage work packages");
-  registerWpCommands(wp, {
+  // One runtime for wp and every W1 top-level group (registered below).
+  const groupRuntime: GroupRuntime = {
     env,
     resolve: (overrides) => resolveProfile(env, overrides),
     write: (text) => {
@@ -259,6 +266,9 @@ export async function run(
     setJsonMode: (on) => {
       jsonOutput = on;
     },
+  };
+  registerWpCommands(wp, {
+    ...groupRuntime,
     ...(io.readStdin === undefined ? {} : { readStdin: io.readStdin }),
   });
 
@@ -326,6 +336,20 @@ export async function run(
     writeErr: (text) => { stderr += text; },
     setJsonMode: (on) => { jsonOutput = on; },
   });
+
+  // W1 seams: each top-level group's module creates its own
+  // program.command(<noun>) once implemented; empty seams add nothing.
+  const groupHelpers = wpHelpers(groupRuntime);
+  for (const register of [
+    registerAttachmentGroup, // #85 attachment get|download|delete
+    registerReminderGroup, // #87 reminder
+    registerVersionGroup, // #88 version
+    registerCategoryGroup, // #88 category
+    registerSprintGroup, // #90 sprint
+    registerScheduleGroup, // #92 schedule
+  ]) {
+    register(program, groupRuntime, groupHelpers);
+  }
 
   const doctor = program
     .command("doctor")

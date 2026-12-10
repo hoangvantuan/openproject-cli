@@ -81,8 +81,15 @@ import {
 import type { RunEnvironment } from "../run.js";
 import { formatCell, renderTable } from "../output/table.js";
 import { registerAttachmentCommands } from "./attachments.js";
+import { registerActivityCommands } from "./activities.js";
+import { registerFileLinkCommands } from "./file-links.js";
+import { registerWpReminderCommands } from "./reminders.js";
+import { registerWpAvailableCommands } from "./wp-available.js";
+import { registerWpPdfCommand } from "./wp-pdf.js";
+import { registerWpRepositoryCommands } from "./wp-repository.js";
 
-export interface WpRuntime {
+/** What run() hands every command group it registers. */
+export interface GroupRuntime {
   readonly env: RunEnvironment;
   readonly resolve: (overrides?: ContextOverrides) => Promise<ActiveProfile>;
   readonly write: (text: string) => void;
@@ -90,8 +97,68 @@ export interface WpRuntime {
   /** Raw bytes for stdout: a downloaded file is not text. */
   readonly writeBytes: (bytes: Uint8Array) => void;
   readonly setJsonMode: (on: boolean) => void;
+}
+
+export interface WpRuntime extends GroupRuntime {
   /** Present only when the host can hand over stdin (bin.ts can). */
   readonly readStdin?: () => Promise<string>;
+}
+
+/**
+ * The shared tails of a record or list command, lent to every module that
+ * registers commands (attachments, and the W1 modules below): one
+ * spelling of --json, --fields, profile opening and author names.
+ */
+export interface WpHelpers {
+  readonly openProfile: typeof openProfile;
+  readonly requireWpId: typeof requireWpId;
+  readonly renderRecord: typeof renderRecord;
+  readonly selectedFields: typeof selectedFields;
+  /** The author-name resolver; the key names the user link of the row. */
+  readonly authorResolver: typeof authorResolver;
+  /** Connects defineCollectionCommand lists to the profile and output. */
+  readonly collectionRuntime: CollectionRuntime;
+  /** The id of a flat HAL link, or null. */
+  readonly linkIdOf: typeof linkIdOf;
+}
+
+/**
+ * A module that adds subcommands under `op-cli wp`. Each W1 module owns
+ * one, so W1 issues add commands without editing this file.
+ */
+export type WpRegistrar = (wp: Command, runtime: WpRuntime, helpers: WpHelpers) => void;
+
+/**
+ * A module that adds a top-level group (`op-cli reminder`, …). It calls
+ * `program.command(<noun>)` itself, only once it has commands, so an
+ * unimplemented seam adds nothing to `--help`.
+ */
+export type GroupRegistrar = (program: Command, runtime: GroupRuntime, helpers: WpHelpers) => void;
+
+/** The helpers for one runtime; run() builds them once for every group. */
+export function wpHelpers(runtime: GroupRuntime): WpHelpers {
+  return {
+    openProfile,
+    requireWpId,
+    renderRecord,
+    selectedFields,
+    authorResolver,
+    linkIdOf,
+    collectionRuntime: {
+      connect: async (options) => {
+        const profile = await runtime.resolve({
+          profile: typeof options.profile === "string" ? options.profile : undefined,
+          project: typeof options.project === "string"
+            ? parseProjectOverride(options.project)
+            : undefined,
+        });
+        return (path) => apiGet(profile.instanceUrl, profile.apiKey, path);
+      },
+      write: runtime.write,
+      writeErr: runtime.writeErr,
+      setJsonMode: runtime.setJsonMode,
+    },
+  };
 }
 
 // Canonical row order for a single-record table; every other key of the
@@ -3544,20 +3611,8 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
   // ---------------------------------------------------------------------------
   // Discussion, history, relations, schema
 
-  const collectionRuntime: CollectionRuntime = {
-    connect: async (options) => {
-      const profile = await runtime.resolve({
-        profile: typeof options.profile === "string" ? options.profile : undefined,
-        project: typeof options.project === "string"
-          ? parseProjectOverride(options.project)
-          : undefined,
-      });
-      return (path) => apiGet(profile.instanceUrl, profile.apiKey, path);
-    },
-    write: runtime.write,
-    writeErr: runtime.writeErr,
-    setJsonMode: runtime.setJsonMode,
-  };
+  const helpers = wpHelpers(runtime);
+  const collectionRuntime = helpers.collectionRuntime;
 
   wp.addCommand(defineCollectionCommand(
     {
@@ -3583,14 +3638,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     collectionRuntime,
   ));
 
-  registerAttachmentCommands(wp, runtime, {
-    authorResolver,
-    selectedFields,
-    renderRecord,
-    openProfile,
-    requireWpId,
-    collectionRuntime,
-  });
+  registerAttachmentCommands(wp, runtime, helpers);
 
   wp.addCommand(defineCollectionCommand(
     {
@@ -4067,4 +4115,17 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         options,
       );
     });
+
+  // W1 seams: one registrar per module, each owned by one issue. They
+  // start empty; an issue fills its own module instead of editing here.
+  for (const register of [
+    registerWpAvailableCommands, // #82 wp available-assignees|available-watchers|available-projects|relation-candidates
+    registerWpPdfCommand, // #82 wp pdf
+    registerWpRepositoryCommands, // #82 wp revisions, wp repository-*
+    registerActivityCommands, // #84 wp comment-attach|comment-attachments|comment-react|comment-reactions, wp reactions
+    registerFileLinkCommands, // #86 wp file-links, wp file-link-*
+    registerWpReminderCommands, // #87 wp reminders, wp remind
+  ]) {
+    register(wp, runtime, helpers);
+  }
 }
