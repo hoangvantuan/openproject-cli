@@ -126,6 +126,7 @@ test("a portfolio id is refused as not a project", async () => {
 
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toContain('[USAGE_ERROR] "74" is a portfolio, not a project.');
+  expect(result.stderr).toContain("Hint: use op-cli portfolio get 74 for it, or name a project");
 });
 
 test("a portfolio identifier is refused as not a project, also through --project", async () => {
@@ -148,6 +149,7 @@ test("a program is refused the same way", async () => {
 
   expect(result.exitCode).toBe(1);
   expect(result.stderr).toContain('"example-program" is a program, not a project.');
+  expect(result.stderr).toContain("Hint: use op-cli program get 75 for it, or name a project");
 });
 
 test("project list leaves portfolios and programs out and says so", async () => {
@@ -158,7 +160,8 @@ test("project list leaves portfolios and programs out and says so", async () => 
   expect(result.exitCode).toBe(0);
   expect((JSON.parse(result.stdout) as Array<{ id: number }>).map((row) => row.id)).toEqual([21]);
   expect(result.stderr).toBe(
-    "1 portfolio and 1 program not listed: portfolios and programs are not projects.\n",
+    "1 portfolio and 1 program not listed: portfolios and programs are not projects; "
+      + "op-cli portfolio list and op-cli program list show them.\n",
   );
 });
 

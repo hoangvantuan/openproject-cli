@@ -192,7 +192,7 @@ operations:
     path: "/api/v3/configuration"
     tag: "Configuration"
     state: internal
-    used_by: "doctor (instance reachability) and wp attach (maximum attachment size)"
+    used_by: "doctor (instance reachability), wp attach (maximum attachment size), and the wording of Enterprise feature errors (availableFeatures, rewordIfNotOffered)"
     tier: none
   - operationId: get_custom_action
     method: GET

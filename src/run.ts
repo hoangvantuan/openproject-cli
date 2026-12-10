@@ -29,6 +29,9 @@ import { registerVocabularyGroups } from "./commands/vocabulary.js";
 import { registerPhaseGroups } from "./commands/phases.js";
 import { registerViewGroup } from "./commands/views.js";
 import { registerGridGroup } from "./commands/grids.js";
+import { registerPlaceholderUserGroup } from "./commands/placeholder-users.js";
+import { registerPortfolioGroups } from "./commands/portfolios.js";
+import { registerAiGroup } from "./commands/ai.js";
 import { registerProjectCommands } from "./commands/project.js";
 import { registerQueryCommands } from "./commands/query.js";
 import { installWorkspaceAlias } from "./core/workspace-alias.js";
@@ -43,11 +46,19 @@ export interface RunEnvironment {
   readonly [name: string]: string | undefined;
 }
 
+/** The default GroupRuntime.sleep: a real timer. */
+function realSleep(ms: number): Promise<void> {
+  // Promise.withResolvers needs ES2024 lib; the executor form stays.
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
 export interface RunIo {
   readonly prompt?: (message: string, secret: boolean) => Promise<string>;
   readonly stdinIsTTY?: boolean;
   /** Whole stdin as one string; only the --stdin paths touch it. */
   readonly readStdin?: () => Promise<string>;
+  /** Waits between polls; defaults to a real timer. Tests pass an instant one. */
+  readonly sleep?: (ms: number) => Promise<void>;
   /** Whether stderr is a terminal: the update notice only speaks to humans. */
   readonly stderrIsTTY?: boolean;
   /** Runs a command with the CLI's own streams; resolves its exit code. */
@@ -274,6 +285,7 @@ export async function run(
       jsonOutput = on;
     },
     ...(io.readStdin === undefined ? {} : { readStdin: io.readStdin }),
+    sleep: io.sleep ?? realSleep,
   };
   registerWpCommands(wp, groupRuntime);
 
@@ -362,6 +374,10 @@ export async function run(
     registerPhaseGroups, // #103 phase, phase-definition
     registerViewGroup, // #105 view
     registerGridGroup, // #105 grid
+    // W6 (Enterprise only): same rule, each group appears once it has commands.
+    registerPlaceholderUserGroup, // #111 placeholder-user
+    registerPortfolioGroups, // #112 portfolio, program
+    registerAiGroup, // #113 ai
   ]) {
     register(program, groupRuntime, groupHelpers);
   }

@@ -87,6 +87,7 @@ import { registerWpReminderCommands } from "./reminders.js";
 import { registerWpAvailableCommands } from "./wp-available.js";
 import { registerWpPdfCommand } from "./wp-pdf.js";
 import { registerWpRepositoryCommands } from "./wp-repository.js";
+import { registerWpCustomActionCommands } from "./wp-custom-actions.js";
 
 /** What run() hands every command group it registers. */
 export interface GroupRuntime {
@@ -99,6 +100,13 @@ export interface GroupRuntime {
   readonly setJsonMode: (on: boolean) => void;
   /** Present only when the host can hand over stdin (bin.ts can). */
   readonly readStdin?: () => Promise<string>;
+  /**
+   * Waits `ms` milliseconds between polls (`ai run`). run() always sets
+   * it: RunIo.sleep when given (tests: instant, recording), else a real
+   * timer, so a command never calls setTimeout itself. Optional only
+   * because derived runtimes (query-write.ts) are built without it.
+   */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 export type WpRuntime = GroupRuntime;
@@ -3960,6 +3968,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     registerActivityCommands, // #84 wp comment-attach|comment-attachments|comment-react|comment-reactions, wp reactions
     registerFileLinkCommands, // #86 wp file-links, wp file-link-*
     registerWpReminderCommands, // #87 wp reminders, wp remind
+    registerWpCustomActionCommands, // #110 wp custom-actions, wp custom-action-run
   ]) {
     register(wp, runtime, helpers);
   }

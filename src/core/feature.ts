@@ -1,4 +1,4 @@
-import { OpCliError } from "./errors.js";
+import { ERROR_CATALOGUE, OpCliError } from "./errors.js";
 
 /**
  * An OpenProject feature that an instance may lack: an older release, a
@@ -79,6 +79,98 @@ export async function requireFeature<T>(
       throw featureUnavailable(feature, path);
     }
     throw error;
+  }
+}
+
+/** Where the instance lists the feature keys it offers (`availableFeatures`). */
+const CONFIGURATION_PATH = "/api/v3/configuration";
+
+/**
+ * The feature keys the instance offers (`availableFeatures` of
+ * `/api/v3/configuration`, e.g. `placeholder_users`), or undefined when
+ * the configuration cannot be read or carries no list. ADR-0008: read it
+ * only to word an error, never to hide a command up front.
+ */
+export async function offeredFeatures(
+  getPage: (path: string) => Promise<unknown>,
+): Promise<ReadonlySet<string> | undefined> {
+  let configuration: unknown;
+  try {
+    configuration = await getPage(CONFIGURATION_PATH);
+  } catch (error) {
+    if (error instanceof OpCliError) {
+      return undefined;
+    }
+    throw error;
+  }
+  const keys = (configuration as { readonly availableFeatures?: unknown } | null)?.availableFeatures;
+  return Array.isArray(keys)
+    ? new Set(keys.filter((key): key is string => typeof key === "string"))
+    : undefined;
+}
+
+/**
+ * The HTTP status of a refusal that may mean a missing feature: 400, 403,
+ * 404 or 422. "unknown" for a client-error refusal whose status the error
+ * did not keep (writeRefusal leaves it out); undefined for anything else
+ * (an outage, a transport failure, a rejected key), which never rewords.
+ */
+function refusalStatus(error: OpCliError): number | "unknown" | undefined {
+  const status = error.details?.status;
+  if (typeof status === "number") {
+    return [400, 403, 404, 422].includes(status) ? status : undefined;
+  }
+  if (error.code === "NOT_FOUND") {
+    return 404;
+  }
+  if (error.code === "PERMISSION_DENIED") {
+    return 403;
+  }
+  // A client error keeps OpenProject's own message and the "fix the
+  // rejected values" hint (writeRefusal); an outage, a 5xx or a 429 keeps
+  // the catalogue's hint, and must not be reworded.
+  return error.code === "API_ERROR"
+    && error.message !== ERROR_CATALOGUE.API_ERROR.message
+    && error.hint !== ERROR_CATALOGUE.API_ERROR.hint
+    ? "unknown"
+    : undefined;
+}
+
+/**
+ * Runs a read or write of `path` (one resource, not a collection root)
+ * and turns its 400/403/404/422 into FEATURE_UNAVAILABLE only when the
+ * instance's `availableFeatures` lacks `key` (ADR-0008, W6 design §0.2c).
+ * The configuration is read only after such a failure; when it lists the
+ * key, or cannot be read, the original error stands unchanged.
+ */
+export async function rewordIfNotOffered<T>(
+  feature: Feature,
+  key: string,
+  getPage: (path: string) => Promise<unknown>,
+  path: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const status = error instanceof OpCliError ? refusalStatus(error) : undefined;
+    if (status === undefined) {
+      throw error;
+    }
+    const offered = await offeredFeatures(getPage);
+    if (offered === undefined || offered.has(key)) {
+      throw error;
+    }
+    if (status !== "unknown") {
+      throw featureUnavailable(feature, path, status);
+    }
+    const bare = withoutQuery(path);
+    throw new OpCliError(
+      "FEATURE_UNAVAILABLE",
+      `The instance does not offer ${feature.name}: ${bare} refused the request.`,
+      hintFor(feature),
+      { feature: feature.name, edition: feature.edition, path: bare },
+    );
   }
 }
 

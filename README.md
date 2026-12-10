@@ -188,6 +188,11 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `grid list` (`--my-page`, or `--project <p>` with `--boards`) and
   `grid get <id>` show the widget layouts of My page, project overviews and
   boards; grids are read-only.
+<!-- #110 -->
+<!-- #111 -->
+<!-- #112 -->
+<!-- #113 -->
+<!-- #114 -->
 - **Finding things needs no id.** `wp list --search <text>` matches
   subjects server-side, `--created-after` / `--updated-after` bound by
   date, `--due-before` / `--due-after` / `--overdue` bound by due date
