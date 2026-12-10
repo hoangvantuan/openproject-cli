@@ -21,8 +21,8 @@ numeric; use each command's help to distinguish them. Run any command below with
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
-    `attachment delete`, `project member remove`, and `wp unwatch --user`
-    naming another user.
+    `attachment delete`, `project member remove`, `reminder delete`, and
+    `wp unwatch --user` naming another user.
   - `--confirm <target>`: `project delete`. The refusal names the project
     it resolved, as `project <name> (<id>)`; copy that name or id into
     `--confirm`, never the reference you typed: confirming what the
@@ -124,8 +124,8 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
-    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`, `time log`/`get`/`update`, `project get`/`create`/
-    `update`/`copy`/`member`/`version create`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
+    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`, `project get`/`create`/
+    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
     `--fields` the JSON output carries the whole record.
@@ -252,8 +252,40 @@ op-cli wp reactions <id>
 op-cli wp relations <id>
 op-cli wp relate <id> <to>
 op-cli wp unrelate <id> <other> --yes
+# reminders: personal (only you see yours), at most one active per work
+# package; --at takes YYYY-MM-DD (09:00 local), YYYY-MM-DDTHH:MM (local) or
+# an offset such as 2026-12-11T09:00+07:00; a past time is refused (422).
+# A second reminder on the same work package is CONFLICT: update it instead.
+# There is no single-reminder read: reminder list shows ids and times
+op-cli wp reminders <id>
+op-cli wp remind <id> --at 2026-12-11T09:00 --note <text>
+op-cli reminder list
+op-cli reminder update <reminder-id> --at 2026-12-12 --note <text>
+op-cli reminder delete <reminder-id> --yes
 # which fields exist for a work package's project and type
 op-cli wp schema <id>
+# who and where a work package can go: assignable users and groups (TYPE
+# column), possible watchers, projects it can move to
+op-cli wp available-assignees <id>
+op-cli wp available-watchers <id>
+op-cli wp available-projects <id>
+# work packages a new relation can point at: a top-N search by id or subject
+# (default 10, --type defaults to relates); no --all, narrow with --search
+op-cli wp relation-candidates <id> --type follows --search login --limit 20
+# export a PDF; the file name comes from the instance (else wp-<id>.pdf);
+# refuses to overwrite without --force, `--output -` writes to stdout;
+# --template attributes|contract|artefact, and each template's own options
+# (an option of another template is refused); a template not enabled for the
+# type is USAGE_ERROR; FEATURE_UNAVAILABLE on releases without the export
+op-cli wp pdf <id> --output <path-or-dir> --force
+op-cli wp pdf <id> --template artefact --toc --hyphenation
+# linked code: repository revisions, and GitHub/GitLab branches, commits,
+# issues, merge requests (FEATURE_UNAVAILABLE without the integration)
+op-cli wp revisions <id>
+op-cli wp repository-branches <id>
+op-cli wp repository-commits <id>
+op-cli wp repository-issues <id>
+op-cli wp repository-merge-requests <id>
 # log and manage time; hours accept 1.5, 1h30m, PT1H30M
 op-cli time log <id> --hours 1h30m --activity Development
 op-cli time list --wp <id> --from today
@@ -265,11 +297,29 @@ op-cli project list --search web
 op-cli workspace list --search web
 op-cli project create Web --identifier web
 op-cli project copy <reference> Copy --identifier web-copy
-# create a version in a project (status open|locked|closed, default open;
-# sharing none|descendants|hierarchy|tree|system; dates YYYY-MM-DD, "" leaves empty).
-# A 5xx or timeout is NETWORK_ERROR with unknown outcome: run
-# `project versions <reference>` before repeating, or it may be created twice.
-op-cli project version create <reference> 1.0.0 --status open --start 2026-12-01 --end 2026-12-31
+# versions: list (the ones a project may use, or with no project in
+# context every visible version; --sharing narrows), get, create, update by
+# id. Status open|locked|closed (create defaults to open); sharing
+# none|descendants|hierarchy|tree|system; dates YYYY-MM-DD, "" clears.
+# A create that ends in NETWORK_ERROR has an unknown outcome: run
+# `version list --project <ref>` before repeating, or it may be created twice.
+# `project versions <reference>` and `project version create <reference>
+# <name>` are aliases until 1.0.
+op-cli version list --project <reference>
+op-cli version get <id>
+op-cli version create 1.0.0 --project <reference> --status open --start 2026-12-01 --end 2026-12-31
+op-cli version update <id> --status locked --end ""
+# delete needs --yes; without it the refusal says how many work packages use
+# the version. OpenProject refuses to delete a version in use (API_ERROR):
+# move them off first, `wp list --version <id>` lists them
+op-cli version delete <id> --yes
+# projects that may use a version; projects you may create versions in
+op-cli version projects <id>
+op-cli version available-projects
+# categories are read-only (API v3 has no category writes; manage them in
+# the project settings). `project categories <reference>` is an alias
+op-cli category list --project <reference>
+op-cli category get <id>
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes

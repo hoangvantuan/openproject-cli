@@ -47,7 +47,11 @@ op-cli wp update 123 --sprint "Sprint 14"   # or --bucket <name>, never both
 op-cli wp list --backlog-inbox          # in neither a sprint nor a backlog bucket
 op-cli wp watchers <id>                # list watchers; also `wp watch` / `wp unwatch`, `wp list --watcher me`
 op-cli wp attach 42 ./trace.log        # upload; `wp attachments 42` lists, `wp attachment-download <id>` fetches
+op-cli wp pdf 42 --template contract   # export a PDF; refuses to overwrite without --force, `--output -` streams
+op-cli wp available-assignees 42       # also available-watchers, available-projects, relation-candidates --search <text>
+op-cli wp repository-commits 42        # linked GitHub/GitLab code; also repository-branches|issues|merge-requests, revisions
 op-cli attachment get 1350             # any attachment by id; also `attachment download`, `attachment delete <id> --yes`
+op-cli wp remind 42 --at 2026-12-11T09:00 --note "Check CI"   # personal reminder; `wp reminders 42`, `reminder list|update|delete`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
 op-cli wp comment 42 "Ask first" --internal   # internal comment, where the instance supports them
 op-cli wp comment-react 1480 thumbs_up # your emoji reaction on comment (activity) 1480; --remove takes it away
@@ -60,6 +64,8 @@ op-cli query list --starred            # saved work package views; `query get <i
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
 op-cli query update Roadmap --name Plan --clear-filters   # change only the flags you pass
 op-cli wp move 42 archive              # move a work package to another project
+op-cli version list --project web     # versions; also get, create, update, delete <id> --yes
+op-cli category list --project web    # read-only; `category get <id>`
 op-cli doctor            # diagnose connectivity, credentials, versions
 op-cli update            # self-update; prints the right command for Volta/Homebrew
 ```
@@ -78,6 +84,14 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   default project, scopes `wp list`, `wp count`, `time list`, and
   `time report` to that project and its subprojects. Without one, those
   four commands report instance-wide.
+- **Versions and categories have their own groups.** `version
+  list|get|create|update|delete|projects|available-projects` and `category
+  list|get` take the project from `--project`; `version list` without a
+  project lists every version you can see. `project versions`,
+  `project categories`, and `project version create` are aliases until
+  1.0. Categories are read-only: the OpenProject API has no category
+  writes. OpenProject refuses to delete a version that work packages still
+  use; `version delete` shows how many before asking for `--yes`.
 - **Workspace is another word for project.** OpenProject 17 renamed projects
   to workspaces in its API. `--workspace` is accepted wherever `--project` is
   (both may name the same project; different projects are refused), and
@@ -93,8 +107,8 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   output is never truncated.
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
   `time delete`, `query delete`, `wp unrelate`, `attachment delete`,
-  `project member remove`, and `wp unwatch --user` naming another user need
-  `--yes`; `project delete`
+  `project member remove`, `reminder delete`, and `wp unwatch --user` naming
+  another user need `--yes`; `project delete`
   needs `--confirm` followed by the project's exact id, identifier, or name,
   so a wrong id fails instead of deleting the wrong project. Without the flag the command prints what it would remove
   and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.

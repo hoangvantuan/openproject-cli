@@ -184,8 +184,8 @@ operations:
     method: GET
     path: "/api/v3/categories/{id}"
     tag: "Categories"
-    state: planned
-    issue: 88
+    state: command
+    command: "category get"
     tier: none
   - operationId: get_configuration
     method: GET
@@ -1244,8 +1244,8 @@ operations:
     method: POST
     path: "/api/v3/projects/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "same create as create_work_package under a project path; wp create posts to /api/v3/work_packages with _links.project"
     tier: none
   - operationId: validate_project_work_package_create_form
     method: POST
@@ -1266,7 +1266,7 @@ operations:
     path: "/api/v3/projects/{id}/categories"
     tag: "Categories"
     state: command
-    command: "project categories"
+    command: "category list"
     tier: none
   - operationId: list_sprints_in_project
     method: GET
@@ -1287,7 +1287,7 @@ operations:
     path: "/api/v3/projects/{id}/versions"
     tag: "Versions"
     state: command
-    command: "project versions"
+    command: "version list"
     tier: none
   - operationId: unfavorite_project
     method: DELETE
@@ -1617,22 +1617,22 @@ operations:
     method: GET
     path: "/api/v3/reminders"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder list"
     tier: none
   - operationId: update_reminder
     method: PATCH
     path: "/api/v3/reminders/{id}"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder update"
     tier: none
   - operationId: delete_reminder
     method: DELETE
     path: "/api/v3/reminders/{id}"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder delete"
     tier: yes
   - operationId: list_roles
     method: GET
@@ -1995,78 +1995,78 @@ operations:
     method: GET
     path: "/api/v3/versions"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version list"
     tier: none
   - operationId: create_version
     method: POST
     path: "/api/v3/versions"
     tag: "Versions"
     state: command
-    command: "project version create"
+    command: "version create"
     tier: none
   - operationId: list_available_projects_for_versions
     method: GET
     path: "/api/v3/versions/available_projects"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version available-projects"
     tier: none
   - operationId: validate_version_create_form
     method: POST
     path: "/api/v3/versions/form"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_version_schema
     method: GET
     path: "/api/v3/versions/schema"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: get_version
     method: GET
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version get"
     tier: none
   - operationId: delete_version
     method: DELETE
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version delete"
     tier: yes
   - operationId: update_version
     method: PATCH
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version update"
     tier: none
   - operationId: validate_version_update_form
     method: POST
     path: "/api/v3/versions/{id}/form"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_projects_with_version
     method: GET
     path: "/api/v3/versions/{id}/projects"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version projects"
     tier: none
   - operationId: list_workspaces_with_version
     method: GET
     path: "/api/v3/versions/{id}/workspaces"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version projects"
     tier: none
   - operationId: list_views
     method: GET
@@ -2206,29 +2206,29 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/available_assignees"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-assignees"
     tier: none
   - operationId: list_available_projects_for_work_package
     method: GET
     path: "/api/v3/work_packages/{id}/available_projects"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-projects"
     tier: none
   - operationId: list_available_relation_candidates
     method: GET
     path: "/api/v3/work_packages/{id}/available_relation_candidates"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp relation-candidates"
     tier: none
   - operationId: list_available_watchers_for_work_package
     method: GET
     path: "/api/v3/work_packages/{id}/available_watchers"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-watchers"
     tier: none
   - operationId: create_work_package_file_link
     method: POST
@@ -2248,22 +2248,22 @@ operations:
     method: POST
     path: "/api/v3/work_packages/{id}/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_work_package_pdf
     method: GET
     path: "/api/v3/work_packages/{id}/pdf"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp pdf"
     tier: none
   - operationId: list_work_package_revisions
     method: GET
     path: "/api/v3/work_packages/{id}/revisions"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp revisions"
     tier: none
   - operationId: create_relation
     method: POST
@@ -2276,43 +2276,43 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/repository_branches"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-branches"
     tier: none
   - operationId: list_work_package_repository_commits
     method: GET
     path: "/api/v3/work_packages/{id}/repository_commits"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-commits"
     tier: none
   - operationId: list_work_package_repository_issues
     method: GET
     path: "/api/v3/work_packages/{id}/repository_issues"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-issues"
     tier: none
   - operationId: list_work_package_repository_merge_requests
     method: GET
     path: "/api/v3/work_packages/{id}/repository_merge_requests"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-merge-requests"
     tier: none
   - operationId: list_work_package_reminders
     method: GET
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
-    state: planned
-    issue: 87
+    state: command
+    command: "wp reminders"
     tier: none
   - operationId: create_work_package_reminder
     method: POST
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
-    state: planned
-    issue: 87
+    state: command
+    command: "wp remind"
     tier: none
   - operationId: list_watchers
     method: GET
@@ -2340,15 +2340,15 @@ operations:
     method: POST
     path: "/api/v3/work_packages/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_work_package_schemas
     method: GET
     path: "/api/v3/work_packages/schemas"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "lists schemas by id filter; wp schema reads the one schema of a work package's project and type"
     tier: none
   - operationId: get_work_package_schema
     method: GET
@@ -2397,7 +2397,7 @@ operations:
     path: "/api/v3/workspaces/{id}/categories"
     tag: "Categories"
     state: command
-    command: "project categories"
+    command: "category list"
     tier: none
   - operationId: unfavorite_workspace
     method: DELETE
@@ -2452,8 +2452,8 @@ operations:
     method: POST
     path: "/api/v3/workspaces/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "same create as create_work_package under a workspaces path; wp create posts to /api/v3/work_packages with _links.project"
     tier: none
   - operationId: validate_workspace_work_package_create_form
     method: POST
@@ -2467,7 +2467,7 @@ operations:
     path: "/api/v3/workspaces/{id}/versions"
     tag: "Versions"
     state: command
-    command: "project versions"
+    command: "version list"
     tier: none
   - operationId: list_labels_by_workspace
     method: GET
