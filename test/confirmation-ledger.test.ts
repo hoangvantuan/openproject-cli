@@ -129,6 +129,7 @@ test("the gated commands are the ones ADR-0007 names", async () => {
     "project delete: confirm",
     "project member remove: yes",
     "query delete: yes",
+    "reminder delete: yes",
     "time delete: yes",
     "wp delete: yes",
     "wp unrelate: yes",

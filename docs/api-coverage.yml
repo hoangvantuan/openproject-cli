@@ -1617,22 +1617,22 @@ operations:
     method: GET
     path: "/api/v3/reminders"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder list"
     tier: none
   - operationId: update_reminder
     method: PATCH
     path: "/api/v3/reminders/{id}"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder update"
     tier: none
   - operationId: delete_reminder
     method: DELETE
     path: "/api/v3/reminders/{id}"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder delete"
     tier: yes
   - operationId: list_roles
     method: GET
@@ -2304,15 +2304,15 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
-    state: planned
-    issue: 87
+    state: command
+    command: "wp reminders"
     tier: none
   - operationId: create_work_package_reminder
     method: POST
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
-    state: planned
-    issue: 87
+    state: command
+    command: "wp remind"
     tier: none
   - operationId: list_watchers
     method: GET

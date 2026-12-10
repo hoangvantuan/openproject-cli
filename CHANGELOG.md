@@ -11,6 +11,15 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+- Reminders: `wp remind <id> --at <datetime> [--note]` sets a personal
+  reminder on a work package, `wp reminders <id>` and `reminder list` list
+  yours, `reminder update <reminder-id>` changes its time or note, and
+  `reminder delete <reminder-id>` removes it with `--yes`. `--at` takes
+  `YYYY-MM-DD` (09:00 local time), `YYYY-MM-DDTHH:MM` in local time, or an
+  explicit offset; a second active reminder on one work package exits 5
+  with `CONFLICT` (#87).
+
 ## [0.7.0] - 2026-12-10
 
 Wave W0 of the full API coverage plan (#77): dangerous commands now refuse

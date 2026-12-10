@@ -47,6 +47,7 @@ op-cli wp update 123 --sprint "Sprint 14"   # or --bucket <name>, never both
 op-cli wp list --backlog-inbox          # in neither a sprint nor a backlog bucket
 op-cli wp watchers <id>                # list watchers; also `wp watch` / `wp unwatch`, `wp list --watcher me`
 op-cli wp attach 42 ./trace.log        # upload; `wp attachments 42` lists, `wp attachment-download <id>` fetches
+op-cli wp remind 42 --at 2026-12-11T09:00 --note "Check CI"   # personal reminder; `wp reminders 42`, `reminder list|update|delete`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
 op-cli wp comment 42 "Ask first" --internal   # internal comment, where the instance supports them
 op-cli time log 42 --hours 1h30m --activity Development
@@ -89,7 +90,8 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   bounded to its width and long cells are cut with an ellipsis; `--json`
   output is never truncated.
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
-  `time delete`, `query delete`, `wp unrelate`, `project member remove`, and
+  `time delete`, `query delete`, `wp unrelate`, `project member remove`,
+  `reminder delete`, and
   `wp unwatch --user` naming another user need `--yes`; `project delete`
   needs `--confirm` followed by the project's exact id, identifier, or name,
   so a wrong id fails instead of deleting the wrong project. Without the flag the command prints what it would remove
