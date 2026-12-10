@@ -50,6 +50,7 @@ op-cli wp attach 42 ./trace.log        # upload; `wp attachments 42` lists, `wp 
 op-cli wp pdf 42 --template contract   # export a PDF; refuses to overwrite without --force, `--output -` streams
 op-cli wp available-assignees 42       # also available-watchers, available-projects, relation-candidates --search <text>
 op-cli wp repository-commits 42        # linked GitHub/GitLab code; also repository-branches|issues|merge-requests, revisions
+op-cli attachment get 1350             # any attachment by id; also `attachment download`, `attachment delete <id> --yes`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
 op-cli wp comment 42 "Ask first" --internal   # internal comment, where the instance supports them
 op-cli time log 42 --hours 1h30m --activity Development
@@ -92,8 +93,9 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   bounded to its width and long cells are cut with an ellipsis; `--json`
   output is never truncated.
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
-  `time delete`, `query delete`, `wp unrelate`, `project member remove`, and
-  `wp unwatch --user` naming another user need `--yes`; `project delete`
+  `time delete`, `query delete`, `wp unrelate`, `attachment delete`,
+  `project member remove`, and `wp unwatch --user` naming another user need
+  `--yes`; `project delete`
   needs `--confirm` followed by the project's exact id, identifier, or name,
   so a wrong id fails instead of deleting the wrong project. Without the flag the command prints what it would remove
   and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.

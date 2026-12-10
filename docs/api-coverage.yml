@@ -121,36 +121,36 @@ operations:
     method: POST
     path: "/api/v3/attachments"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "containerless upload to claim later; every CLI upload names its container"
     tier: none
   - operationId: prepare_attachment_upload
     method: POST
     path: "/api/v3/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: delete_attachment
     method: DELETE
     path: "/api/v3/attachments/{id}"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: command
+    command: "attachment delete"
     tier: yes
   - operationId: get_attachment
     method: GET
     path: "/api/v3/attachments/{id}"
     tag: "Attachments"
     state: command
-    command: "wp attachment-download"
+    command: "attachment get"
     tier: none
   - operationId: complete_attachment_upload
     method: GET
     path: "/api/v3/attachments/{id}/uploaded"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: get_budget
     method: GET
@@ -627,8 +627,8 @@ operations:
     method: POST
     path: "/api/v3/meetings/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: validate_meeting_update_form
     method: POST
@@ -980,8 +980,8 @@ operations:
     method: POST
     path: "/api/v3/posts/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_principals
     method: GET
@@ -2114,8 +2114,8 @@ operations:
     method: POST
     path: "/api/v3/wiki_pages/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_work_packages
     method: GET
@@ -2199,8 +2199,8 @@ operations:
     method: POST
     path: "/api/v3/work_packages/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_available_assignees_for_work_package
     method: GET

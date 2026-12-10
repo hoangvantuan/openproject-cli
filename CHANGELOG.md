@@ -22,6 +22,11 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `wp revisions` and `wp repository-branches|repository-commits|repository-issues|repository-merge-requests`:
   linked repository revisions and GitHub/GitLab code; `FEATURE_UNAVAILABLE` where the
   instance lacks the integration (#82).
+- `attachment get|download|delete <attachment-id>`: one attachment by id,
+  whatever container holds it. `attachment delete` needs `--yes`; without it
+  the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
+  name, size, and container. `wp attachment-download` stays as an alias of
+  `attachment download` (#85).
 
 ## [0.7.0] - 2026-12-10
 
