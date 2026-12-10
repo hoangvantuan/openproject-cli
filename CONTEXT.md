@@ -17,6 +17,19 @@ The container work packages, versions, categories, sprints, and members belong t
 _Also accepted_: workspace
 _Avoid_: workspace in prose, docs, and error messages (it is an accepted input, not a second concept)
 
+**Portfolio**:
+A kind of workspace that groups projects and programs for oversight, managed with `op-cli portfolio`. An Enterprise feature. Not a project: `--project` never resolves to one, even though the API lists portfolios beside projects under workspaces.
+_Avoid_: project (for a portfolio), folder
+
+**Program**:
+A kind of workspace that groups related projects toward a shared goal, managed with `op-cli program`. An Enterprise feature, and not a project, for the same reason as a portfolio.
+_Avoid_: project (for a program), initiative
+
+**Enterprise feature**:
+A capability OpenProject offers only with an active Enterprise token, on any paid plan. The CLI covers it and labels it "Enterprise only"; on a Community instance it is unavailable, not missing.
+_Avoid_: premium feature, paid feature, EE
+
+
 **Metadata**:
 An instance's configurable vocabulary: types, statuses, priorities, custom fields, versions, categories, activities, sprints, backlog buckets, and members. What resolution reads. Stored on disk per profile as an implementation detail, refreshable and safe to delete, never something the user has to manage. A project's versions, categories, activities, sprints, and backlog buckets are each optional: one the account may not read is stored as **unavailable**, and only resolution that needs it fails.
 _Avoid_: cache, schema, config
@@ -42,12 +55,16 @@ A reference to a project member (user or group) written inline as `@{<name|id|me
 _Avoid_: tag, ping
 
 **Attachment**:
-A file stored on a work package, addressed by its own attachment id (not the work package id), as listed by `wp attachments` and fetched with `wp attachment-download`. There is deliberately no delete.
+A file stored on a work package, addressed by its own attachment id (not the work package id), as listed by `wp attachments` and fetched with `wp attachment-download`. Deleting one is a dangerous command.
 _Avoid_: upload, file (for the stored record)
 
 **Query**:
 A saved work package view stored on the instance: a name, filters, columns, sort order, and grouping, owned by a user, either public or private, and belonging to one project or to none (a global query). Addressed by id, by exact name, or as `default` (the unsaved default view of a project or of the instance); listed with `op-cli query list` and shown with `op-cli query get`. It describes a view; it does not hold work packages.
 _Avoid_: filter (one clause inside a query), report, view, saved search
+
+**Dangerous command**:
+A command that deletes something, revokes access or changes another person's account, or changes many things at once. It writes nothing until the caller confirms it, either with `--yes` (narrow blast radius) or by naming the exact target with `--confirm` (wide blast radius).
+_Avoid_: destructive command, unsafe command
 
 **Escape hatch**:
 Any route to an endpoint the CLI does not cover: a raw request command, a printed `curl` line, an exposed auth header. Deliberately absent. Bypassing resolution defeats the CLI's purpose, so the answer to an uncovered endpoint is to cover it with a command.
