@@ -21,7 +21,8 @@ numeric; use each command's help to distinguish them. Run any command below with
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
-    `project member remove`, and `wp unwatch --user` naming another user.
+    `attachment delete`, `project member remove`, `reminder delete`,
+    `wp file-link-delete`, and `wp unwatch --user` naming another user.
   - `--confirm <target>`: `project delete`. The refusal names the project
     it resolved, as `project <name> (<id>)`; copy that name or id into
     `--confirm`, never the reference you typed: confirming what the
@@ -122,9 +123,9 @@ numeric; use each command's help to distinguish them. Run any command below with
     context; a project without sprints or buckets fails naming it.
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
-    commands: `wp get`/`create`/`update`/`attach`, `wp history`/`comments`/
-    `attachments`/`relations`/`watchers`, `time log`/`get`/`update`, `project get`/`create`/
-    `update`/`copy`/`member`/`version create`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
+    commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
+    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`/`file-links`, `wp file-link-get`, `wp relation-get`/`relation-update`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
+    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `sprint list`/`get`, `schedule day`/`days`/`week`/`week-day`/`non-working`/`non-working-day`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
     `--fields` the JSON output carries the whole record.
@@ -218,7 +219,7 @@ echo '[{"subject":"First"},{"subject":"Second"}]' | op-cli wp create --stdin
 # discuss and audit a work package; use @{<name|id|me>} for real mentions (bare @Name stays plain text)
 op-cli wp comment <id> <text>
 op-cli wp comment <id> @{me}
-# an internal comment, visible only to users who may see internal comments
+# an internal comment, visible only to users who may see internal comments (Enterprise only)
 op-cli wp comment <id> <text> --internal
 # edit a comment by the activity id `wp comments` lists (no delete: API v3 has none);
 # the edit keeps a comment's internal flag as it is and resolves @{...} mentions
@@ -231,28 +232,133 @@ op-cli wp attachments <id>
 op-cli wp attach <id> <path> --description <text> --name <fileName>
 op-cli wp attachment-download <attachment-id> --output <path-or-dir> --force
 # --output - writes the bytes to stdout and cannot be combined with --json or --force
-# relations between work packages
+# attachments by id on any container (work package, comment, meeting, post, wiki page);
+# `attachment download` is the same command as `wp attachment-download`;
+# delete needs --yes and its refusal previews the file name, size, and container
+op-cli attachment get <attachment-id>
+op-cli attachment download <attachment-id> --output <path-or-dir>
+op-cli attachment delete <attachment-id> --yes
+# file links: files a work package links in an external file storage
+# (Nextcloud, OneDrive/SharePoint), not attachments; addressed by the file
+# link id the list shows. --storage takes a storage name or id. A project
+# without the File storages module is FEATURE_UNAVAILABLE. file-link-url
+# prints the storage URL and never follows it; --location gives the folder,
+# --download a fresh download URL. Deleting a link needs --yes and leaves
+# the file on the storage. Creating file links is not covered yet
+op-cli wp file-links <id> --storage <name-or-id>
+op-cli wp file-link-get <file-link-id>
+op-cli wp file-link-url <file-link-id> --download
+op-cli wp file-link-delete <file-link-id> --yes
+# comment attachments and emoji reactions, by the activity id `wp comments` lists;
+# comment-react adds your reaction, --remove takes it away; already in that state
+# is reported with exit 0 ("changed": false), not toggled back
+op-cli wp comment-attachments <activity-id>
+op-cli wp comment-attach <activity-id> <path> --description <text>
+op-cli wp comment-reactions <activity-id>
+op-cli wp comment-react <activity-id> thumbs_up
+op-cli wp comment-react <activity-id> thumbs_up --remove
+# every reaction on every comment of one work package
+op-cli wp reactions <id>
+# relations between work packages; relations take their numeric id.
+# --lag (whole days) applies only to precedes and follows; the instance may
+# store "A precedes B" as "B follows A". --description "" or --lag "" clears.
 op-cli wp relations <id>
-op-cli wp relate <id> <to>
+op-cli wp relate <id> <to> --type precedes --lag 2 --description <text>
+op-cli wp relation-get <relation-id>
+op-cli wp relation-update <relation-id> --type follows --lag 3
 op-cli wp unrelate <id> <other> --yes
+# reminders: personal (only you see yours), at most one active per work
+# package; --at takes YYYY-MM-DD (09:00 local), YYYY-MM-DDTHH:MM (local) or
+# an offset such as 2026-12-11T09:00+07:00; a past time is refused (422).
+# A second reminder on the same work package is CONFLICT: update it instead.
+# There is no single-reminder read: reminder list shows ids and times
+op-cli wp reminders <id>
+op-cli wp remind <id> --at 2026-12-11T09:00 --note <text>
+op-cli reminder list
+op-cli reminder update <reminder-id> --at 2026-12-12 --note <text>
+op-cli reminder delete <reminder-id> --yes
 # which fields exist for a work package's project and type
 op-cli wp schema <id>
+# who and where a work package can go: assignable users and groups (TYPE
+# column), possible watchers, projects it can move to
+op-cli wp available-assignees <id>
+op-cli wp available-watchers <id>
+op-cli wp available-projects <id>
+# work packages a new relation can point at: a top-N search by id or subject
+# (default 10, --type defaults to relates); no --all, narrow with --search
+op-cli wp relation-candidates <id> --type follows --search login --limit 20
+# export a PDF; the file name comes from the instance (else wp-<id>.pdf);
+# refuses to overwrite without --force, `--output -` writes to stdout;
+# --template attributes|contract|artefact, and each template's own options
+# (an option of another template is refused); a template not enabled for the
+# type is USAGE_ERROR; FEATURE_UNAVAILABLE on releases without the export
+op-cli wp pdf <id> --output <path-or-dir> --force
+op-cli wp pdf <id> --template artefact --toc --hyphenation
+# linked code: repository revisions, and GitHub/GitLab branches, commits,
+# issues, merge requests (FEATURE_UNAVAILABLE without the integration)
+op-cli wp revisions <id>
+op-cli wp repository-branches <id>
+op-cli wp repository-commits <id>
+op-cli wp repository-issues <id>
+op-cli wp repository-merge-requests <id>
 # log and manage time; hours accept 1.5, 1h30m, PT1H30M
 op-cli time log <id> --hours 1h30m --activity Development
 op-cli time list --wp <id> --from today
 # report a closed period; --to is inclusive of its day, alone or with --from
 op-cli time report --from 7d --to yesterday --user me
+# time entry activities by id (names and ids: meta activities), and the
+# projects you may log or move time entries in
+op-cli time activity-get <activity-id>
+op-cli time available-projects --all
 # projects: search, inspect, create with explicit identifier, copy
 op-cli project list --search web
 # workspace is the same group and flag under another name
 op-cli workspace list --search web
 op-cli project create Web --identifier web
 op-cli project copy <reference> Copy --identifier web-copy
-# create a version in a project (status open|locked|closed, default open;
-# sharing none|descendants|hierarchy|tree|system; dates YYYY-MM-DD, "" leaves empty).
-# A 5xx or timeout is NETWORK_ERROR with unknown outcome: run
-# `project versions <reference>` before repeating, or it may be created twice.
-op-cli project version create <reference> 1.0.0 --status open --start 2026-12-01 --end 2026-12-31
+# versions: list (the ones a project may use, or with no project in
+# context every visible version; --sharing narrows), get, create, update by
+# id. Status open|locked|closed (create defaults to open); sharing
+# none|descendants|hierarchy|tree|system; dates YYYY-MM-DD, "" clears.
+# A create that ends in NETWORK_ERROR has an unknown outcome: run
+# `version list --project <ref>` before repeating, or it may be created twice.
+# `project versions <reference>` and `project version create <reference>
+# <name>` are aliases until 1.0.
+op-cli version list --project <reference>
+op-cli version get <id>
+op-cli version create 1.0.0 --project <reference> --status open --start 2026-12-01 --end 2026-12-31
+op-cli version update <id> --status locked --end ""
+# delete needs --yes; without it the refusal says how many work packages use
+# the version. OpenProject refuses to delete a version in use (API_ERROR):
+# move them off first, `wp list --version <id>` lists them
+op-cli version delete <id> --yes
+# projects that may use a version; projects you may create versions in
+op-cli version projects <id>
+op-cli version available-projects
+# categories are read-only (API v3 has no category writes; manage them in
+# the project settings). `project categories <reference>` is an alias
+op-cli category list --project <reference>
+op-cli category get <id>
+# sprints (Backlogs module): every visible sprint, or with --project (or a
+# default project) only the ones that project defines; `project sprints
+# <reference>` also lists sprints shared into the project. Sprints are
+# read-only and addressed by id; wp --sprint still takes a name.
+# Paged: --limit, or --all (NDJSON with --json)
+op-cli sprint list --project <reference>
+op-cli sprint get <id>
+
+# work schedule (instance-wide, read-only: an administrator sets it in the
+# UI): days with their working status, the seven week days, holidays.
+# --from and --to go together (neither: the instance default window, this
+# month and the next for days, this year for non-working); dates YYYY-MM-DD;
+# week-day takes 1 (Monday) to 7 or an English name. non-working-day on a
+# date that is no holiday is NOT_FOUND
+op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working
+op-cli schedule day 2026-12-25
+op-cli schedule week
+op-cli schedule week-day friday
+op-cli schedule non-working --year 2026
+op-cli schedule non-working-day 2026-12-25
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes
@@ -326,6 +432,8 @@ op-cli notification list --reason mentioned --wp 42 --all --json
 op-cli notification get <id> --json
 op-cli notification read <id> --json
 op-cli notification unread <id> --json
+op-cli notification read --all --wp <wp-id> --json
+op-cli notification unread --all --project <name-or-id> --reason mentioned --json
 ```
 
 - Default: unread, 20 records, page 1, ID descending, across the current
@@ -350,12 +458,20 @@ op-cli notification unread <id> --json
 - `get`/`read`/`unread` take notification IDs (`id`), not work package IDs
   (`resource.id`). The `--wp` filter takes work package IDs. Use these as
   different identifiers even if their numeric values happen to match.
-- Writes accept explicit, space-separated notification IDs only and deduplicate them.
+- Writes take explicit, space-separated notification IDs (deduplicated), or
+  `--all`; the two are mutually exclusive.
   Inspect each outcome: `changed`, `already-target` (verified at pre-read),
   `failed`, or `unknown`. Other IDs continue after failures; stdout retains
   all results even with a nonzero exit. Successful IDs are not rolled back.
   On `unknown`, read the current state before considering another write;
-  the CLI never retries a write or falls back to marking the whole inbox.
+  the CLI never retries a write, and the ID path never falls back to `--all`.
+- `read --all` / `unread --all` mark every matching notification of the
+  caller in one write, narrowed by `--project`, `--reason`, `--wp` (these
+  need `--all`); without filters the whole inbox. No `--yes`: it is the
+  caller's own state. Prefer a filter scoped to what the user asked about.
+  JSON is one record `{all, readIAN, matched, outcome}`; `matched` is a
+  pre-count of notifications not yet in the target state (the API returns
+  no count), and `matched: 0` writes nothing (`already-target`).
 
 ## Error contract
 

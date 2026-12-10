@@ -99,6 +99,38 @@ export function defineLookupCommand<Row, Data>(
 export const PAGED_JSON_HELP =
   "emit a flat JSON array, or NDJSON (one record per line) with --all";
 
+/**
+ * --project help on a command whose records are addressed by id, so the
+ * project never scopes them. The flag stays for a uniform command line,
+ * and a project name is still resolved: an unknown one exits 4.
+ */
+export const PROJECT_UNUSED_HELP =
+  "accepted like on every command, but it does not change the result here; a project name must still exist";
+
+/** The flags withRecordOptions declares, as commander parses them. */
+export type RecordOptions = ParsedOptions & {
+  json?: boolean;
+  fields?: string;
+  profile?: string;
+  project?: string;
+};
+
+/**
+ * Declare the output and context flags of a record or list command:
+ * --json (with its help), --fields, --profile and --project.
+ */
+export function withRecordOptions(
+  command: Command,
+  json: string,
+  projectHelp = PROJECT_UNUSED_HELP,
+): Command {
+  return command
+    .option("--json", json)
+    .option("--fields <list>", "comma-separated columns to show")
+    .option("--profile <name>", "use this profile for this command only")
+    .option("--project <name-or-id>", projectHelp);
+}
+
 export interface CollectionColumn {
   readonly title: string;
   readonly field: string;
@@ -112,6 +144,11 @@ export interface CollectionSpec {
   /** One flat output row per element; returning undefined drops it. */
   readonly row: (element: unknown) => Record<string, unknown> | undefined;
   readonly columns: ReadonlyArray<CollectionColumn>;
+  /**
+   * True when the collection's nextByOffset names another collection (the
+   * one it draws from); `--all` then keeps paging `path` (see halElements).
+   */
+  readonly reroot?: boolean;
   /**
    * Optional second pass over each row, for facts the collection only
    * links to. The factory runs once per invocation so the resolver can
@@ -216,7 +253,7 @@ export function defineCollectionCommand(
     .option("--limit <n>", "maximum number of results to show")
     .option("--all", "fetch every page instead of one limited page")
     .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", "override the profile default project");
+    .option("--project <name-or-id>", PROJECT_UNUSED_HELP);
   command.action(async (reference: string, options: ParsedOptions) => {
     runtime.setJsonMode(options.json === true);
     // Flag misuse is refused before any traffic.
@@ -231,13 +268,14 @@ export function defineCollectionCommand(
     const getPage = await runtime.connect(options);
     const resolve = spec.resolve?.(getPage) ?? ((row) => Promise.resolve(row));
     const limit = parsePageSize(typeof options.limit === "string" ? options.limit : undefined);
+    const root = spec.path(reference);
     const startPath = withPageSize(
-      spec.path(reference),
+      root,
       options.all === true ? await allPageSize(getPage) : limit,
     );
     if (options.all === true) {
       if (options.json === true) {
-        for await (const element of halElements<unknown>(getPage, startPath)) {
+        for await (const element of halElements<unknown>(getPage, startPath, spec.reroot === true ? root : undefined)) {
           const row = spec.row(element);
           if (row !== undefined) {
             runtime.write(`${JSON.stringify(pick(await resolve(row)))}\n`);
@@ -246,7 +284,7 @@ export function defineCollectionCommand(
         return;
       }
       const rows: Array<Record<string, unknown>> = [];
-      for await (const element of halElements<unknown>(getPage, startPath)) {
+      for await (const element of halElements<unknown>(getPage, startPath, spec.reroot === true ? root : undefined)) {
         const row = spec.row(element);
         if (row !== undefined) {
           rows.push(await resolve(row));

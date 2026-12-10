@@ -1,6 +1,12 @@
 import type { Command } from "commander";
 
-import { PAGED_JSON_HELP } from "../core/define.js";
+import {
+  emitRows,
+  PAGED_JSON_HELP,
+  PROJECT_UNUSED_HELP,
+  rowViewOf,
+  type CollectionColumn,
+} from "../core/define.js";
 import { isoToHours, parseDuration } from "../core/duration.js";
 import { OpCliError, writeRefusal } from "../core/errors.js";
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
@@ -26,9 +32,16 @@ import {
   authenticate,
   type RawWriteResponse,
 } from "../core/http.js";
-import { allPageSize, halElements, parsePageSize, withPageSize } from "../core/paginate.js";
+import {
+  allPageSize,
+  halElements,
+  parsePageSize,
+  withPageSize,
+} from "../core/paginate.js";
+import { isCalendarDate } from "../core/scalars.js";
 import {
   isIdForm,
+  requireIdForm,
   rankByCloseness,
   resolveName,
   type LookupSource,
@@ -126,23 +139,9 @@ function renderRecord(
    * say the write landed or it invites a repeat that logs twice.
    */
   done?: string,
+  columns: ReadonlyArray<string> = RECORD_FIELDS,
 ): void {
-  const fields =
-    options.fields === undefined
-      ? [...RECORD_FIELDS]
-      : options.fields.split(",").map((name) => name.trim()).filter(
-          (name) => name !== "",
-        );
-  const first = fields.find((name) => !(name in record));
-  if (first !== undefined) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `${done === undefined ? "" : `${done}; `}`
-        + `field "${first}" is not a column. Valid fields, closest first: `
-        + `${rankByCloseness(first, [...RECORD_FIELDS]).join(", ")}.`,
-      "run the command without --fields to list every available column.",
-    );
-  }
+  const fields = selectedFields(options, columns, done);
   if (options.json === true) {
     const picked: Record<string, unknown> = {};
     for (const field of fields) {
@@ -154,21 +153,89 @@ function renderRecord(
   runtime.write(
     renderTable(
       ["FIELD", "VALUE"],
-      fields.map((field) => [field, formatCell(record[field])]),
+      fields.map((field) => [field, formatRecordCell(record[field])]),
     ),
   );
 }
 
-/** Work packages and time entries are addressed by numeric id everywhere here. */
-function requireId(reference: string, noun: string): void {
-  if (!isIdForm(reference)) {
+/**
+ * The columns one invocation shows: every declared column, or the
+ * --fields subset validated against them. Validating against the declared
+ * list (not the record) lets a read refuse a typo before any traffic.
+ */
+function selectedFields(
+  options: { fields?: string },
+  columns: ReadonlyArray<string>,
+  done?: string,
+): Array<string> {
+  const fields =
+    options.fields === undefined
+      ? [...columns]
+      : options.fields.split(",").map((name) => name.trim()).filter(
+          (name) => name !== "",
+        );
+  const first = fields.find((name) => !columns.includes(name));
+  if (first !== undefined) {
     throw new OpCliError(
       "USAGE_ERROR",
-      `${noun} "${reference}" is not an id.`,
-      `${noun}s are addressed by their numeric id.`,
+      `${done === undefined ? "" : `${done}; `}`
+        + `field "${first}" is not a column. Valid fields, closest first: `
+        + `${rankByCloseness(first, [...columns]).join(", ")}.`,
+      "run the command without --fields to list every available column.",
     );
   }
+  return fields;
 }
+
+/** A list of links reads as their names in a table; JSON keeps the links. */
+function formatRecordCell(value: unknown): string {
+  if (Array.isArray(value) && value.every((item) => isFlatLink(item))) {
+    return value.map((item) => formatCell(item)).join(", ");
+  }
+  return formatCell(value);
+}
+
+// Canonical field order of one time entry activity.
+const ACTIVITY_FIELDS = ["id", "name", "position", "default", "projects"] as const;
+
+/**
+ * The flat record of one time entry activity: the projects it is active
+ * in shrink to {id, name} links like every other link. The projects links
+ * address projects by identifier (seen live on core 18.0.2), so their
+ * href carries no id; the embedded projects do, and win when present.
+ */
+export function timeEntryActivityRecord(element: unknown): Record<string, unknown> {
+  const flat = flattenHalRecord(element);
+  const embedded = (element as { _embedded?: { projects?: unknown } })._embedded?.projects;
+  const projects: Array<FlatLink> = Array.isArray(embedded)
+    ? embedded.map((project) => {
+        const body = project as { id?: unknown; name?: unknown } | null;
+        return {
+          id: typeof body?.id === "number" ? body.id : null,
+          name: typeof body?.name === "string" ? body.name : null,
+        };
+      })
+    : [];
+  return {
+    id: typeof flat.id === "number" ? flat.id : null,
+    name: typeof flat.name === "string" ? flat.name : null,
+    position: typeof flat.position === "number" ? flat.position : null,
+    default: typeof flat.default === "boolean" ? flat.default : null,
+    projects: projects.length > 0
+      ? projects
+      : Array.isArray(flat.projects) ? flat.projects : [],
+  };
+}
+
+// Columns of the projects a caller may log time in.
+export const AVAILABLE_PROJECT_COLUMNS: ReadonlyArray<CollectionColumn> = [
+  { title: "ID", field: "id" },
+  { title: "IDENTIFIER", field: "identifier" },
+  { title: "NAME", field: "name" },
+];
+
+// Its nextByOffset names /api/v3/projects, so --all re-roots paging here.
+const AVAILABLE_PROJECTS_PATH = "/api/v3/time_entries/available_projects";
 
 function collectValue(value: string, previous: Array<string>): Array<string> {
   return [...previous, value];
@@ -442,7 +509,7 @@ async function deleteEntry(profile: ActiveProfile, id: string): Promise<void> {
 
 /** Strict calendar date for --spent-on: the wire form is YYYY-MM-DD. */
 function requireIsoDate(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (!isCalendarDate(value)) {
     throw new OpCliError(
       "USAGE_ERROR",
       `--spent-on "${value}" is not a calendar date.`,
@@ -499,7 +566,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "work package");
+      requireIdForm(reference, "work package");
       const duration = parseDuration(options.hours);
       // OpenProject refuses a time entry without a date, so the wire
       // always carries one: today unless --spent-on says otherwise.
@@ -578,7 +645,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       // Refuse impossible input before any traffic or resolution.
       const wps = splitList(options.wp ?? []);
       for (const wp of wps) {
-        requireId(wp, "work package");
+        requireIdForm(wp, "work package");
       }
       const profile = await runtime.resolve({
         profile: options.profile,
@@ -652,7 +719,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
@@ -665,6 +732,98 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
         ),
       );
       renderRecord(runtime, options, record);
+    });
+
+  time.command("activity-get")
+    .description("Show one time entry activity and the projects it is active in")
+    .argument("<id>", "time entry activity id (see op-cli meta activities)")
+    .option("--json", "emit a flat JSON record")
+    .option("--fields <list>", "comma-separated columns to show")
+    .option("--profile <name>", "use this profile for this command only")
+    .option("--project <name-or-id>", "override the profile default project")
+    .action(async (reference: string, options: {
+      json?: boolean;
+      fields?: string;
+      profile?: string;
+      project?: string;
+    }) => {
+      runtime.setJsonMode(options.json === true);
+      requireIdForm(reference, "time entry activity", "time entry activities are addressed by their numeric id.");
+      // The columns are known before the read, so a typo costs no traffic.
+      selectedFields(options, ACTIVITY_FIELDS);
+      const profile = await runtime.resolve({
+        profile: options.profile,
+        project: parseProjectOverride(options.project),
+      });
+      const record = timeEntryActivityRecord(
+        await apiGet(
+          profile.instanceUrl,
+          profile.apiKey,
+          `/api/v3/time_entries/activities/${reference}`,
+        ),
+      );
+      renderRecord(runtime, options, record, undefined, ACTIVITY_FIELDS);
+    });
+
+  time.command("available-projects")
+    .description("List the projects you may log or move time entries in")
+    .option("--json", PAGED_JSON_HELP)
+    .option("--fields <list>", "comma-separated columns to show")
+    .option("--limit <n>", "maximum number of results to show")
+    .option("--all", "fetch every page instead of one limited page")
+    .option("--profile <name>", "use this profile for this command only")
+    .option("--project <name-or-id>", PROJECT_UNUSED_HELP)
+    .action(async (options: {
+      json?: boolean;
+      fields?: string;
+      limit?: string;
+      all?: boolean;
+      profile?: string;
+      project?: string;
+    }) => {
+      runtime.setJsonMode(options.json === true);
+      // Flag misuse is refused before any traffic.
+      const { pick } = rowViewOf(AVAILABLE_PROJECT_COLUMNS, options);
+      const limit = parsePageSize(options.limit);
+      const profile = await runtime.resolve({
+        profile: options.profile,
+        project: parseProjectOverride(options.project),
+      });
+      const getPage = (path: string): Promise<unknown> =>
+        apiGet(profile.instanceUrl, profile.apiKey, path);
+      const startPath = withPageSize(
+        AVAILABLE_PROJECTS_PATH,
+        options.all === true ? await allPageSize(getPage) : limit,
+      );
+      if (options.all === true) {
+        const rows: Array<Record<string, unknown>> = [];
+        for await (const element of halElements<unknown>(getPage, startPath, AVAILABLE_PROJECTS_PATH)) {
+          const row = flattenHalRecord(element);
+          if (options.json === true) {
+            runtime.write(`${JSON.stringify(pick(row))}\n`);
+          } else {
+            rows.push(row);
+          }
+        }
+        if (options.json !== true) {
+          emitRows(runtime, AVAILABLE_PROJECT_COLUMNS, rows, options);
+        }
+        return;
+      }
+      const page = (await getPage(startPath)) as {
+        total?: unknown;
+        _embedded?: { elements?: readonly unknown[] };
+      };
+      const elements = page._embedded?.elements ?? [];
+      const rows = elements.map((element) => flattenHalRecord(element));
+      emitRows(runtime, AVAILABLE_PROJECT_COLUMNS, rows, options);
+      const total = typeof page.total === "number" ? page.total : rows.length;
+      if (total > rows.length) {
+        runtime.writeErr(
+          `Showing ${rows.length} of ${String(total)} projects. `
+            + "Pass --all to fetch every result.\n",
+        );
+      }
     });
 
   time.command("update")
@@ -693,7 +852,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       // Refuse impossible input before any traffic or resolution.
       const hours = options.hours === undefined
         ? undefined
@@ -766,7 +925,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       profile?: string;
       project?: string;
     }) => {
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       // Nothing describes the blast radius beyond the id, so the gate
       // fires before any resolution or traffic.
       requireConfirmation(options, {
@@ -804,7 +963,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       // Refuse impossible input before any traffic or resolution.
       const wps = splitList(options.wp ?? []);
       for (const wp of wps) {
-        requireId(wp, "work package");
+        requireIdForm(wp, "work package");
       }
       const profile = await runtime.resolve({
         profile: options.profile,

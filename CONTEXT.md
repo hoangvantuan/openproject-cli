@@ -55,8 +55,20 @@ A reference to a project member (user or group) written inline as `@{<name|id|me
 _Avoid_: tag, ping
 
 **Attachment**:
-A file stored on a work package, addressed by its own attachment id (not the work package id), as listed by `wp attachments` and fetched with `wp attachment-download`. Deleting one is a dangerous command.
+A file stored on a container (a work package, comment, meeting, post, or wiki page), addressed by its own attachment id (not the container's id), as listed by `wp attachments`. The `attachment` group reads, fetches, and deletes one by that id alone (`wp attachment-download` is an alias of `attachment download`). Deleting one is a dangerous command.
 _Avoid_: upload, file (for the stored record)
+
+**File link**:
+A reference from a work package to a file kept in an external file storage (Nextcloud, OneDrive/SharePoint), addressed by its own file link id, as listed by `wp file-links`. Not an attachment: the file stays on the storage, and deleting the link (a dangerous command) never deletes the file. Needs the project's File storages module.
+_Avoid_: attachment (for a linked file), shortcut
+
+**Reminder**:
+A personal, dated prompt about one work package, visible only to the user who set it; addressed by its own reminder id. A user has at most one active reminder per work package. Set with `wp remind`, listed with `wp reminders` or `reminder list`, changed with `reminder update`; deleting one is a dangerous command.
+_Avoid_: alarm, notification (the instance's in-app message, a separate concept)
+
+**Work schedule**:
+The instance-wide working week days and non-working days (holidays) that scheduling uses to compute dates and durations, read with `op-cli schedule`. Set by an administrator; not per project.
+_Avoid_: calendar, working hours
 
 **Query**:
 A saved work package view stored on the instance: a name, filters, columns, sort order, and grouping, owned by a user, either public or private, and belonging to one project or to none (a global query). Addressed by id, by exact name, or as `default` (the unsaved default view of a project or of the instance); listed with `op-cli query list` and shown with `op-cli query get`. It describes a view; it does not hold work packages.

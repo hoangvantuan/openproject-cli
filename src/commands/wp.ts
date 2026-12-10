@@ -36,7 +36,6 @@ import {
   apiDelete,
   apiDeleteRaw,
   apiGet,
-  apiPost,
   apiPatchRaw,
   apiPostRaw,
   authenticate,
@@ -81,8 +80,16 @@ import {
 import type { RunEnvironment } from "../run.js";
 import { formatCell, renderTable } from "../output/table.js";
 import { registerAttachmentCommands } from "./attachments.js";
+import { registerRelationCommands } from "./relations.js";
+import { registerActivityCommands } from "./activities.js";
+import { registerFileLinkCommands } from "./file-links.js";
+import { registerWpReminderCommands } from "./reminders.js";
+import { registerWpAvailableCommands } from "./wp-available.js";
+import { registerWpPdfCommand } from "./wp-pdf.js";
+import { registerWpRepositoryCommands } from "./wp-repository.js";
 
-export interface WpRuntime {
+/** What run() hands every command group it registers. */
+export interface GroupRuntime {
   readonly env: RunEnvironment;
   readonly resolve: (overrides?: ContextOverrides) => Promise<ActiveProfile>;
   readonly write: (text: string) => void;
@@ -90,8 +97,70 @@ export interface WpRuntime {
   /** Raw bytes for stdout: a downloaded file is not text. */
   readonly writeBytes: (bytes: Uint8Array) => void;
   readonly setJsonMode: (on: boolean) => void;
+}
+
+export interface WpRuntime extends GroupRuntime {
   /** Present only when the host can hand over stdin (bin.ts can). */
   readonly readStdin?: () => Promise<string>;
+}
+
+/**
+ * The shared tails of a record or list command, lent to every module that
+ * registers commands (attachments, and the W1 modules below): one
+ * spelling of --json, --fields, profile opening and author names.
+ */
+export interface WpHelpers {
+  readonly openProfile: typeof openProfile;
+  readonly requireWpId: typeof requireWpId;
+  readonly wpNotFound: typeof wpNotFound;
+  readonly renderRecord: typeof renderRecord;
+  readonly selectedFields: typeof selectedFields;
+  /** The author-name resolver; the key names the user link of the row. */
+  readonly authorResolver: typeof authorResolver;
+  /** Connects defineCollectionCommand lists to the profile and output. */
+  readonly collectionRuntime: CollectionRuntime;
+  /** The id of a flat HAL link, or null. */
+  readonly linkIdOf: typeof linkIdOf;
+}
+
+/**
+ * A module that adds subcommands under `op-cli wp`. Each W1 module owns
+ * one, so W1 issues add commands without editing this file.
+ */
+export type WpRegistrar = (wp: Command, runtime: WpRuntime, helpers: WpHelpers) => void;
+
+/**
+ * A module that adds a top-level group (`op-cli reminder`, …). It calls
+ * `program.command(<noun>)` itself, only once it has commands, so an
+ * unimplemented seam adds nothing to `--help`.
+ */
+export type GroupRegistrar = (program: Command, runtime: GroupRuntime, helpers: WpHelpers) => void;
+
+/** The helpers for one runtime; run() builds them once for every group. */
+export function wpHelpers(runtime: GroupRuntime): WpHelpers {
+  return {
+    openProfile,
+    requireWpId,
+    wpNotFound,
+    renderRecord,
+    selectedFields,
+    authorResolver,
+    linkIdOf,
+    collectionRuntime: {
+      connect: async (options) => {
+        const profile = await runtime.resolve({
+          profile: typeof options.profile === "string" ? options.profile : undefined,
+          project: typeof options.project === "string"
+            ? parseProjectOverride(options.project)
+            : undefined,
+        });
+        return (path) => apiGet(profile.instanceUrl, profile.apiKey, path);
+      },
+      write: runtime.write,
+      writeErr: runtime.writeErr,
+      setJsonMode: runtime.setJsonMode,
+    },
+  };
 }
 
 // Canonical row order for a single-record table; every other key of the
@@ -173,6 +242,15 @@ function selectedFields(
     );
   }
   return requested;
+}
+
+/** The NOT_FOUND of a work package a command addressed by id. */
+function wpNotFound(reference: string): OpCliError {
+  return new OpCliError(
+    "NOT_FOUND",
+    `work package ${reference} does not exist or is not visible to you.`,
+    "check the id; run op-cli wp list to find work packages.",
+  );
 }
 
 /** Work packages are addressed by numeric id everywhere on this surface. */
@@ -2702,7 +2780,7 @@ async function resolveNamedValues(
 }
 
 // ---------------------------------------------------------------------------
-// Activities, relations, schemas
+// Activities, schemas
 
 // The activity's text is called `comment` by the API, by these columns,
 // and by --fields on every command that renders one. It had two names
@@ -2724,15 +2802,6 @@ export const HISTORY_COLUMNS = [
   { title: "CREATED", field: "createdAt" },
 ] as const;
 
-export const RELATION_COLUMNS = [
-  { title: "ID", field: "id" },
-  { title: "TYPE", field: "type" },
-  { title: "FROM", field: "from" },
-  { title: "TO", field: "to" },
-  { title: "LAG", field: "lag" },
-  { title: "DESCRIPTION", field: "description" },
-] as const;
-
 export const WATCHER_COLUMNS = [
   { title: "ID", field: "id" },
   { title: "NAME", field: "name" },
@@ -2745,43 +2814,6 @@ export const SCHEMA_COLUMNS = [
   { title: "REQUIRED", field: "required" },
   { title: "WRITABLE", field: "writable" },
 ] as const;
-
-// Relations are named by type ("follows"), never by id.
-const DEFAULT_RELATION_TYPE = "relates";
-
-// The API speaks relation type names ("follows"), never ids.
-const RELATION_TYPES: ReadonlyArray<string> = [
-  "relates",
-  "duplicates",
-  "duplicated",
-  "blocks",
-  "blocked",
-  "precedes",
-  "follows",
-  "includes",
-  "partof",
-  "requires",
-  "required",
-];
-
-function normalizeRelationType(raw: string): string {
-  const type = raw.trim().toLowerCase();
-  if (!RELATION_TYPES.includes(type)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `relation type "${raw}" is not valid.`,
-      `valid types: ${RELATION_TYPES.join(", ")}.`,
-    );
-  }
-  return type;
-}
-
-/** The relations endpoint filters by involvement, not by work package path. */
-function involvedRelationsPath(id: string): string {
-  return `/api/v3/relations?filters=${encodeURIComponent(JSON.stringify([
-    { involved: { operator: "=", values: [Number(id)] } },
-  ]))}`;
-}
 
 function linkIdOf(link: unknown): number | null {
   return isFlatLink(link) ? link.id : null;
@@ -2919,20 +2951,6 @@ export function watcherRow(element: unknown): Record<string, unknown> {
   return flattenHalRecord(element);
 }
 
-/** Only the typed fields and both ends; the action links carry no data. */
-export function relationRow(element: unknown): Record<string, unknown> {
-  const record = flattenHalRecord(element);
-  return {
-    id: record.id,
-    type: record.type,
-    reverseType: record.reverseType,
-    lag: record.lag,
-    description: record.description,
-    from: record.from,
-    to: record.to,
-  };
-}
-
 /** One row per available field of the project-and-type schema. */
 export function schemaRows(schema: unknown): Array<Record<string, unknown>> {
   return Object.entries(schema as Record<string, unknown>)
@@ -2952,20 +2970,6 @@ export function schemaRows(schema: unknown): Array<Record<string, unknown>> {
       };
     });
 }
-
-/**
- * The exact key set of a relationRow output; `wp unrelate` validates
- * --fields against it before deleting anything.
- */
-const RELATION_ROW_SHAPE: Record<string, unknown> = {
-  id: 0,
-  type: "",
-  reverseType: "",
-  lag: null,
-  description: null,
-  from: { id: 0, name: "" },
-  to: { id: 0, name: "" },
-};
 
 export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
   wp.description("Inspect and manage work packages");
@@ -3542,22 +3546,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     });
 
   // ---------------------------------------------------------------------------
-  // Discussion, history, relations, schema
+  // Discussion, history, schema (relations: ./relations.ts)
 
-  const collectionRuntime: CollectionRuntime = {
-    connect: async (options) => {
-      const profile = await runtime.resolve({
-        profile: typeof options.profile === "string" ? options.profile : undefined,
-        project: typeof options.project === "string"
-          ? parseProjectOverride(options.project)
-          : undefined,
-      });
-      return (path) => apiGet(profile.instanceUrl, profile.apiKey, path);
-    },
-    write: runtime.write,
-    writeErr: runtime.writeErr,
-    setJsonMode: runtime.setJsonMode,
-  };
+  const helpers = wpHelpers(runtime);
+  const collectionRuntime = helpers.collectionRuntime;
 
   wp.addCommand(defineCollectionCommand(
     {
@@ -3583,25 +3575,8 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     collectionRuntime,
   ));
 
-  registerAttachmentCommands(wp, runtime, {
-    authorResolver,
-    selectedFields,
-    renderRecord,
-    openProfile,
-    requireWpId,
-    collectionRuntime,
-  });
-
-  wp.addCommand(defineCollectionCommand(
-    {
-      name: "relations",
-      description: "List the relations of one work package",
-      path: involvedRelationsPath,
-      row: relationRow,
-      columns: RELATION_COLUMNS,
-    },
-    collectionRuntime,
-  ));
+  registerAttachmentCommands(wp, runtime, helpers);
+  registerRelationCommands(wp, runtime, helpers);
 
   wp.addCommand(defineCollectionCommand(
     {
@@ -3628,7 +3603,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       "<text>",
       "markdown body of the comment; use @{<name|id|me>} to mention a user or group (bare @word stays plain text)",
     )
-    .option("--internal", "post an internal comment, visible only to users who may see internal comments")
+    .option("--internal", "post an internal comment, visible only to users who may see internal comments (Enterprise only)")
     .option(recordOptions.json, "emit a flat JSON record")
     .option(recordOptions.fields, "comma-separated columns to show")
     .option(recordOptions.profile, "use this profile for this command only")
@@ -3918,114 +3893,6 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       reportWatch(reference, options, userId, name, false, present === null ? null : true);
     });
 
-  wp.command("relate")
-    .description("Relate one work package to another")
-    .argument("<id>")
-    .argument("<to>", "work package id this one relates to")
-    .option("--type <name>", `relation type: ${RELATION_TYPES.join(", ")}`, DEFAULT_RELATION_TYPE)
-    .option(recordOptions.json, "emit a flat JSON record")
-    .option(recordOptions.fields, "comma-separated columns to show")
-    .option(recordOptions.profile, "use this profile for this command only")
-    .option(recordOptions.project, "override the profile default project")
-    .action(async (reference: string, toReference: string, options: {
-      type?: string;
-      json?: boolean;
-      fields?: string;
-      profile?: string;
-      project?: string;
-    }) => {
-      requireWpId(reference);
-      requireWpId(toReference);
-      const type = normalizeRelationType(options.type ?? DEFAULT_RELATION_TYPE);
-      const profile = await openProfile(runtime, options);
-      const created = flattenHalRecord(await apiPost(
-        profile.instanceUrl,
-        profile.apiKey,
-        `/api/v3/work_packages/${reference}/relations`,
-        { type, _links: { to: { href: `/api/v3/work_packages/${toReference}` } } },
-      ));
-      renderRecord(runtime, options, created);
-    });
-
-  confirmationOptions(wp.command("unrelate")
-    .description("Remove every relation between two work packages after explicit confirmation")
-    .argument("<id>")
-    .argument("<other>", "work package id to unlink from"), "yes")
-    .option(recordOptions.json, "emit a flat JSON array")
-    .option(recordOptions.fields, "comma-separated columns to show")
-    .option(recordOptions.profile, "use this profile for this command only")
-    .option(recordOptions.project, "override the profile default project")
-    .action(async (reference: string, other: string, options: ConfirmationFlags & {
-      json?: boolean;
-      fields?: string;
-      profile?: string;
-      project?: string;
-    }) => {
-      requireWpId(reference);
-      requireWpId(other);
-      // Destructive: --fields misuse is refused before any traffic, so a
-      // typo can never delete relations and then exit 1.
-      selectedFields(options.fields, RELATION_ROW_SHAPE);
-      const profile = await openProfile(runtime, options);
-      const pair = [Number(reference), Number(other)];
-      const removed: Array<Record<string, unknown>> = [];
-      const getPage = (path: string): Promise<unknown> =>
-        apiGet(profile.instanceUrl, profile.apiKey, path);
-      // Every matching relation is found before the first DELETE: the
-      // gate previews them, and no page shifts under a delete.
-      for await (const element of halElements(
-        getPage,
-        withPageSize(involvedRelationsPath(reference), DEFAULT_PAGE_SIZE),
-      )) {
-        const relation = relationRow(element);
-        const from = linkIdOf(relation.from);
-        const to = linkIdOf(relation.to);
-        if (
-          (from === pair[0] && to === pair[1]) || (from === pair[1] && to === pair[0])
-        ) {
-          removed.push(relation);
-        }
-      }
-      if (removed.length === 0) {
-        throw new OpCliError(
-          "NOT_FOUND",
-          `no relation links work package ${reference} with ${other}.`,
-          "run wp relations <id> to see what is related.",
-        );
-      }
-      const listed = removed
-        .map((relation) => `${String(relation.id)} (${String(relation.type)})`)
-        .join(", ");
-      requireConfirmation(options, {
-        command: "wp unrelate",
-        tier: "yes",
-        target: `every relation between work packages ${reference} and ${other}`,
-        preview: `Found ${plural(removed.length, "relation", "relations")}: ${listed}.`,
-      });
-      for (const relation of removed) {
-        await apiDelete(
-          profile.instanceUrl,
-          profile.apiKey,
-          `/api/v3/relations/${String(relation.id)}`,
-        );
-      }
-      if (options.json === true) {
-        const picked = removed.map((relation) =>
-          Object.fromEntries(
-            selectedFields(options.fields, relation).map((field) => [
-              field,
-              relation[field],
-            ]),
-          ),
-        );
-        runtime.write(`${JSON.stringify(picked)}\n`);
-        return;
-      }
-      for (const relation of removed) {
-        renderRecord(runtime, options, relation);
-      }
-    });
-
   wp.command("schema")
     .description("Show the available fields of a work package's project and type")
     .argument("<id>")
@@ -4067,4 +3934,17 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         options,
       );
     });
+
+  // W1 seams: one registrar per module, each owned by one issue. They
+  // start empty; an issue fills its own module instead of editing here.
+  for (const register of [
+    registerWpAvailableCommands, // #82 wp available-assignees|available-watchers|available-projects|relation-candidates
+    registerWpPdfCommand, // #82 wp pdf
+    registerWpRepositoryCommands, // #82 wp revisions, wp repository-*
+    registerActivityCommands, // #84 wp comment-attach|comment-attachments|comment-react|comment-reactions, wp reactions
+    registerFileLinkCommands, // #86 wp file-links, wp file-link-*
+    registerWpReminderCommands, // #87 wp reminders, wp remind
+  ]) {
+    register(wp, runtime, helpers);
+  }
 }

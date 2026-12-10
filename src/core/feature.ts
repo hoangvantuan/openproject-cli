@@ -19,12 +19,13 @@ export const BACKLOGS: Feature = { name: "Backlogs", edition: "community", modul
 
 /**
  * True when the path names a collection, not one resource: its last
- * segment is not an id. `/api/v3/meetings` and
- * `/api/v3/projects/5/meetings` are roots; `/api/v3/meetings/5` is not.
+ * segment is neither an id nor a date. `/api/v3/meetings` and
+ * `/api/v3/projects/5/meetings` are roots; `/api/v3/meetings/5` and
+ * `/api/v3/days/non_working/2026-12-25` are not.
  */
 export function isCollectionRoot(path: string): boolean {
   const last = withoutQuery(path).replace(/\/+$/, "").split("/").pop() ?? "";
-  return last !== "" && !/^\d+$/.test(last);
+  return last !== "" && !/^\d+$/.test(last) && !/^\d{4}-\d{2}-\d{2}$/.test(last);
 }
 
 /** The path without its query string. */
@@ -57,6 +58,11 @@ export function featureUnavailable(feature: Feature, path: string): OpCliError {
  * turns its NOT_FOUND into FEATURE_UNAVAILABLE. Wrap only the collection
  * read: a 404 from resolving a project or one resource must stay
  * NOT_FOUND, and a path that is not a collection root never maps.
+ *
+ * Use it only when nothing above the root can be missing: a top-level
+ * root (`/api/v3/meetings`), or a project collection read after the
+ * project resolved. A sub-collection of a resource the caller has not
+ * read (`/api/v3/work_packages/5/reminders`) needs requireFeatureBelow.
  */
 export async function requireFeature<T>(
   feature: Feature,
@@ -67,6 +73,31 @@ export async function requireFeature<T>(
     return await read();
   } catch (error) {
     if (error instanceof OpCliError && error.code === "NOT_FOUND" && isCollectionRoot(path)) {
+      throw featureUnavailable(feature, path);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Like requireFeature, for a collection below one resource the caller has
+ * not read yet (`/api/v3/work_packages/5/reminders`). A 404 there means
+ * either the feature or the resource is missing, so the parent is read to
+ * tell them apart: it exists → FEATURE_UNAVAILABLE; its own failure (a
+ * NOT_FOUND worded by the caller, or any other error) is thrown as is.
+ * The parent is read only after a NOT_FOUND, never on success.
+ */
+export async function requireFeatureBelow<T>(
+  feature: Feature,
+  path: string,
+  readParent: () => Promise<unknown>,
+  read: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
+      await readParent();
       throw featureUnavailable(feature, path);
     }
     throw error;

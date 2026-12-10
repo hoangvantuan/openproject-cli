@@ -41,7 +41,7 @@ operations:
     path: "/api/v3/activities/{id}"
     tag: "Activities"
     state: internal
-    used_by: "wp comment-edit (reads the comment before editing)"
+    used_by: "wp comment-edit (reads the comment before editing) and wp comment-reactions / wp comment-react (tell a missing comment from missing emoji reactions)"
     tier: none
   - operationId: update_activity
     method: PATCH
@@ -54,36 +54,36 @@ operations:
     method: GET
     path: "/api/v3/activities/{id}/attachments"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-attachments"
     tier: none
   - operationId: create_activity_attachment
     method: POST
     path: "/api/v3/activities/{id}/attachments"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-attach"
     tier: none
   - operationId: prepare_activity_attachment_upload
     method: POST
     path: "/api/v3/activities/{id}/attachments/prepare"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_activity_emoji_reactions
     method: GET
     path: "/api/v3/activities/{id}/emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-reactions"
     tier: none
   - operationId: toggle_activity_emoji_reaction
     method: PATCH
     path: "/api/v3/activities/{id}/emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp comment-react"
     tier: none
   - operationId: list_ai_text_actions
     method: GET
@@ -121,36 +121,36 @@ operations:
     method: POST
     path: "/api/v3/attachments"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "containerless upload to claim later; every CLI upload names its container"
     tier: none
   - operationId: prepare_attachment_upload
     method: POST
     path: "/api/v3/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: delete_attachment
     method: DELETE
     path: "/api/v3/attachments/{id}"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: command
+    command: "attachment delete"
     tier: yes
   - operationId: get_attachment
     method: GET
     path: "/api/v3/attachments/{id}"
     tag: "Attachments"
     state: command
-    command: "wp attachment-download"
+    command: "attachment get"
     tier: none
   - operationId: complete_attachment_upload
     method: GET
     path: "/api/v3/attachments/{id}/uploaded"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: get_budget
     method: GET
@@ -184,8 +184,8 @@ operations:
     method: GET
     path: "/api/v3/categories/{id}"
     tag: "Categories"
-    state: planned
-    issue: 88
+    state: command
+    command: "category get"
     tier: none
   - operationId: get_configuration
     method: GET
@@ -249,43 +249,43 @@ operations:
     method: GET
     path: "/api/v3/days/non_working"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule non-working"
     tier: none
   - operationId: get_non_working_day
     method: GET
     path: "/api/v3/days/non_working/{date}"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule non-working-day"
     tier: none
   - operationId: list_week_days
     method: GET
     path: "/api/v3/days/week"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule week"
     tier: none
   - operationId: get_week_day
     method: GET
     path: "/api/v3/days/week/{day}"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule week-day"
     tier: none
   - operationId: list_days
     method: GET
     path: "/api/v3/days"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule days"
     tier: none
   - operationId: get_day
     method: GET
     path: "/api/v3/days/{date}"
     tag: "Work schedule"
-    state: planned
-    issue: 92
+    state: command
+    command: "schedule day"
     tier: none
   - operationId: list_documents
     method: GET
@@ -319,29 +319,29 @@ operations:
     method: GET
     path: "/api/v3/file_links/{id}"
     tag: "File links"
-    state: planned
-    issue: 86
+    state: command
+    command: "wp file-link-get"
     tier: none
   - operationId: delete_file_link
     method: DELETE
     path: "/api/v3/file_links/{id}"
     tag: "File links"
-    state: planned
-    issue: 86
+    state: command
+    command: "wp file-link-delete"
     tier: yes
   - operationId: open_file_link
     method: GET
     path: "/api/v3/file_links/{id}/open"
     tag: "File links"
-    state: planned
-    issue: 86
+    state: command
+    command: "wp file-link-url"
     tier: none
   - operationId: download_file_link
     method: GET
     path: "/api/v3/file_links/{id}/download"
     tag: "File links"
-    state: planned
-    issue: 86
+    state: command
+    command: "wp file-link-url"
     tier: none
   - operationId: list_grids
     method: GET
@@ -614,21 +614,21 @@ operations:
     path: "/api/v3/meetings/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 93
     tier: none
   - operationId: add_attachment_to_meeting
     method: POST
     path: "/api/v3/meetings/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 93
     tier: none
   - operationId: prepare_meeting_attachment_upload
     method: POST
     path: "/api/v3/meetings/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: validate_meeting_update_form
     method: POST
@@ -816,15 +816,15 @@ operations:
     method: POST
     path: "/api/v3/notifications/read_ian"
     tag: "Notifications"
-    state: planned
-    issue: 91
+    state: command
+    command: "notification read"
     tier: none
   - operationId: unread_notifications
     method: POST
     path: "/api/v3/notifications/unread_ian"
     tag: "Notifications"
-    state: planned
-    issue: 91
+    state: command
+    command: "notification unread"
     tier: none
   - operationId: get_notification
     method: GET
@@ -837,8 +837,8 @@ operations:
     method: GET
     path: "/api/v3/notifications/{notification_id}/details/{id}"
     tag: "Notifications"
-    state: planned
-    issue: 91
+    state: excluded
+    reason: "each detail is already embedded in notification get output (ADR-0004); reading one by index adds nothing"
     tier: none
   - operationId: read_notification
     method: POST
@@ -967,21 +967,21 @@ operations:
     path: "/api/v3/posts/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 97
     tier: none
   - operationId: add_attachment_to_post
     method: POST
     path: "/api/v3/posts/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 97
     tier: none
   - operationId: prepare_post_attachment_upload
     method: POST
     path: "/api/v3/posts/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_principals
     method: GET
@@ -1244,8 +1244,8 @@ operations:
     method: POST
     path: "/api/v3/projects/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "same create as create_work_package under a project path; wp create posts to /api/v3/work_packages with _links.project"
     tier: none
   - operationId: validate_project_work_package_create_form
     method: POST
@@ -1266,7 +1266,7 @@ operations:
     path: "/api/v3/projects/{id}/categories"
     tag: "Categories"
     state: command
-    command: "project categories"
+    command: "category list"
     tier: none
   - operationId: list_sprints_in_project
     method: GET
@@ -1287,7 +1287,7 @@ operations:
     path: "/api/v3/projects/{id}/versions"
     tag: "Versions"
     state: command
-    command: "project versions"
+    command: "version list"
     tier: none
   - operationId: unfavorite_project
     method: DELETE
@@ -1547,8 +1547,8 @@ operations:
     method: GET
     path: "/api/v3/relations/{id}"
     tag: "Relations"
-    state: planned
-    issue: 83
+    state: command
+    command: "wp relation-get"
     tier: none
   - operationId: delete_relation
     method: DELETE
@@ -1561,8 +1561,8 @@ operations:
     method: PATCH
     path: "/api/v3/relations/{id}"
     tag: "Relations"
-    state: planned
-    issue: 83
+    state: command
+    command: "wp relation-update"
     tier: none
   - operationId: get_repository_branch
     method: GET
@@ -1617,22 +1617,22 @@ operations:
     method: GET
     path: "/api/v3/reminders"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder list"
     tier: none
   - operationId: update_reminder
     method: PATCH
     path: "/api/v3/reminders/{id}"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder update"
     tier: none
   - operationId: delete_reminder
     method: DELETE
     path: "/api/v3/reminders/{id}"
     tag: "Reminders"
-    state: planned
-    issue: 87
+    state: command
+    command: "reminder delete"
     tier: yes
   - operationId: list_roles
     method: GET
@@ -1666,15 +1666,15 @@ operations:
     method: GET
     path: "/api/v3/sprints"
     tag: "Sprints"
-    state: planned
-    issue: 90
+    state: command
+    command: "sprint list"
     tier: none
   - operationId: get_sprint
     method: GET
     path: "/api/v3/sprints/{id}"
     tag: "Sprints"
-    state: planned
-    issue: 90
+    state: command
+    command: "sprint get"
     tier: none
   - operationId: list_statuses
     method: GET
@@ -1694,8 +1694,8 @@ operations:
     method: GET
     path: "/api/v3/storages"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: internal
+    used_by: "wp file-links --storage (storage resolution)"
     tier: none
   - operationId: create_storage
     method: POST
@@ -1785,22 +1785,22 @@ operations:
     method: POST
     path: "/api/v3/time_entries/{id}/form"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_time_entries_activity
     method: GET
     path: "/api/v3/time_entries/activities/{id}"
     tag: "Time entry activities"
-    state: planned
-    issue: 89
+    state: command
+    command: "time activity-get"
     tier: none
   - operationId: list_available_projects_for_time_entries
     method: GET
     path: "/api/v3/time_entries/available_projects"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: command
+    command: "time available-projects"
     tier: none
   - operationId: validate_time_entry_create_form
     method: POST
@@ -1813,8 +1813,8 @@ operations:
     method: GET
     path: "/api/v3/time_entries/schema"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_time_entry
     method: DELETE
@@ -1995,78 +1995,78 @@ operations:
     method: GET
     path: "/api/v3/versions"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version list"
     tier: none
   - operationId: create_version
     method: POST
     path: "/api/v3/versions"
     tag: "Versions"
     state: command
-    command: "project version create"
+    command: "version create"
     tier: none
   - operationId: list_available_projects_for_versions
     method: GET
     path: "/api/v3/versions/available_projects"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version available-projects"
     tier: none
   - operationId: validate_version_create_form
     method: POST
     path: "/api/v3/versions/form"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_version_schema
     method: GET
     path: "/api/v3/versions/schema"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: get_version
     method: GET
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version get"
     tier: none
   - operationId: delete_version
     method: DELETE
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version delete"
     tier: yes
   - operationId: update_version
     method: PATCH
     path: "/api/v3/versions/{id}"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version update"
     tier: none
   - operationId: validate_version_update_form
     method: POST
     path: "/api/v3/versions/{id}/form"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_projects_with_version
     method: GET
     path: "/api/v3/versions/{id}/projects"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version projects"
     tier: none
   - operationId: list_workspaces_with_version
     method: GET
     path: "/api/v3/versions/{id}/workspaces"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version projects"
     tier: none
   - operationId: list_views
     method: GET
@@ -2114,8 +2114,8 @@ operations:
     method: POST
     path: "/api/v3/wiki_pages/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_work_packages
     method: GET
@@ -2170,8 +2170,8 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/activities_emoji_reactions"
     tag: "Activities"
-    state: planned
-    issue: 84
+    state: command
+    command: "wp reactions"
     tier: none
   - operationId: list_ai_text_actions_by_work_package
     method: GET
@@ -2199,71 +2199,71 @@ operations:
     method: POST
     path: "/api/v3/work_packages/{id}/attachments/prepare"
     tag: "Attachments"
-    state: planned
-    issue: 85
+    state: excluded
+    reason: "two-step direct upload for instances with remote attachment storage; the CLI uploads through the multipart endpoint, which every instance accepts"
     tier: none
   - operationId: list_available_assignees_for_work_package
     method: GET
     path: "/api/v3/work_packages/{id}/available_assignees"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-assignees"
     tier: none
   - operationId: list_available_projects_for_work_package
     method: GET
     path: "/api/v3/work_packages/{id}/available_projects"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-projects"
     tier: none
   - operationId: list_available_relation_candidates
     method: GET
     path: "/api/v3/work_packages/{id}/available_relation_candidates"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp relation-candidates"
     tier: none
   - operationId: list_available_watchers_for_work_package
     method: GET
     path: "/api/v3/work_packages/{id}/available_watchers"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp available-watchers"
     tier: none
   - operationId: create_work_package_file_link
     method: POST
     path: "/api/v3/work_packages/{id}/file_links"
     tag: "Work packages"
     state: planned
-    issue: 82
+    issue: 106
     tier: none
   - operationId: list_work_package_file_links
     method: GET
     path: "/api/v3/work_packages/{id}/file_links"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp file-links"
     tier: none
   - operationId: validate_work_package_update_form
     method: POST
     path: "/api/v3/work_packages/{id}/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_work_package_pdf
     method: GET
     path: "/api/v3/work_packages/{id}/pdf"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp pdf"
     tier: none
   - operationId: list_work_package_revisions
     method: GET
     path: "/api/v3/work_packages/{id}/revisions"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp revisions"
     tier: none
   - operationId: create_relation
     method: POST
@@ -2276,43 +2276,43 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/repository_branches"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-branches"
     tier: none
   - operationId: list_work_package_repository_commits
     method: GET
     path: "/api/v3/work_packages/{id}/repository_commits"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-commits"
     tier: none
   - operationId: list_work_package_repository_issues
     method: GET
     path: "/api/v3/work_packages/{id}/repository_issues"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-issues"
     tier: none
   - operationId: list_work_package_repository_merge_requests
     method: GET
     path: "/api/v3/work_packages/{id}/repository_merge_requests"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp repository-merge-requests"
     tier: none
   - operationId: list_work_package_reminders
     method: GET
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp reminders"
     tier: none
   - operationId: create_work_package_reminder
     method: POST
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: command
+    command: "wp remind"
     tier: none
   - operationId: list_watchers
     method: GET
@@ -2340,15 +2340,15 @@ operations:
     method: POST
     path: "/api/v3/work_packages/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_work_package_schemas
     method: GET
     path: "/api/v3/work_packages/schemas"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "lists schemas by id filter; wp schema reads the one schema of a work package's project and type"
     tier: none
   - operationId: get_work_package_schema
     method: GET
@@ -2396,8 +2396,8 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/categories"
     tag: "Categories"
-    state: planned
-    issue: 88
+    state: command
+    command: "category list"
     tier: none
   - operationId: unfavorite_workspace
     method: DELETE
@@ -2438,36 +2438,36 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/types"
     tag: "Types"
-    state: planned
-    issue: 101
+    state: command
+    command: "project types"
     tier: none
   - operationId: get_workspace_work_package_collection
     method: GET
     path: "/api/v3/workspaces/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: internal
+    used_by: "wp list (own project collection when subprojects are excluded; the project's workPackages link)"
     tier: none
   - operationId: create_workspace_work_package
     method: POST
     path: "/api/v3/workspaces/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: excluded
+    reason: "same create as create_work_package under a workspaces path; wp create posts to /api/v3/work_packages with _links.project"
     tier: none
   - operationId: validate_workspace_work_package_create_form
     method: POST
     path: "/api/v3/workspaces/{id}/work_packages/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: internal
+    used_by: "metadata custom fields (work package form per type; the project's createWorkPackage link)"
     tier: none
   - operationId: list_versions_available_in_a_workspace
     method: GET
     path: "/api/v3/workspaces/{id}/versions"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "version list"
     tier: none
   - operationId: list_labels_by_workspace
     method: GET
