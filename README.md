@@ -76,6 +76,10 @@ op-cli group update Developers --add-member alice --yes   # groups (admin); also
 op-cli sprint list --project web      # sprints the project defines; `sprint get <id>` shows one
 op-cli user list --status locked       # admin: users; also get, create (invites), update, lock, unlock, delete
 op-cli user preferences-update --time-zone Europe/Paris   # your own settings; `user preferences` shows them
+op-cli type get Bug                   # one type, status, or priority by name or id; `meta types|statuses|priorities` list them
+op-cli custom-field get Severity --project web   # one custom field by id, customFieldN, or name; also option-get, items (Enterprise)
+op-cli help-text list                 # admin help texts; `help-text get customField10`
+op-cli label list --project web       # work package labels; `label get <id-or-name>`, `label create <name>`
 op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working   # instance-wide work schedule, read-only; also week, non-working --year 2026
 op-cli doctor            # diagnose connectivity, credentials, versions
 op-cli update            # self-update; prints the right command for Volta/Homebrew
@@ -108,6 +112,18 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   1.0. Categories are read-only: the OpenProject API has no category
   writes. OpenProject refuses to delete a version that work packages still
   use; `version delete` shows how many before asking for `--yes`.
+- **The instance vocabulary has its own groups.** `type get`, `status get`,
+  and `priority get` take a name or id (the lists stay `meta types|statuses|priorities`).
+  `custom-field get|items|item-get|item-branch|option-get` read custom
+  fields: API v3 has no custom field list, so `meta fields` lists a
+  project's fields and a field name needs a project (an id or
+  `customField10` does not). Hierarchy items (`items`, `item-get`,
+  `item-branch`) are Enterprise only. `help-text list|get` reads the help
+  texts administrators attach to attributes. `label list|get|create`
+  handles work package labels; `label list` follows a `--project` typed on
+  the command, never the profile default. Labels are instance-wide and API
+  v3 cannot delete one: `label create` of an existing name (case ignored)
+  returns that label and says nothing was created.
 - **Groups are instance-wide.** `group list|get|create|update|delete`
   take a group's id or exact name, and members as `me`, an id, an exact
   login, or an exact name. The API replaces a group's whole member list, so

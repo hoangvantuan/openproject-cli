@@ -357,6 +357,35 @@ op-cli category get <id>
 # Paged: --limit, or --all (NDJSON with --json)
 op-cli sprint list --project <reference>
 op-cli sprint get <id>
+# instance vocabulary, one live record by exact name or id (the lists are
+# meta types, meta statuses, meta priorities, meta fields)
+op-cli type get Bug
+op-cli status get Closed
+op-cli priority get High
+# custom fields: id, customFieldN key, or exact name; a name is looked up in
+# the fields of --project (or the default project): API v3 has no custom
+# field list. option-get reads one option of a list field by id
+op-cli custom-field get customField10
+op-cli custom-field get Severity --project <reference>
+op-cli custom-field option-get <id>
+# hierarchy custom fields are Enterprise only (FEATURE_UNAVAILABLE without
+# a token); items is depth first from the root, or from --parent for
+# --depth levels; a field of another format is USAGE_ERROR
+op-cli custom-field items <field> --parent <item-id> --depth 1
+op-cli custom-field item-get <item-id>
+op-cli custom-field item-branch <item-id>
+# help texts administrators attach to attributes: get by id, attribute
+# (customField10, status), or exact caption; a shared caption is ambiguous
+op-cli help-text list
+op-cli help-text get customField10
+# labels (instance-wide; FEATURE_UNAVAILABLE on a release without them): list
+# all by name, or with an explicit --project in that project's order of
+# use (the profile default never scopes it); get by id or exact name.
+# create is instance-wide and API v3 cannot delete a label: an existing
+# name (case ignored) is returned with a stderr note, nothing is created
+op-cli label list --project <reference>
+op-cli label get Bug
+op-cli label create Bug
 
 # users (admin or the manage users permission). <user> is me, an id, an
 # exact login, or an exact name. list is paged (--limit, --all) and filters
