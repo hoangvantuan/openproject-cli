@@ -26,7 +26,7 @@ import { apiPostRaw } from "../core/http.js";
 import { embeddedElements } from "../core/paginate.js";
 import { liveSource, type GetPage } from "../context/principals.js";
 import { resolveProjectRef } from "../context/projectref.js";
-import { isIdForm, resolveName } from "../context/resolve.js";
+import { closestNames, isIdForm, resolveName } from "../context/resolve.js";
 import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
 
 /** No `availableFeatures` key exists for it: only root 404s word it. */
@@ -125,32 +125,32 @@ function validateContext(options: ContextOptions, helpers: WpHelpers): void {
   }
 }
 
-/** The type id enabled in the project, by id or exact name. */
+/**
+ * The type enabled in the project, by id or exact name. Either form that
+ * names no enabled type is NOT_FOUND (a project enables its own types;
+ * type names are unique, so no name is ambiguous).
+ */
 async function resolveProjectType(
   getPage: GetPage,
   project: { readonly id: number; readonly name: string },
   raw: string,
 ): Promise<{ readonly id: number; readonly name: string }> {
-  const hint = `pass the exact name (case counts) or the id; op-cli project types ${String(project.id)} shows them.`;
   const types = embeddedElements<{ readonly id?: unknown; readonly name?: unknown }>(
     await getPage(`/api/v3/projects/${String(project.id)}/types`),
   ).map((element) => ({ id: Number(element.id), name: String(element.name) }));
-  if (isIdForm(raw)) {
-    const hit = types.find((type) => String(type.id) === raw);
-    if (hit === undefined) {
-      throw new OpCliError(
-        "USAGE_ERROR",
-        `type ${raw} is not enabled in project ${project.name}.`,
-        hint,
-      );
-    }
+  const hit = (isIdForm(raw) ? types.find((type) => String(type.id) === raw) : undefined)
+    ?? types.find((type) => type.name === raw);
+  if (hit !== undefined) {
     return hit;
   }
-  return resolveName(raw, liveSource(
-    "type",
-    () => Promise.resolve(types.map((type) => ({ name: type.name, owner: "type", value: type }))),
-    hint,
-  ));
+  const enabled = types.length === 0
+    ? " It enables no type."
+    : ` Enabled types, closest first: ${closestNames(raw, types.map((type) => type.name))}.`;
+  throw new OpCliError(
+    "NOT_FOUND",
+    `type ${raw} is not enabled in project ${project.name}.${enabled}`,
+    `pass the exact name (case counts) or the id; op-cli project types ${String(project.id)} shows them.`,
+  );
 }
 
 async function contextOf(

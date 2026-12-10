@@ -233,9 +233,23 @@ describe("ai actions", () => {
       { path: "/api/v3/projects/12/types", body: PROJECT_TYPES },
     ]);
     const result = await op(["ai", "actions", "--project", "12", "--type", "Epic"]);
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('type "Epic" not found');
+    expect(result.exitCode).toBe(4);
+    expect(result.stderr).toContain(
+      "[NOT_FOUND] type Epic is not enabled in project Demo project. Enabled types, closest first:",
+    );
+    expect(result.stderr).toContain("op-cli project types 12 shows them");
     expect(recorded.map((call) => call.path)).not.toContain("/api/v3/projects/12/ai_text_actions?typeId=5");
+  });
+
+  test("a type id not enabled in the project is NOT_FOUND like a name", async () => {
+    const recorded = installApi([
+      { path: "/api/v3/projects/12", body: PROJECT_12 },
+      { path: "/api/v3/projects/12/types", body: PROJECT_TYPES },
+    ]);
+    const result = await op(["ai", "actions", "--project", "12", "--type", "5"]);
+    expect(result.exitCode).toBe(4);
+    expect(result.stderr).toContain("[NOT_FOUND] type 5 is not enabled in project Demo project.");
+    expect(recorded.map((call) => call.path)).toEqual(["/api/v3/projects/12", "/api/v3/projects/12/types"]);
   });
 
   test.each([
