@@ -123,8 +123,8 @@ numeric; use each command's help to distinguish them. Run any command below with
     context; a project without sprints or buckets fails naming it.
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
-    commands: `wp get`/`create`/`update`/`attach`, `wp history`/`comments`/
-    `attachments`/`relations`/`watchers`, `time log`/`get`/`update`, `project get`/`create`/
+    commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
+    `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`, `time log`/`get`/`update`, `project get`/`create`/
     `update`/`copy`/`member`/`version create`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
@@ -238,6 +238,16 @@ op-cli wp attachment-download <attachment-id> --output <path-or-dir> --force
 op-cli attachment get <attachment-id>
 op-cli attachment download <attachment-id> --output <path-or-dir>
 op-cli attachment delete <attachment-id> --yes
+# comment attachments and emoji reactions, by the activity id `wp comments` lists;
+# comment-react adds your reaction, --remove takes it away; already in that state
+# is reported with exit 0 ("changed": false), not toggled back
+op-cli wp comment-attachments <activity-id>
+op-cli wp comment-attach <activity-id> <path> --description <text>
+op-cli wp comment-reactions <activity-id>
+op-cli wp comment-react <activity-id> thumbs_up
+op-cli wp comment-react <activity-id> thumbs_up --remove
+# every reaction on every comment of one work package
+op-cli wp reactions <id>
 # relations between work packages
 op-cli wp relations <id>
 op-cli wp relate <id> <to>

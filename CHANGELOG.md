@@ -17,6 +17,13 @@ After upgrading, refresh any separately installed copy of the companion skill
   the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
   name, size, and container. `wp attachment-download` stays as an alias of
   `attachment download` (#85).
+- Comment attachments and emoji reactions, by the activity id `wp comments`
+  lists: `wp comment-attachments`, `wp comment-attach`, `wp comment-reactions`,
+  and `wp comment-react <activity-id> <reaction> [--remove]`; `wp reactions
+  <id>` lists the reactions on every comment of a work package.
+  `wp comment-react` reads first and never toggles a reaction back: one that
+  is already in the asked state reports `changed: false` with exit 0. An
+  instance without emoji reactions exits 9 with `FEATURE_UNAVAILABLE` (#84).
 
 ## [0.7.0] - 2026-12-10
 

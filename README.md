@@ -50,6 +50,8 @@ op-cli wp attach 42 ./trace.log        # upload; `wp attachments 42` lists, `wp 
 op-cli attachment get 1350             # any attachment by id; also `attachment download`, `attachment delete <id> --yes`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
 op-cli wp comment 42 "Ask first" --internal   # internal comment, where the instance supports them
+op-cli wp comment-react 1480 thumbs_up # your emoji reaction on comment (activity) 1480; --remove takes it away
+op-cli wp comment-attach 1480 ./log.txt   # attach to a comment; also `wp comment-attachments`, `wp comment-reactions`, `wp reactions 42`
 op-cli time log 42 --hours 1h30m --activity Development
 op-cli time report --from 2026-08-01 --to 2026-08-31   # closed period
 op-cli project member add web alice Manager   # join members so assignment works
