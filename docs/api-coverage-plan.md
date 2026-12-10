@@ -1,6 +1,6 @@
 # Kế hoạch cover API OpenProject v3 — bản nháp danh sách issue
 
-Nguồn: spec stable tải ngày 2026-12-10, 349 endpoint / 61 nhóm. Đã phân vào 32 issue + 1 issue tổng. Nhóm chưa phân: không có.
+Nguồn: spec stable tải ngày 2026-12-10, 349 endpoint / 61 nhóm. Đã phân vào 37 issue + 1 issue tổng. Nhóm chưa phân: không có.
 Danh sách `operationId` từng endpoint sẽ nằm trong sổ coverage (W0), không lặp ở đây. Số endpoint mỗi issue gồm cả phần CLI đã làm; sổ coverage sẽ tách ra phần còn thiếu.
 
 ## W0 · Hạ tầng (0.7.0) — 7 endpoint
@@ -53,6 +53,10 @@ Danh sách `operationId` từng endpoint sẽ nằm trong sổ coverage (W0), kh
 - **Budgets** — 2 endpoint (Budgets)
 - **OAuth 2 (đọc)** — 2 endpoint (OAuth 2)
 
-## Loại trừ · Enterprise (ADR-0008) — 23 endpoint
+## W6 · Enterprise (0.13.0) — 23 endpoint, chỉ áp dụng cho instance có Enterprise token
 
-- **Không làm** — 23 endpoint (Custom actions, Placeholder users, Portfolios, Programs, AI)
+- **Custom actions** — 2 endpoint (Custom actions)
+- **Placeholder users** — 5 endpoint (Placeholder users)
+- **Portfolios + Programs** — 10 endpoint (Portfolios, Programs)
+- **AI text assistant** — 6 endpoint (AI)
+- **Tuỳ chọn Enterprise trong endpoint Community** — internal comments, baseline cũ hơn hôm qua, storage OneDrive/SharePoint, custom field hierarchy/weighted items

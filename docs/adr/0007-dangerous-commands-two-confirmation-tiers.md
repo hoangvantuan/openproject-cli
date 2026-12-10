@@ -9,7 +9,7 @@ The CLI is widening to cover the whole OpenProject API v3, including the deletes
 **Each dangerous command needs one of two tiers**, recorded per endpoint in the coverage ledger (ADR-0008) and checked by a test:
 
 - **`--yes`** for deletes with a narrow blast radius: a work package, time entry, attachment, relation, comment, reminder, file link.
-- **`--confirm <exact id or name of the target>`** for deletes and changes with a wide blast radius: a project, user, group, or storage, locking a user, removing admin status. Typing the target back makes a wrong id fail instead of destroying the wrong thing.
+- **`--confirm <exact id or name of the target>`** for deletes and changes with a wide blast radius: a project, portfolio, program, user, group, or storage, locking a user, removing admin status. Typing the target back makes a wrong id fail instead of destroying the wrong thing.
 
 **Without the flag nothing is written.** The command reads only what it needs to describe the blast radius (descendants, members, attached files), prints that preview, and exits with the closed error code `CONFIRMATION_REQUIRED`. No write leaves without the flag, terminal or not.
 

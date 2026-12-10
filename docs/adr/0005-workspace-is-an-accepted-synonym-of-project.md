@@ -18,4 +18,4 @@ Renaming to `--workspace` and keeping `--project` as a deprecated alias was reje
 
 ## Amendment 2026-12-10: portfolios and programs
 
-`GET /api/v3/workspaces` returns a mix of projects, portfolios, and programs. Portfolios and programs are Enterprise features (Premium plan), and Enterprise features are out of scope (ADR-0008): there is no `portfolio` or `program` command, and `--project` / `--workspace` never resolve to one. "Workspace" stays an input synonym of project only.
+`GET /api/v3/workspaces` returns a mix of projects, portfolios, and programs. Portfolios and programs are kinds of workspace but not projects, and they are Enterprise features (ADR-0008): they get their own command groups (`op-cli portfolio`, `op-cli program`), labelled Enterprise only, and `--project` / `--workspace` never resolve to one. "Workspace" stays an input synonym of project only.

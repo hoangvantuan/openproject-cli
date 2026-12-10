@@ -17,6 +17,18 @@ The container work packages, versions, categories, sprints, and members belong t
 _Also accepted_: workspace
 _Avoid_: workspace in prose, docs, and error messages (it is an accepted input, not a second concept)
 
+**Portfolio**:
+A kind of workspace that groups projects and programs for oversight, managed with `op-cli portfolio`. An Enterprise feature. Not a project: `--project` never resolves to one, even though the API lists portfolios beside projects under workspaces.
+_Avoid_: project (for a portfolio), folder
+
+**Program**:
+A kind of workspace that groups related projects toward a shared goal, managed with `op-cli program`. An Enterprise feature, and not a project, for the same reason as a portfolio.
+_Avoid_: project (for a program), initiative
+
+**Enterprise feature**:
+A capability OpenProject offers only with an active Enterprise token, on any paid plan. The CLI covers it and labels it "Enterprise only"; on a Community instance it is unavailable, not missing.
+_Avoid_: premium feature, paid feature, EE
+
 
 **Metadata**:
 An instance's configurable vocabulary: types, statuses, priorities, custom fields, versions, categories, activities, sprints, backlog buckets, and members. What resolution reads. Stored on disk per profile as an implementation detail, refreshable and safe to delete, never something the user has to manage. A project's versions, categories, activities, sprints, and backlog buckets are each optional: one the account may not read is stored as **unavailable**, and only resolution that needs it fails.
