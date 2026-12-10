@@ -17,6 +17,17 @@ After upgrading, refresh any separately installed copy of the companion skill
 <!-- #111 -->
 <!-- #112 -->
 <!-- #113 -->
+- `wp list --baseline <when>` and `query run --baseline <when>` compare
+  work packages with an earlier moment (`yesterday`, `last-working-day`,
+  `last-week`, `last-month`, a date or a date-time with a zone): a
+  `BASELINE` column marks each one `new`, `left` or `changed: <attributes>`,
+  and `--json` adds a `baseline` object with the earlier values. A
+  baseline older than yesterday is Enterprise only; an instance that
+  refuses one without offering baseline comparison exits 9 with
+  `[FEATURE_UNAVAILABLE]`.
+- `wp comment --internal` exits 9 with `[FEATURE_UNAVAILABLE]` before
+  posting anything when the instance does not offer internal comments
+  (Enterprise only); before, it posted a public comment and warned.
 <!-- #114 -->
 
 ### Changed

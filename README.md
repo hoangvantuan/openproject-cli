@@ -45,6 +45,7 @@ op-cli wp list --search login          # server-side subject search
 op-cli wp list --sort updatedAt:desc   # repeatable; also --id <id>, --no-include-subprojects
 op-cli wp update 123 --sprint "Sprint 14"   # or --bucket <name>, never both
 op-cli wp list --backlog-inbox          # in neither a sprint nor a backlog bucket
+op-cli wp list --baseline last-week     # new / left / changed since then; also `query run <q> --baseline`; older than yesterday is Enterprise only
 op-cli wp watchers <id>                # list watchers; also `wp watch` / `wp unwatch`, `wp list --watcher me`
 op-cli wp attach 42 ./trace.log        # upload; `wp attachments 42` lists, `wp attachment-download <id>` fetches
 op-cli wp pdf 42 --template contract   # export a PDF; refuses to overwrite without --force, `--output -` streams
@@ -192,6 +193,16 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
 <!-- #111 -->
 <!-- #112 -->
 <!-- #113 -->
+- **Baselines.** `wp list --baseline <when>` and `query run --baseline
+  <when>` compare the listed work packages with an earlier moment:
+  `yesterday`, `last-working-day`, `last-week`, `last-month` (local
+  midnight), a date (`YYYY-MM-DD`) or a date-time with a zone. A `BASELINE`
+  column says `new` (did not exist or match then), `left` (no longer
+  matches) or `changed: <attributes>`; `--json` adds `baseline` with
+  `state`, `existed`, `matched` and the earlier values under `changed`.
+  A baseline older than yesterday is Enterprise only. `wp comment
+  --internal` (Enterprise only) refuses with `FEATURE_UNAVAILABLE` before
+  posting when the instance does not offer internal comments.
 <!-- #114 -->
 - **Finding things needs no id.** `wp list --search <text>` matches
   subjects server-side, `--created-after` / `--updated-after` bound by
