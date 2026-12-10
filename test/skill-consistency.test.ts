@@ -173,7 +173,9 @@ test("every command and flag mentioned in SKILL.md exists", async () => {
   expect(content).toMatch(/^---\nname: op-cli\n/);
   const problems = await checkSkill(content);
   expect(problems).toEqual([]);
-});
+  // One --help process per SKILL.md example, run in sequence: with W3 the
+  // count outgrew the 5 s default under a parallel full run.
+}, 30_000);
 
 test("the checker catches a fabricated command and flag", async () => {
   const content = await readFile(SKILL_PATH, "utf8");
