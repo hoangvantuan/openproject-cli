@@ -392,36 +392,36 @@ operations:
     method: GET
     path: "/api/v3/groups"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group list"
     tier: none
   - operationId: create_group
     method: POST
     path: "/api/v3/groups"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group create"
     tier: none
   - operationId: delete_group
     method: DELETE
     path: "/api/v3/groups/{id}"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group delete"
     tier: confirm
   - operationId: get_group
     method: GET
     path: "/api/v3/groups/{id}"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group get"
     tier: none
   - operationId: update_group
     method: PATCH
     path: "/api/v3/groups/{id}"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group update"
     tier: yes
   - operationId: list_help_texts
     method: GET

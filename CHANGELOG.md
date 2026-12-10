@@ -24,6 +24,12 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `label list`, `label get`, and `label create` handle work package labels;
   `label list --project` orders them by use in that project, and creating
   an existing name returns that label instead (#101).
+- `group list|get|create|update|delete` manage the instance's groups
+  (#99). `group update --name/--add-member/--remove-member` sends the full
+  member list the API expects and needs `--yes`; its refusal previews the
+  removed members and how many projects they lose the group's roles in.
+  `group delete` needs `--confirm` with the group's id or name and reports
+  the deletion as accepted, since OpenProject finishes it in the background.
 
 ### Fixed
 
