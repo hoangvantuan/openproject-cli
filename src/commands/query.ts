@@ -29,6 +29,7 @@ import {
   type ContextOverrides,
 } from "../context/profile.js";
 import { registerQueryWrite } from "./query-write.js";
+import { registerQueryCatalog } from "./query-catalog.js";
 import {
   PROJECTS_COLLECTION,
   withMovedRetry,
@@ -514,11 +515,26 @@ function registerGet(query: Command, runtime: QueryRuntime): void {
   );
 }
 
+/**
+ * A module that adds verbs under `op-cli query`. The scope flags, the
+ * connection and query resolution it needs are this file's exports
+ * (addQueryScopeOptions, connectQuery, resolveQueryRef, …).
+ */
+export type QueryRegistrar = (query: Command, runtime: QueryRuntime) => void;
+
 export function registerQueryCommands(query: Command, runtime: QueryRuntime): void {
   query.description("Inspect and manage saved work package queries");
   registerList(query, runtime);
   registerGet(query, runtime);
-  registerQueryRun(query, runtime);
-  registerQueryManage(query, runtime);
-  registerQueryWrite(query, runtime);
+  // Listed here, not at module level: these modules import this one, so
+  // their exports may not exist yet while it loads.
+  const registrars: ReadonlyArray<QueryRegistrar> = [
+    registerQueryRun,
+    registerQueryManage,
+    registerQueryWrite,
+    registerQueryCatalog, // #104 filters, filter-get, column-get, operator-get, sort-by-get, available-projects
+  ];
+  for (const register of registrars) {
+    register(query, runtime);
+  }
 }

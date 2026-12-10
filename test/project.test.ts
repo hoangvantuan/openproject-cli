@@ -555,6 +555,99 @@ describe("project update", () => {
     const result = await runProject(configDir, cacheDir, ["update", "21"]);
     expect(result.exitCode).toBe(1);
   });
+
+  // W4 preparation slice: the project status is set through update.
+  test("--status and --status-explanation travel as a status link and a Formattable", async () => {
+    const root = await makeTempRoom("project-update-status-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    // fixture: live-capture 2026-12-10 (get_project) shape, a status linked
+    const stored = {
+      ...projectElement(21, "demo-site", "Demo Site"),
+      statusExplanation: { format: "markdown", raw: "Waiting for the vendor", html: "" },
+      _links: {
+        self: { href: "/api/v3/projects/21" },
+        status: { href: "/api/v3/project_statuses/at_risk", title: "At risk" },
+      },
+    };
+    const api = installMockApi({
+      gets: { "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site") },
+      writes: [{ path: "/api/v3/projects/21", method: "PATCH", status: 200, body: stored }],
+    });
+    const result = await runProject(configDir, cacheDir, [
+      "update", "21", "--status", "at_risk",
+      "--status-explanation", "Waiting for the vendor",
+      "--fields", "status,statusExplanation", "--json",
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(api.writes[0]?.body ?? "{}")).toEqual({
+      statusExplanation: { raw: "Waiting for the vendor" },
+      _links: { status: { href: "/api/v3/project_statuses/at_risk" } },
+    });
+    expect(JSON.parse(result.stdout)).toEqual({
+      status: { id: null, name: "At risk" },
+      statusExplanation: { format: "markdown", raw: "Waiting for the vendor", html: "" },
+    });
+  });
+
+  test("--status none clears the status", async () => {
+    const root = await makeTempRoom("project-update-status-none-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const api = installMockApi({
+      gets: { "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site") },
+      writes: [{
+        path: "/api/v3/projects/21", method: "PATCH", status: 200,
+        body: projectElement(21, "demo-site", "Demo Site"),
+      }],
+    });
+    const result = await runProject(configDir, cacheDir, ["update", "21", "--status", "none"]);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(api.writes[0]?.body ?? "{}")).toEqual({
+      _links: { status: { href: null } },
+    });
+  });
+
+  test("an unknown --status is refused before any request, naming the six codes", async () => {
+    const root = await makeTempRoom("project-update-status-bad-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installNoTrafficApi();
+    const result = await runProject(configDir, cacheDir, ["update", "21", "--status", "green"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('[USAGE_ERROR] --status "green" is not a project status.');
+    expect(result.stderr).toContain(
+      "on_track, at_risk, off_track, not_started, finished, discontinued, or none",
+    );
+  });
+
+  test("an unknown --fields name is refused before any request", async () => {
+    const root = await makeTempRoom("project-update-fields-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installNoTrafficApi();
+    const result = await runProject(configDir, cacheDir, [
+      "update", "demo-site", "--name", "Renamed", "--fields", "id,nmae",
+    ]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('field "nmae" is not a column');
+  });
+
+  test("a custom field --fields name is checked against the updated record", async () => {
+    const root = await makeTempRoom("project-update-custom-field-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const api = installMockApi({
+      gets: { "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site") },
+      writes: [{
+        path: "/api/v3/projects/21", method: "PATCH", status: 200,
+        body: projectElement(21, "demo-site", "Renamed"),
+      }],
+    });
+    const result = await runProject(configDir, cacheDir, [
+      "update", "21", "--name", "Renamed", "--fields", "customField3",
+    ]);
+    expect(api.writes).toHaveLength(1);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      'project Demo Site (21) was updated; field "customField3" is not a column',
+    );
+  });
 });
 
 describe("project copy", () => {

@@ -11,6 +11,26 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `project update` sets the project status: `--status` takes `on_track`,
+  `at_risk`, `off_track`, `not_started`, `finished`, or `discontinued`
+  (`none` clears it), and `--status-explanation` the text that explains it.
+
+<!-- #103 -->
+<!-- #104 -->
+<!-- #105 -->
+
+### Fixed
+
+- A portfolio or program no longer resolves as a project: `--project`,
+  `project get` and every other project reference refuse it with a usage
+  error, and `project list` leaves portfolios and programs out and says on
+  stderr how many it left out.
+- `project update`, `time update`, and `version update` refuse an unknown
+  `--fields` name before sending anything; before, the change was written
+  first and only the output failed.
+
 ## [0.9.0] - 2026-12-10
 
 Wave W3 of the full API coverage plan (#77): users, groups, and access. New

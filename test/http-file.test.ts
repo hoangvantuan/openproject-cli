@@ -2,7 +2,7 @@ import { Agent, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, expect, test } from "vitest";
 
 import { OpCliError } from "../src/core/errors.js";
-import { apiGetFile, apiGetLocation } from "../src/core/http.js";
+import { apiGetFile, apiGetLocation, apiPostLocation } from "../src/core/http.js";
 import { INSTANCE } from "./fixtures/metadata.js";
 
 // The two HTTP helpers W1 commands need before any command uses them:
@@ -161,4 +161,46 @@ test("a redirect read answering 404 is NOT_FOUND", async () => {
   const error = await failureOf(apiGetLocation(INSTANCE, "key", OPEN_PATH));
 
   expect(error.code).toBe("NOT_FOUND");
+});
+
+// apiPostLocation (W4 preparation slice) for a write answered with a
+// redirect to the started work: `project copy` answers 302 to a job status.
+const COPY_PATH = "/api/v3/projects/5/copy";
+
+test("a POST answered with a redirect reports its Location and never follows it", async () => {
+  const mockAgent = installMockAgent();
+  const bodies: Array<string> = [];
+  // fixture: spec-schema (create_project_copy): 302 with a job status Location
+  mockAgent.get(INSTANCE)
+    .intercept({ path: COPY_PATH, method: "POST" })
+    .reply((call) => {
+      bodies.push(String(call.body ?? ""));
+      return { statusCode: 302, data: "", responseOptions: { headers: { location: "/api/v3/job_statuses/abc" } } };
+    });
+
+  const response = await apiPostLocation(INSTANCE, "key", COPY_PATH, { name: "Copy" });
+
+  expect(bodies).toEqual([JSON.stringify({ name: "Copy" })]);
+  expect(response.status).toBe(302);
+  expect(response.location).toBe(`${INSTANCE}/api/v3/job_statuses/abc`);
+});
+
+test("a POST answered without a redirect is left to the caller, unretried", async () => {
+  const mockAgent = installMockAgent();
+  // One interceptor per answer: a retry would find none and fail.
+  mockAgent.get(INSTANCE)
+    .intercept({ path: COPY_PATH, method: "POST" })
+    .reply(422, { _type: "Error", message: "Identifier has already been taken." });
+  mockAgent.get(INSTANCE)
+    .intercept({ path: COPY_PATH, method: "POST" })
+    .reply(503, "");
+
+  const refused = await apiPostLocation(INSTANCE, "key", COPY_PATH, {});
+  const failed = await apiPostLocation(INSTANCE, "key", COPY_PATH, {});
+
+  expect(refused).toEqual({
+    status: 422,
+    body: { _type: "Error", message: "Identifier has already been taken." },
+  });
+  expect(failed).toEqual({ status: 503, body: undefined });
 });

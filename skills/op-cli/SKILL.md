@@ -331,6 +331,14 @@ op-cli project list --search web
 op-cli workspace list --search web
 op-cli project create Web --identifier web
 op-cli project copy <reference> Copy --identifier web-copy
+# project status: on_track, at_risk, off_track, not_started, finished,
+# discontinued, or none (clears it); --status-explanation says why
+op-cli project update <reference> --status at_risk --status-explanation Waiting
+# a portfolio or program is not a project: naming one exits 1 (USAGE_ERROR),
+# and project list leaves them out with a stderr note
+# <!-- #103 -->
+# <!-- #104 -->
+# <!-- #105 -->
 # versions: list (the ones a project may use, or with no project in
 # context every visible version; --sharing narrows), get, create, update by
 # id. Status open|locked|closed (create defaults to open); sharing
