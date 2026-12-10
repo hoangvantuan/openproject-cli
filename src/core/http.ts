@@ -1,4 +1,4 @@
-import { explanationOf, OpCliError, writeRefusal } from "./errors.js";
+import { constraintDetails, explanationOf, OpCliError, writeRefusal } from "./errors.js";
 import type { RunEnvironment } from "../run.js";
 
 export interface AuthenticatedUser {
@@ -142,7 +142,7 @@ function permissionDenied(path: string, body: unknown): OpCliError {
     `OpenProject denied access to ${bare}`
       + (explanation === undefined ? "." : `: ${explanation}`),
     undefined,
-    { status: 403, path: bare },
+    { status: 403, path: bare, ...constraintDetails(body) },
   );
 }
 
@@ -326,7 +326,7 @@ export async function apiGetFile(
   }
   if (response.status < 500 && !response.ok) {
     const refusal = writeRefusal("request", response.status, await bodyOf(response));
-    throw new OpCliError(refusal.code, refusal.message, refusal.hint, { status: response.status });
+    throw new OpCliError(refusal.code, refusal.message, refusal.hint, { ...refusal.details, status: response.status });
   }
   if (!response.ok) {
     throw new OpCliError("API_ERROR");

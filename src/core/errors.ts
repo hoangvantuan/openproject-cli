@@ -107,12 +107,65 @@ export function refuseCombined(
   }
 }
 
-/** OpenProject's own explanation of a refusal, when the body carries one. */
-export function explanationOf(body: unknown): string | undefined {
-  const message = typeof body === "object" && body !== null
-    ? (body as Record<string, unknown>).message
+/** One violated constraint of a refusal; attribute is null when unnamed. */
+export interface ConstraintError {
+  readonly attribute: string | null;
+  readonly message: string;
+}
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown>
     : undefined;
+}
+
+function topMessageOf(body: unknown): string | undefined {
+  const message = recordOf(body)?.message;
   return typeof message === "string" ? message : undefined;
+}
+
+/**
+ * The errors a MultipleErrors body embeds under `_embedded.errors`, each
+ * with the attribute its `_embedded.details` names. An embedded message
+ * that only repeats the top-level one is left out (the spec lets the
+ * top-level message describe one of them). Undefined when none remain.
+ */
+export function constraintErrorsOf(body: unknown): ConstraintError[] | undefined {
+  const embedded = recordOf(recordOf(body)?._embedded)?.errors;
+  if (!Array.isArray(embedded)) {
+    return undefined;
+  }
+  const top = topMessageOf(body);
+  const errors: ConstraintError[] = [];
+  for (const item of embedded) {
+    const message = topMessageOf(item);
+    if (message === undefined || message === top) {
+      continue;
+    }
+    const attribute = recordOf(recordOf(recordOf(item)?._embedded)?.details)?.attribute;
+    errors.push({ attribute: typeof attribute === "string" ? attribute : null, message });
+  }
+  return errors.length === 0 ? undefined : errors;
+}
+
+/**
+ * OpenProject's own explanation of a refusal, when the body carries one:
+ * the top-level message, then each embedded constraint error, prefixed
+ * with its attribute when it names one.
+ */
+export function explanationOf(body: unknown): string | undefined {
+  const parts = [
+    topMessageOf(body),
+    ...(constraintErrorsOf(body) ?? []).map((error) =>
+      error.attribute === null ? error.message : `${error.attribute}: ${error.message}`),
+  ].filter((part): part is string => part !== undefined);
+  return parts.length === 0 ? undefined : parts.join(" ");
+}
+
+/** The machine-readable list of a refusal's errors, for OpCliError details. */
+export function constraintDetails(body: unknown): { errors: ConstraintError[] } | undefined {
+  const errors = constraintErrorsOf(body);
+  return errors === undefined ? undefined : { errors };
 }
 
 /**
@@ -130,13 +183,15 @@ export function writeRefusal(
   const explanation = explanationOf(body);
   const message = `OpenProject rejected the ${subject}`
     + (explanation === undefined ? "." : `: ${explanation}`);
+  const details = constraintDetails(body);
   if (status === 429) {
-    return new OpCliError("API_ERROR", message);
+    return new OpCliError("API_ERROR", message, undefined, details);
   }
   return new OpCliError(
     "API_ERROR",
     message,
     "fix the rejected values and repeat the command.",
+    details,
   );
 }
 

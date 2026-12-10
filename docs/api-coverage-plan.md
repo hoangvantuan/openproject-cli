@@ -26,6 +26,8 @@ Danh sách `operationId` từng endpoint sẽ nằm trong sổ coverage (W0), kh
 
 ## W2 · Cộng tác (0.9.0) — 57 endpoint
 
+Ngày 2026-12-10 maintainer bỏ cả năm mục dưới đây (#93–#97 đóng, not planned). W2 chỉ còn ghi các endpoint này là `excluded` trong sổ coverage và sửa #117.
+
 - **Meetings** — 31 endpoint (Meetings)
 - **Recurring meetings** — 13 endpoint (Recurring meetings)
 - **Documents** — 4 endpoint (Documents)
@@ -47,6 +49,8 @@ Danh sách `operationId` từng endpoint sẽ nằm trong sổ coverage (W0), kh
 - **Views + Grids** — 9 endpoint (Views, Grids)
 
 ## W5 · Tích hợp Community (0.12.0) — 25 endpoint
+
+Ngày 2026-12-10 maintainer bỏ cả W5 (#106–#109 đóng, not planned); các endpoint ghi `excluded` trong sổ coverage.
 
 - **Storages (Nextcloud)** — 14 endpoint (Storages)
 - **Repositories + Revisions** — 7 endpoint (Repositories, Revisions)
