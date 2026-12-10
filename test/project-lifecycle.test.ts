@@ -229,7 +229,8 @@ describe("project unarchive", () => {
 // schema carries one Boolean `copy<Part>` per copyable part, located in
 // _meta (OpenProject release/18.0
 // lib/api/v3/projects/copy/project_copy_schema_representer.rb); trimmed
-// to three parts.
+// to three parts. Live 2026-12-10 (core 18.0.2) the form offered 18,
+// sprints and backlog-buckets (Backlogs module) among them.
 const COPY_FORM = {
   _type: "Form",
   _embedded: {
