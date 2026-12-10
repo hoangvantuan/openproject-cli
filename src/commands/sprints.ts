@@ -141,6 +141,7 @@ export const registerSprintGroup: GroupRegistrar = (program, runtime, helpers) =
         profile.apiKey,
         `${SPRINTS_COLLECTION}/${reference}`,
       );
-      helpers.renderRecord(runtime, options, flattenHalRecord(element));
+      const { row, shown } = sprintRows(element);
+      helpers.renderRecord(runtime, options, options.json === true ? row : shown);
     });
 };
