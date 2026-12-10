@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import { formatCell, renderTable } from "../output/table.js";
 
 import { OpCliError, writeRefusal } from "../core/errors.js";
+import { BACKLOGS, requireFeature, type Feature } from "../core/feature.js";
 import { filtersQuery, type WpFilter } from "../core/filters.js";
 import {
   emitRows,
@@ -759,6 +760,11 @@ export function registerProjectCommands(
        * to need none.
        */
       readonly moved?: (projectId: number) => string;
+      /**
+       * The feature the collection root belongs to: a 404 on it means the
+       * instance lacks the feature, not a wrong id (ADR-0008).
+       */
+      readonly feature?: Feature;
     } = {},
   ): Command =>
     project
@@ -770,7 +776,7 @@ export function registerProjectCommands(
       .option("--profile <name>", "use this profile for this command only")
       .option("--project <name-or-id>", "override the profile default project")
       .action(async (reference: string, options: ScopeOptions) => {
-        const { tableCells, moved } = extras;
+        const { tableCells, moved, feature } = extras;
         const { getPage } = await connect(runtime, options);
         const hit = await resolveProjectRef(getPage, reference);
         const collect = async (path: string): Promise<{
@@ -789,12 +795,13 @@ export function registerProjectCommands(
           }
           return { rows, shown };
         };
-        const collected = moved === undefined
-          ? await collect(endpoint(hit))
-          : await withMovedRetry(
-            () => collect(endpoint(hit)),
-            () => collect(moved(hit.id)),
-          );
+        const path = endpoint(hit);
+        const read = (): ReturnType<typeof collect> => moved === undefined
+          ? collect(path)
+          : withMovedRetry(() => collect(path), () => collect(moved(hit.id)));
+        const collected = feature === undefined
+          ? await read()
+          : await requireFeature(feature, path, read);
         emitRows(
           vocabularyRuntime,
           columns,
@@ -828,6 +835,7 @@ export function registerProjectCommands(
         return status === "" ? {} : { status };
       },
       moved: (projectId) => `${WORKSPACES_COLLECTION}/${String(projectId)}/sprints`,
+      feature: BACKLOGS,
     },
   );
   registerVocabulary(
@@ -835,7 +843,10 @@ export function registerProjectCommands(
     "List the backlog buckets a work package in this project may use",
     (hit) => `${PROJECTS_COLLECTION}/${String(hit.id)}/backlog_buckets`,
     BUCKET_COLUMNS,
-    { moved: (projectId) => `${WORKSPACES_COLLECTION}/${String(projectId)}/backlog_buckets` },
+    {
+      moved: (projectId) => `${WORKSPACES_COLLECTION}/${String(projectId)}/backlog_buckets`,
+      feature: BACKLOGS,
+    },
   );
   registerVocabulary(
     "types",
