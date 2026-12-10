@@ -24,6 +24,15 @@ After upgrading, refresh any separately installed copy of the companion skill
   `YYYY-MM-DD` (09:00 local time), `YYYY-MM-DDTHH:MM` in local time, or an
   explicit offset; a second active reminder on one work package exits 5
   with `CONFLICT` (#87).
+- `time activity-get <activity-id>` shows one time entry activity (name,
+  position, default, the projects it is active in), and
+  `time available-projects` lists the projects you may log or move time
+  entries in (#89).
+
+### Fixed
+- A link whose href ends in a project identifier with trailing digits, such
+  as `/api/v3/projects/proj-26007`, no longer reports those digits as the
+  linked record's id; the id is `null` instead (#89).
 
 ## [0.7.0] - 2026-12-10
 

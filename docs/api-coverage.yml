@@ -1785,22 +1785,22 @@ operations:
     method: POST
     path: "/api/v3/time_entries/{id}/form"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_time_entries_activity
     method: GET
     path: "/api/v3/time_entries/activities/{id}"
     tag: "Time entry activities"
-    state: planned
-    issue: 89
+    state: command
+    command: "time activity-get"
     tier: none
   - operationId: list_available_projects_for_time_entries
     method: GET
     path: "/api/v3/time_entries/available_projects"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: command
+    command: "time available-projects"
     tier: none
   - operationId: validate_time_entry_create_form
     method: POST
@@ -1813,8 +1813,8 @@ operations:
     method: GET
     path: "/api/v3/time_entries/schema"
     tag: "Time entries"
-    state: planned
-    issue: 89
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_time_entry
     method: DELETE

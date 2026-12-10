@@ -53,6 +53,7 @@ op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real m
 op-cli wp comment 42 "Ask first" --internal   # internal comment, where the instance supports them
 op-cli time log 42 --hours 1h30m --activity Development
 op-cli time report --from 2026-08-01 --to 2026-08-31   # closed period
+op-cli time available-projects         # projects you may log time in; `time activity-get <id>` shows one activity
 op-cli project member add web alice Manager   # join members so assignment works
 op-cli project list --search web
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one

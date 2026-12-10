@@ -124,7 +124,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`, `wp history`/`comments`/
-    `attachments`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`, `project get`/`create`/
+    `attachments`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
     `update`/`copy`/`member`/`version create`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
@@ -259,6 +259,10 @@ op-cli time log <id> --hours 1h30m --activity Development
 op-cli time list --wp <id> --from today
 # report a closed period; --to is inclusive of its day, alone or with --from
 op-cli time report --from 7d --to yesterday --user me
+# time entry activities by id (names and ids: meta activities), and the
+# projects you may log or move time entries in
+op-cli time activity-get <activity-id>
+op-cli time available-projects --all
 # projects: search, inspect, create with explicit identifier, copy
 op-cli project list --search web
 # workspace is the same group and flag under another name
