@@ -650,49 +650,7 @@ describe("project update", () => {
   });
 });
 
-describe("project copy", () => {
-  test("reads the source and creates a new project carrying its attributes", async () => {
-    const root = await makeTempRoom("project-copy-");
-    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
-    const api = installMockApi({
-      gets: {
-        [PROJECTS_PAGE]: halCollection(2, ALL_PROJECTS),
-        "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site"),
-      },
-      writes: [
-        {
-          path: "/api/v3/projects",
-          method: "POST",
-          status: 201,
-          body: projectElement(41, "demo-copy", "Demo Copy"),
-        },
-      ],
-    });
-    const result = await runProject(configDir, cacheDir, [
-      "copy",
-      "Demo Site",
-      "Demo Copy",
-      "--identifier",
-      "demo-copy",
-    ]);
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Demo Copy");
-    expect(api.writes).toHaveLength(1);
-    const sent = JSON.parse(api.writes[0]?.body ?? "{}") as Record<string, unknown>;
-    expect(sent["name"]).toBe("Demo Copy");
-    expect(sent["identifier"]).toBe("demo-copy");
-    const links = sent["_links"] as Record<string, { href: string }>;
-    expect(links["parent"]?.href).toBe("/api/v3/projects/13");
-  });
-
-  test("without --identifier exits 1 before any request", async () => {
-    const root = await makeTempRoom("project-copy-noid-");
-    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
-    installNoTrafficApi();
-    const result = await runProject(configDir, cacheDir, ["copy", "21", "Another Name"]);
-    expect(result.exitCode).toBe(1);
-  });
-});
+// project copy (#103: OpenProject's copy endpoint): test/project-lifecycle.test.ts.
 
 describe("project star and unstar", () => {
   test("star resolves the project then POSTs favorite", async () => {

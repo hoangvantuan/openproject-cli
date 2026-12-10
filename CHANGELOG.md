@@ -18,8 +18,28 @@ After upgrading, refresh any separately installed copy of the companion skill
   (`none` clears it), and `--status-explanation` the text that explains it.
 
 <!-- #103 -->
+- `project archive <project> --confirm <project>` archives a project: its
+  members lose access until `project unarchive <project>` restores it, and
+  nothing is deleted. Archive is a dangerous command (`--confirm`); its
+  refusal says how many members and subprojects lose access (#103).
+- `project assignees <project>` lists who a work package in the project may
+  be assigned to; `project available-parents [--project <p>] [--search
+  <text>]` lists the projects that may become a project's parent,
+  portfolios and programs included (#103).
+- `phase get <id>` shows one project phase; `phase-definition list|get`
+  reads the instance's phase definitions (by id or exact name) (#103).
 <!-- #104 -->
 <!-- #105 -->
+
+### Changed
+
+- **Breaking:** `project copy` now uses OpenProject's copy: it copies
+  members, versions, work packages, wiki and the other parts in the
+  background and prints that the copy was accepted (`project get
+  <identifier>` finds it once done), instead of creating an empty project
+  with the source's description, visibility, and parent. `--only
+  <parts>` copies only the named parts; `--notify` emails the copied
+  members (default: no email) (#103).
 
 ### Fixed
 

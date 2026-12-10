@@ -100,6 +100,7 @@ test("the gated commands are the ones ADR-0007 names", async () => {
     "attachment delete: yes",
     "group delete: confirm",
     "group update: yes",
+    "project archive: confirm",
     "project delete: confirm",
     "project member remove: yes",
     "project member update: yes",

@@ -37,8 +37,8 @@ numeric; use each command's help to distinguish them. Run any command below with
     - `wp file-link-delete`
     - `wp unrelate`
     - `wp unwatch --user` naming another user
-  - `--confirm <target>`: `group delete`, `project delete`, `user delete`,
-    `user lock`, `user update`. The refusal names the target it resolved,
+  - `--confirm <target>`: `group delete`, `project archive`,
+    `project delete`, `user delete`, `user lock`, `user update`. The refusal names the target it resolved,
     as `project <name> (<id>)`, `group <name> (<id>)` or
     `user <name> (<id>)`; copy that name or id into `--confirm`, never the
     reference you typed (a user also accepts the login, never `me`):
@@ -325,18 +325,44 @@ op-cli time report --from 7d --to yesterday --user me
 # projects you may log or move time entries in
 op-cli time activity-get <activity-id>
 op-cli time available-projects --all
-# projects: search, inspect, create with explicit identifier, copy
+# projects: search, inspect, create with explicit identifier
 op-cli project list --search web
 # workspace is the same group and flag under another name
 op-cli workspace list --search web
 op-cli project create Web --identifier web
-op-cli project copy <reference> Copy --identifier web-copy
 # project status: on_track, at_risk, off_track, not_started, finished,
 # discontinued, or none (clears it); --status-explanation says why
 op-cli project update <reference> --status at_risk --status-explanation Waiting
 # a portfolio or program is not a project: naming one exits 1 (USAGE_ERROR),
 # and project list leaves them out with a stderr note
 # <!-- #103 -->
+# copy a project with OpenProject's copy (members, versions, work packages,
+# wiki, ...): it runs in the background, so the command only says it was
+# accepted; `project get web-copy` finds the copy once it is done. --only
+# copies just the named parts (members, versions, categories, work-packages,
+# wiki, queries, boards, ...; a name the instance does not offer is refused
+# with the list); nobody is emailed unless --notify
+op-cli project copy <reference> Copy --identifier web-copy
+op-cli project copy <reference> Copy --identifier web-copy --only members,versions --notify
+# archive: members lose access until unarchive, nothing is deleted; run it
+# once without --confirm, then copy the name or id the refusal names.
+# Only administrators see archived projects (unarchive is NOT_FOUND otherwise)
+op-cli project archive <reference>
+op-cli project archive <reference> --confirm <name-from-preview>
+op-cli project unarchive <reference>
+# who a work package in the project may be assigned to
+op-cli project assignees <reference>
+# projects that may become the parent of a new project, or with an explicit
+# --project of that existing one (never the profile default); TYPE marks
+# portfolios and programs, which are valid parents
+op-cli project available-parents --search web
+op-cli project available-parents --project <reference> --all
+# project phases: by id only (no endpoint lists a project's phases);
+# phase definitions by id or exact name. FEATURE_UNAVAILABLE where the
+# instance has no project phases
+op-cli phase get <phase-id>
+op-cli phase-definition list
+op-cli phase-definition get Planning
 # <!-- #104 -->
 # <!-- #105 -->
 # versions: list (the ones a project may use, or with no project in

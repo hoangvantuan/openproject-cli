@@ -66,6 +66,9 @@ op-cli project member update web alice Manager Reader --yes   # replace the role
 op-cli role list --grantable           # roles a membership may grant; `role get <name-or-id>`
 op-cli capability list --user me --project web   # who may do what where; also --global, --action; `action list|get`
 op-cli project list --search web
+op-cli project copy web Web2 --identifier web-2 --only members,versions   # OpenProject's copy, in the background
+op-cli project assignees web           # who a work package may be assigned to; also `available-parents`
+op-cli phase-definition list           # life cycle phases; `phase-definition get <id-or-name>`, `phase get <id>`
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
 op-cli query update Roadmap --name Plan --clear-filters   # change only the flags you pass
@@ -153,6 +156,20 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   (`on_track`, `at_risk`, `off_track`, `not_started`, `finished`,
   `discontinued`, or `none`), `--status-explanation` its explanation.
 <!-- #103 -->
+- **Copying a project uses OpenProject's copy.** `project copy <project>
+  <name> --identifier <id>` copies members, versions, work packages, wiki
+  and the rest in the background: it prints that the copy was accepted, and
+  `project get <id>` finds the copy once it is done. `--only
+  members,versions` copies only those parts (the names come from the
+  instance; a wrong one is refused with the list), and nobody is emailed
+  unless you pass `--notify`. `project archive` (needs `--confirm`) takes a
+  project's members' access away until `project unarchive` restores it;
+  nothing is deleted. Only administrators see archived projects. `project
+  assignees` lists who a work package in the project may be assigned to,
+  `project available-parents [--project <p>]` the projects that may become
+  its parent (portfolios and programs included, marked by `TYPE`). `phase
+  get <id>` shows one project phase (no endpoint lists a project's phases)
+  and `phase-definition list|get` the instance's phase definitions.
 <!-- #104 -->
 <!-- #105 -->
 - **Finding things needs no id.** `wp list --search <text>` matches
@@ -169,8 +186,8 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
   `user rate-update`, `user rate-delete`, `user working-hours-delete`,
   `user non-working-delete`, and `wp unwatch --user` naming another user
-  need `--yes`; `group delete`, `project delete`, `user delete`,
-  `user lock`, and `user update` need `--confirm` followed by the
+  need `--yes`; `group delete`, `project archive`, `project delete`,
+  `user delete`, `user lock`, and `user update` need `--confirm` followed by the
   target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the
   wrong record. Without the flag the command prints what it would remove
