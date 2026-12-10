@@ -1,10 +1,13 @@
 import { access, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { ERROR_CATALOGUE } from "../src/core/errors.js";
 import { run } from "../src/run.js";
+
+// Each SKILL.md/REPORTING.md example spawns a --help run; the 5 s default timed out under a full parallel run.
+vi.setConfig({ testTimeout: 30_000 });
 
 const SKILL_PATH = join("skills", "op-cli", "SKILL.md");
 const REPORTING_PATH = join("skills", "op-cli", "REPORTING.md");
@@ -173,9 +176,7 @@ test("every command and flag mentioned in SKILL.md exists", async () => {
   expect(content).toMatch(/^---\nname: op-cli\n/);
   const problems = await checkSkill(content);
   expect(problems).toEqual([]);
-  // One --help process per SKILL.md example, run in sequence: with W3 the
-  // count outgrew the 5 s default under a parallel full run.
-}, 30_000);
+});
 
 test("the checker catches a fabricated command and flag", async () => {
   const content = await readFile(SKILL_PATH, "utf8");
@@ -189,8 +190,7 @@ test("the checker catches a fabricated command and flag", async () => {
   expect(details).toContain("unexpected argument lst for wp");
   expect(details).toContain("unknown command: bogus");
   expect(details).toContain("unknown flag --nonexistent for wp list");
-  // Runs every SKILL.md example's --help too: the same budget as above.
-}, 30_000);
+});
 
 test("the SKILL.md error table matches the error catalogue", async () => {
   const content = await readFile(SKILL_PATH, "utf8");
@@ -304,8 +304,7 @@ test("every op-cli command mentioned in REPORTING.md exists", async () => {
   expect(commands).toContain("op-cli --version");
   expect(commands).toContain("op-cli doctor --json");
   expect(await checkCompanionDoc(content)).toEqual([]);
-  // One --help run per command in REPORTING.md: past 5 s under a full run.
-}, 30_000);
+});
 
 test("the companion checker catches a fabricated command and flag", async () => {
   const content = await readFile(REPORTING_PATH, "utf8");
@@ -314,5 +313,4 @@ test("the companion checker catches a fabricated command and flag", async () => 
   const details = (await checkCompanionDoc(mutated)).map((problem) => problem.detail);
   expect(details).toContain("unknown command: bogus");
   expect(details).toContain("unknown flag --nonexistent for doctor");
-  // One --help run per command in REPORTING.md: past 5 s under a full run.
-}, 30_000);
+});
