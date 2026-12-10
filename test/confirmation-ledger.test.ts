@@ -203,6 +203,6 @@ test("README lists exactly the ledger's dangerous commands per tier", async () =
   const expected = await proseTiers();
   const start = "**Dangerous commands write nothing without confirmation.**";
 
-  expect(commandSpans(readme, start, "need `--yes`")).toEqual(expected.yes);
-  expect(commandSpans(readme, "need `--yes`;", "needs `--confirm`")).toEqual(expected.confirm);
+  expect(commandSpans(readme, start, "`--yes`")).toEqual(expected.yes);
+  expect(commandSpans(readme, "`--yes`;", "`--confirm`")).toEqual(expected.confirm);
 });
