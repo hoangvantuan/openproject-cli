@@ -219,7 +219,7 @@ echo '[{"subject":"First"},{"subject":"Second"}]' | op-cli wp create --stdin
 # discuss and audit a work package; use @{<name|id|me>} for real mentions (bare @Name stays plain text)
 op-cli wp comment <id> <text>
 op-cli wp comment <id> @{me}
-# an internal comment, visible only to users who may see internal comments
+# an internal comment, visible only to users who may see internal comments (Enterprise only)
 op-cli wp comment <id> <text> --internal
 # edit a comment by the activity id `wp comments` lists (no delete: API v3 has none);
 # the edit keeps a comment's internal flag as it is and resolves @{...} mentions

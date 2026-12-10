@@ -3592,7 +3592,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       "<text>",
       "markdown body of the comment; use @{<name|id|me>} to mention a user or group (bare @word stays plain text)",
     )
-    .option("--internal", "post an internal comment, visible only to users who may see internal comments")
+    .option("--internal", "post an internal comment, visible only to users who may see internal comments (Enterprise only)")
     .option(recordOptions.json, "emit a flat JSON record")
     .option(recordOptions.fields, "comma-separated columns to show")
     .option(recordOptions.profile, "use this profile for this command only")
