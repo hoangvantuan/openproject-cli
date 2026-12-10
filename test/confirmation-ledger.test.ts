@@ -127,11 +127,22 @@ test("the gated commands are the ones ADR-0007 names", async () => {
 
   expect(gated).toEqual([
     "attachment delete: yes",
+    "group delete: confirm",
+    "group update: yes",
     "project delete: confirm",
     "project member remove: yes",
+    "project member update: yes",
     "query delete: yes",
     "reminder delete: yes",
     "time delete: yes",
+    "user delete: confirm",
+    "user lock: confirm",
+    "user non-working-delete: yes",
+    "user rate-delete: yes",
+    "user rate-update: yes",
+    "user unlock: yes",
+    "user update: confirm",
+    "user working-hours-delete: yes",
     "version delete: yes",
     "wp delete: yes",
     "wp file-link-delete: yes",
@@ -192,6 +203,6 @@ test("README lists exactly the ledger's dangerous commands per tier", async () =
   const expected = await proseTiers();
   const start = "**Dangerous commands write nothing without confirmation.**";
 
-  expect(commandSpans(readme, start, "need `--yes`")).toEqual(expected.yes);
-  expect(commandSpans(readme, "need `--yes`;", "needs `--confirm`")).toEqual(expected.confirm);
+  expect(commandSpans(readme, start, "`--yes`")).toEqual(expected.yes);
+  expect(commandSpans(readme, "`--yes`;", "`--confirm`")).toEqual(expected.confirm);
 });

@@ -26,15 +26,15 @@ operations:
     method: GET
     path: "/api/v3/actions"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "action list"
     tier: none
   - operationId: get_action
     method: GET
     path: "/api/v3/actions/{id}"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "action get"
     tier: none
   - operationId: get_activity
     method: GET
@@ -163,22 +163,22 @@ operations:
     method: GET
     path: "/api/v3/capabilities"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "capability list"
     tier: none
   - operationId: get_global_context
     method: GET
     path: "/api/v3/capabilities/contexts/global"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "returns the constant global context (id `global`) and nothing else; capability list --global filters by it"
     tier: none
   - operationId: get_capabilities
     method: GET
     path: "/api/v3/capabilities/{id}"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "capability get"
     tier: none
   - operationId: get_category
     method: GET
@@ -214,36 +214,39 @@ operations:
     method: GET
     path: "/api/v3/custom_fields/{id}"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field get"
     tier: none
   - operationId: get_custom_field_items
     method: GET
     path: "/api/v3/custom_fields/{id}/items"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field items"
     tier: none
+    edition: enterprise
   - operationId: get_custom_field_item
     method: GET
     path: "/api/v3/custom_field_items/{id}"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field item-get"
     tier: none
+    edition: enterprise
   - operationId: get_custom_field_item_branch
     method: GET
     path: "/api/v3/custom_field_items/{id}/branch"
     tag: "Custom fields"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field item-branch"
     tier: none
+    edition: enterprise
   - operationId: get_custom_option
     method: GET
     path: "/api/v3/custom_options/{id}"
     tag: "Custom options"
-    state: planned
-    issue: 101
+    state: command
+    command: "custom-field option-get"
     tier: none
   - operationId: list_non_working_days
     method: GET
@@ -389,71 +392,71 @@ operations:
     method: GET
     path: "/api/v3/groups"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group list"
     tier: none
   - operationId: create_group
     method: POST
     path: "/api/v3/groups"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group create"
     tier: none
   - operationId: delete_group
     method: DELETE
     path: "/api/v3/groups/{id}"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group delete"
     tier: confirm
   - operationId: get_group
     method: GET
     path: "/api/v3/groups/{id}"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group get"
     tier: none
   - operationId: update_group
     method: PATCH
     path: "/api/v3/groups/{id}"
     tag: "Groups"
-    state: planned
-    issue: 99
+    state: command
+    command: "group update"
     tier: yes
   - operationId: list_help_texts
     method: GET
     path: "/api/v3/help_texts"
     tag: "Help texts"
-    state: planned
-    issue: 101
+    state: command
+    command: "help-text list"
     tier: none
   - operationId: get_help_text
     method: GET
     path: "/api/v3/help_texts/{id}"
     tag: "Help texts"
-    state: planned
-    issue: 101
+    state: command
+    command: "help-text get"
     tier: none
   - operationId: list_all_labels
     method: GET
     path: "/api/v3/labels"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label list"
     tier: none
   - operationId: create_label
     method: POST
     path: "/api/v3/labels"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label create"
     tier: none
   - operationId: get_label
     method: GET
     path: "/api/v3/labels/{id}"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label get"
     tier: none
   - operationId: list_meetings
     method: GET
@@ -698,7 +701,7 @@ operations:
     path: "/api/v3/memberships"
     tag: "Memberships"
     state: internal
-    used_by: "metadata members (meta members, wp assignee resolution) and project member remove"
+    used_by: "metadata members (meta members, wp assignee resolution), project member get, update, and remove (finding the membership), the user lock and delete previews, and the group update and delete previews (membership counts)"
     tier: none
   - operationId: create_membership
     method: POST
@@ -711,22 +714,22 @@ operations:
     method: GET
     path: "/api/v3/memberships/available_projects"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: command
+    command: "project member available-projects"
     tier: none
   - operationId: validate_membership_create_form
     method: POST
     path: "/api/v3/memberships/form"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_membership_schema
     method: GET
     path: "/api/v3/memberships/schema"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_membership
     method: DELETE
@@ -739,36 +742,36 @@ operations:
     method: GET
     path: "/api/v3/memberships/{id}"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: command
+    command: "project member get"
     tier: none
   - operationId: update_membership
     method: PATCH
     path: "/api/v3/memberships/{id}"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: command
+    command: "project member update"
     tier: yes
   - operationId: validate_membership_update_form
     method: POST
     path: "/api/v3/memberships/{id}/form"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_my_preferences
     method: GET
     path: "/api/v3/my_preferences"
     tag: "User preferences"
-    state: planned
-    issue: 98
+    state: command
+    command: "user preferences"
     tier: none
   - operationId: update_my_preferences
     method: PATCH
     path: "/api/v3/my_preferences"
     tag: "User preferences"
-    state: planned
-    issue: 98
+    state: command
+    command: "user preferences-update"
     tier: none
   - operationId: list_news
     method: GET
@@ -988,42 +991,42 @@ operations:
     path: "/api/v3/principals"
     tag: "Principals"
     state: internal
-    used_by: "resolution of principals (project member add, mentions, wp assignee names)"
+    used_by: "resolution of principals: project member add, get, update, and remove, mentions, wp assignee names, every user and group name or login in user and group commands, and capability list --user"
     tier: none
   - operationId: list_principal_hourly_rates
     method: GET
     path: "/api/v3/principals/{id}/hourly_rates"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rates"
     tier: none
   - operationId: create_principal_hourly_rate
     method: POST
     path: "/api/v3/principals/{id}/hourly_rates"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rate-add"
     tier: none
   - operationId: get_principal_hourly_rate
     method: GET
     path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rate-get"
     tier: none
   - operationId: update_principal_hourly_rate
     method: PATCH
     path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
-    tier: none
+    state: command
+    command: "user rate-update"
+    tier: yes
   - operationId: delete_principal_hourly_rate
     method: DELETE
     path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rate-delete"
     tier: yes
   - operationId: list_all_priorities
     method: GET
@@ -1036,8 +1039,8 @@ operations:
     method: GET
     path: "/api/v3/priorities/{id}"
     tag: "Priorities"
-    state: planned
-    issue: 101
+    state: command
+    command: "priority get"
     tier: none
   - operationId: list_programs
     method: GET
@@ -1638,15 +1641,15 @@ operations:
     method: GET
     path: "/api/v3/roles"
     tag: "Roles"
-    state: internal
-    used_by: "resolution of role names for project member add"
+    state: command
+    command: "role list"
     tier: none
   - operationId: get_role
     method: GET
     path: "/api/v3/roles/{id}"
     tag: "Roles"
-    state: planned
-    issue: 100
+    state: command
+    command: "role get"
     tier: none
   - operationId: get_spec_json
     method: GET
@@ -1687,8 +1690,8 @@ operations:
     method: GET
     path: "/api/v3/statuses/{id}"
     tag: "Statuses"
-    state: planned
-    issue: 101
+    state: command
+    command: "status get"
     tier: none
   - operationId: list_storages
     method: GET
@@ -1848,141 +1851,141 @@ operations:
     method: GET
     path: "/api/v3/types/{id}"
     tag: "Types"
-    state: planned
-    issue: 101
+    state: command
+    command: "type get"
     tier: none
   - operationId: list_users
     method: GET
     path: "/api/v3/users"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user list"
     tier: none
   - operationId: create_user
     method: POST
     path: "/api/v3/users"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user create"
     tier: none
   - operationId: get_user_schema
     method: GET
     path: "/api/v3/users/schema"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_user
     method: DELETE
     path: "/api/v3/users/{id}"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user delete"
     tier: confirm
   - operationId: get_user
     method: GET
     path: "/api/v3/users/{id}"
     tag: "Users"
     state: command
-    command: "auth status"
+    command: "user get"
     tier: none
   - operationId: update_user
     method: PATCH
     path: "/api/v3/users/{id}"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user update"
     tier: confirm
   - operationId: validate_user_update_form
     method: POST
     path: "/api/v3/users/{id}/form"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: unlock_user
     method: DELETE
     path: "/api/v3/users/{id}/lock"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user unlock"
     tier: yes
   - operationId: lock_user
     method: POST
     path: "/api/v3/users/{id}/lock"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user lock"
     tier: confirm
   - operationId: list_user_non_working_times
     method: GET
     path: "/api/v3/users/{id}/non_working_times"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working"
     tier: none
   - operationId: create_user_non_working_time
     method: POST
     path: "/api/v3/users/{id}/non_working_times"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-add"
     tier: none
   - operationId: get_user_non_working_time
     method: GET
     path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-get"
     tier: none
   - operationId: update_user_non_working_time
     method: PATCH
     path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-update"
     tier: none
   - operationId: delete_user_non_working_time
     method: DELETE
     path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-delete"
     tier: yes
   - operationId: list_user_working_hours
     method: GET
     path: "/api/v3/users/{id}/working_hours"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours"
     tier: none
   - operationId: create_user_working_hours
     method: POST
     path: "/api/v3/users/{id}/working_hours"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-add"
     tier: none
   - operationId: get_user_working_hours_record
     method: GET
     path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-get"
     tier: none
   - operationId: update_user_working_hours_record
     method: PATCH
     path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-update"
     tier: none
   - operationId: delete_user_working_hours_record
     method: DELETE
     path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-delete"
     tier: yes
   - operationId: get_values_schema
     method: GET
@@ -2473,8 +2476,8 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/labels"
     tag: "Labels"
-    state: planned
-    issue: 101
+    state: command
+    command: "label list"
     tier: none
   - operationId: get_workspace_schema
     method: GET

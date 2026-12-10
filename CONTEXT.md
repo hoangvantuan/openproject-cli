@@ -34,6 +34,18 @@ _Avoid_: premium feature, paid feature, EE
 An instance's configurable vocabulary: types, statuses, priorities, custom fields, versions, categories, activities, sprints, backlog buckets, and members. What resolution reads. Stored on disk per profile as an implementation detail, refreshable and safe to delete, never something the user has to manage. A project's versions, categories, activities, sprints, and backlog buckets are each optional: one the account may not read is stored as **unavailable**, and only resolution that needs it fails.
 _Avoid_: cache, schema, config
 
+**Custom field**:
+An instance-defined attribute of work packages (or projects, users, time entries), with a format such as text, list, number, date, user, or hierarchy. Addressed by id, `customField<N>`, or, inside a project's vocabulary, by its name; a list field's values are custom options, a hierarchy field's are items (an Enterprise feature). Read with `op-cli custom-field`.
+_Avoid_: attribute (on its own), property, extra field
+
+**Help text**:
+An administrator's explanation attached to one attribute (`status`, `customField10`, …), shown next to it in the web UI. Read with `op-cli help-text`.
+_Avoid_: tooltip, description
+
+**Label**:
+An instance-wide name that can be put on work packages. Listed with `op-cli label`; API v3 can create labels but not delete them.
+_Avoid_: tag, category (a project's own vocabulary)
+
 **Resolution**:
 Translating a human-facing name (`"User Story"`, `"Sprint 12"`, `"Hung"`) into the id or HAL href the API requires, using cached instance metadata. The core value of this CLI; the reason a thin REST proxy would not be enough.
 _Avoid_: lookup, mapping, translation
@@ -54,6 +66,50 @@ _Avoid_: follower, subscriber
 A reference to a project member (user or group) written inline as `@{<name|id|me>}` inside a work package comment or description, resolved before sending so OpenProject links and notifies them. Bare `@word` stays plain text, and placeholder users cannot be mentioned.
 _Avoid_: tag, ping
 
+**Principal**:
+Anything that can hold a membership: a user, a group, or a placeholder user. Where an argument says "principal", any of the three is accepted, by exact name or id (`me` for the caller).
+_Avoid_: member (for someone who is not one), account
+
+**User**:
+A person's login on the instance, with a login name, a status (active, locked, invited, registered), and an admin flag; addressed as `me`, by id, exact login, or exact name. Managed with `op-cli user`; changing, locking, or deleting another person's user is a dangerous command.
+_Avoid_: account, person, profile (the CLI's own stored context)
+
+**Group**:
+A named set of users that holds memberships as one principal: each member gets the group's roles in the group's projects. Managed with `op-cli group`.
+_Avoid_: team, user group
+
+**Membership**:
+One principal's place in one project, carrying one or more roles. A principal has at most one membership per project. Managed with `op-cli project member`.
+_Avoid_: assignment, access (for the record itself)
+
+**Role**:
+A named set of permissions granted through a membership (project roles) or instance-wide (global roles); addressed by exact name or id. Listed with `op-cli role`.
+_Avoid_: permission (one right inside a role), title
+
+**Action**:
+One permission-checked operation the API names `<resource>/<verb>`, e.g. `work_packages/create`. Listed with `op-cli action`.
+_Avoid_: permission, verb
+
+**Capability**:
+That one principal may perform one action in one context (a project or the whole instance), as granted by its roles. Listed with `op-cli capability`.
+_Avoid_: permission, right
+
+**Preferences**:
+The caller's own settings: time zone, date and time format, reminder and notification settings. Each user reads and changes only their own.
+_Avoid_: settings, profile
+
+**Hourly rate**:
+The cost per hour of a user's time from a date onward, either the default rate or a rate for one project; it prices booked time entries. Managed with `op-cli user rates` and the `user rate-*` verbs; changing or deleting one recalculates costs already booked.
+_Avoid_: wage, cost rate, billing rate
+
+**Working hours**:
+One user's own working time per weekday and availability, valid from a date onward; it feeds that user's capacity. Managed with `op-cli user working-hours`. Not the instance's work schedule.
+_Avoid_: work schedule, capacity, availability (one field of it)
+
+**Personal non-working time**:
+A date range in which one user does not work (leave, absence). Managed with `op-cli user non-working`. Not a non-working day of the work schedule, which applies to everyone.
+_Avoid_: holiday, vacation, non-working day
+
 **Attachment**:
 A file stored on a container (a work package, comment, meeting, post, or wiki page), addressed by its own attachment id (not the container's id), as listed by `wp attachments`. The `attachment` group reads, fetches, and deletes one by that id alone (`wp attachment-download` is an alias of `attachment download`). Deleting one is a dangerous command.
 _Avoid_: upload, file (for the stored record)
@@ -67,8 +123,8 @@ A personal, dated prompt about one work package, visible only to the user who se
 _Avoid_: alarm, notification (the instance's in-app message, a separate concept)
 
 **Work schedule**:
-The instance-wide working week days and non-working days (holidays) that scheduling uses to compute dates and durations, read with `op-cli schedule`. Set by an administrator; not per project.
-_Avoid_: calendar, working hours
+The instance-wide working week days and non-working days (holidays) that scheduling uses to compute dates and durations, read with `op-cli schedule`. Set by an administrator; not per project, and not a user's working hours or personal non-working time.
+_Avoid_: calendar, working hours (one user's own working time)
 
 **Query**:
 A saved work package view stored on the instance: a name, filters, columns, sort order, and grouping, owned by a user, either public or private, and belonging to one project or to none (a global query). Addressed by id, by exact name, or as `default` (the unsaved default view of a project or of the instance); listed with `op-cli query list` and shown with `op-cli query get`. It describes a view; it does not hold work packages.

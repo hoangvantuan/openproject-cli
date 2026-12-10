@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent, MockAgent, setGlobalDispatcher } from "undici";
@@ -92,11 +92,15 @@ function principalElement(
   };
 }
 
-function roleElement(id: number, title: string): Record<string, unknown> {
+// The shape of spec RoleModel and of the live /api/v3/roles list
+// (2026-12-10: 15 of 15 elements carry `name`, none `title`). Up to
+// v0.8.2 this fixture invented `title`, hiding that roles never
+// resolved by name.
+function roleElement(id: number, name: string): Record<string, unknown> {
   return {
     _type: "Role",
     id,
-    title,
+    name,
     _links: { self: { href: `/api/v3/roles/${String(id)}` } },
   };
 }
@@ -210,6 +214,23 @@ async function runProject(
     { OP_CLI_CONFIG_DIR: configDir, OP_CLI_CACHE_DIR: cacheDir },
     {},
   );
+}
+
+/** A stored metadata file holding the vocabularies of these projects. */
+async function storeVocabularies(cacheDir: string, projectIds: ReadonlyArray<number>): Promise<void> {
+  await mkdir(join(cacheDir, "default"), { recursive: true });
+  await writeFile(join(cacheDir, "default", "metadata.json"), JSON.stringify({
+    types: [],
+    projectScoped: Object.fromEntries(projectIds.map((id) => [String(id), { project_id: id, members: [] }])),
+  }));
+}
+
+/** The projects whose vocabulary is still stored. */
+async function storedProjects(cacheDir: string): Promise<Array<string>> {
+  const stored = JSON.parse(await readFile(join(cacheDir, "default", "metadata.json"), "utf8")) as {
+    projectScoped?: Record<string, unknown>;
+  };
+  return Object.keys(stored.projectScoped ?? {});
 }
 
 describe("project member registration", () => {
@@ -424,6 +445,46 @@ describe("project member add", () => {
     expect(result.exitCode).toBe(0);
     const parsed = JSON.parse(result.stdout.trim()) as Record<string, unknown>;
     expect(parsed["id"]).toBe(81);
+  });
+});
+
+describe("stored metadata after a membership write", () => {
+  test("member add drops the project's stored vocabulary, so its members are read afresh", async () => {
+    const root = await makeTempRoom("member-add-meta-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    await storeVocabularies(cacheDir, [21, 5]);
+    installMemberApi({
+      gets: baseGets(),
+      posts: [{ path: "/api/v3/memberships", status: 201, body: membershipElement(77) }],
+    });
+    const result = await runProject(configDir, cacheDir, ["member", "add", "demo-site", "7", "3"]);
+    expect(result.exitCode).toBe(0);
+    expect(await storedProjects(cacheDir)).toEqual(["5"]);
+  });
+
+  test("member remove drops the project's stored vocabulary too", async () => {
+    const root = await makeTempRoom("member-remove-meta-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    await storeVocabularies(cacheDir, [21]);
+    installMemberApi({
+      gets: { ...baseGets(), [membershipsPath(21, 7)]: halCollection(1, [membershipElement(77)]) },
+      deletes: [{ path: "/api/v3/memberships/77" }],
+    });
+    const result = await runProject(configDir, cacheDir, ["member", "remove", "demo-site", "7", "--yes"]);
+    expect(result.exitCode).toBe(0);
+    expect(await storedProjects(cacheDir)).toEqual([]);
+  });
+
+  test("a membership write without stored metadata writes none", async () => {
+    const root = await makeTempRoom("member-add-nometa-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installMemberApi({
+      gets: baseGets(),
+      posts: [{ path: "/api/v3/memberships", status: 201, body: membershipElement(77) }],
+    });
+    const result = await runProject(configDir, cacheDir, ["member", "add", "demo-site", "7", "3"]);
+    expect(result.exitCode).toBe(0);
+    await expect(readFile(join(cacheDir, "default", "metadata.json"), "utf8")).rejects.toThrow();
   });
 });
 

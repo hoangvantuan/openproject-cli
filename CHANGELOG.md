@@ -11,6 +11,68 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `project member get <project> <principal>` shows one membership with its
+  roles; `project member update <project> <principal> <role...> --yes`
+  replaces its role set (preview `Roles: A → A, B`, no email unless
+  `--notify`, the same set writes nothing); `project member
+  available-projects` lists the projects you may add members to (#100).
+- New read-only groups `role list|get` (`--grantable`), `action list|get`,
+  and `capability list|get`; `capability list` needs `--user`, an explicit
+  `--project`, or `--global`, and takes `--action` (#100).
+- `type get`, `status get`, and `priority get` show one type, status, or
+  priority by exact name or id (#101).
+- `custom-field get` shows one custom field by id, `customFieldN` key, or
+  name in the project's fields; `custom-field option-get` shows one list
+  option; `custom-field items`, `item-get`, and `item-branch` read the items
+  of a hierarchy custom field (Enterprise only; without it they exit 9 with
+  `[FEATURE_UNAVAILABLE]`) (#101).
+- `help-text list` and `help-text get` read the help texts administrators
+  attach to attributes, by id, attribute, or caption (#101).
+- `label list`, `label get`, and `label create` handle work package labels;
+  `label list --project` orders them by use in that project, and creating
+  an existing name returns that label instead (#101).
+- `group list|get|create|update|delete` manage the instance's groups
+  (#99). `group update --name/--add-member/--remove-member` sends the full
+  member list the API expects and needs `--yes`; its refusal previews the
+  removed members and how many projects they lose the group's roles in.
+  `group delete` needs `--confirm` with the group's id or name and reports
+  the deletion as accepted, since OpenProject finishes it in the background.
+- `user list|get|create|update|lock|unlock|delete` manage the instance's
+  users (admin or the manage users permission, #98). A user is `me`, an
+  id, an exact login, or an exact name. `user create` invites by email;
+  `--password-stdin` creates an active user instead, and create never
+  grants admin. `user update`, `user lock`, and `user delete` need
+  `--confirm` with the user's id, login, or name; `user unlock` needs
+  `--yes`.
+- `user preferences` shows your own preferences, and `user
+  preferences-update` changes your time zone, date and time formats, or
+  pop-up behaviour (#98).
+- `user rates|rate-get|rate-add|rate-update|rate-delete` manage a user's
+  hourly rates (#102). `rate-add` needs `--project` (only an explicit flag
+  counts) or `--default`; `rate-update` and `rate-delete` need `--yes`,
+  since booked costs are recalculated, and preview the rate they change.
+- `user working-hours|working-hours-get|working-hours-add|
+  working-hours-update|working-hours-delete` manage a user's working hours
+  (`--hours 8,8,8,8,8,0,0`, Monday first; `--availability` in percent), and
+  `user non-working|non-working-get|non-working-add|non-working-update|
+  non-working-delete` their personal non-working times (`--year`, `--from`,
+  `--to`) (#102). Only a working hours record that starts in the future can
+  change; both deletes need `--yes`.
+
+### Fixed
+
+- `project member add <project> <principal> <role>` now resolves a role by
+  its name (`Manager`); before, only role ids worked, because the CLI read a
+  `title` the roles API does not send.
+- `project member add` and `project member remove` now drop the project's
+  stored member list, so `meta members` and assignee names see the change
+  on their next use instead of after `meta refresh`.
+- A user, group, or role name that is not found now points to the command
+  that lists them (`op-cli user list`, `op-cli group list`, `op-cli role
+  list`) instead of `meta refresh`, which never lists them.
+
 ## [0.8.2] - 2026-12-10
 
 ### Changed

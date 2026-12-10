@@ -109,3 +109,28 @@ export async function* halElements<T>(
     path = nextPath(collection, root);
   }
 }
+
+/** The elements of one unpaged HAL collection response; none when it has none. */
+export function embeddedElements<T = unknown>(body: unknown): ReadonlyArray<T> {
+  const elements = (body as HalCollection | null)?._embedded?.elements;
+  return Array.isArray(elements) ? elements as ReadonlyArray<T> : [];
+}
+
+/**
+ * The `total` of one collection, read with a one-element page; undefined
+ * when the instance will not say (a refusal, or no total).
+ */
+export async function collectionTotal(
+  getPage: (path: string) => Promise<unknown>,
+  path: string,
+): Promise<number | undefined> {
+  try {
+    const page = (await getPage(withPageSize(path, 1))) as { total?: unknown };
+    return typeof page.total === "number" ? page.total : undefined;
+  } catch (error) {
+    if (error instanceof OpCliError) {
+      return undefined;
+    }
+    throw error;
+  }
+}

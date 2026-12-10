@@ -16,25 +16,34 @@ numeric; use each command's help to distinguish them. Run any command below with
   gap to the user. Never fall back to `curl`, hand-built HTTP calls, or reads
   of `credentials.json`; there is no escape hatch by design. To file a GitHub
   issue for a coverage gap or a CLI bug, follow [REPORTING.md](REPORTING.md).
-  This version has no `user delete` command: report that to the user.
 - Dangerous commands write nothing until confirmed. Without their flag they
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`:
     - `attachment delete`
+    - `group update`
     - `project member remove`
+    - `project member update`
     - `query delete`
     - `reminder delete`
     - `time delete`
+    - `user non-working-delete`
+    - `user rate-delete`
+    - `user rate-update`
+    - `user unlock`
+    - `user working-hours-delete`
     - `version delete`
     - `wp delete`
     - `wp file-link-delete`
     - `wp unrelate`
     - `wp unwatch --user` naming another user
-  - `--confirm <target>`: `project delete`. The refusal names the project
-    it resolved, as `project <name> (<id>)`; copy that name or id into
-    `--confirm`, never the reference you typed: confirming what the
-    project really is makes a wrong reference fail. A value that matches
+  - `--confirm <target>`: `group delete`, `project delete`, `user delete`,
+    `user lock`, `user update`. The refusal names the target it resolved,
+    as `project <name> (<id>)`, `group <name> (<id>)` or
+    `user <name> (<id>)`; copy that name or id into `--confirm`, never the
+    reference you typed (a user also accepts the login, never `me`):
+    confirming what the target really is makes a
+    wrong reference fail. A value that matches
     nothing writes nothing, and `--yes` is refused with a hint naming
     `--confirm`.
 
@@ -352,6 +361,82 @@ op-cli category get <id>
 # Paged: --limit, or --all (NDJSON with --json)
 op-cli sprint list --project <reference>
 op-cli sprint get <id>
+# instance vocabulary, one live record by exact name or id (the lists are
+# meta types, meta statuses, meta priorities, meta fields)
+op-cli type get Bug
+op-cli status get Closed
+op-cli priority get High
+# custom fields: id, customFieldN key, or exact name; a name is looked up in
+# the fields of --project (or the default project): API v3 has no custom
+# field list. option-get reads one option of a list field by id
+op-cli custom-field get customField10
+op-cli custom-field get Severity --project <reference>
+op-cli custom-field option-get <id>
+# hierarchy custom fields are Enterprise only (FEATURE_UNAVAILABLE without
+# a token); items is depth first from the root, or from --parent for
+# --depth levels; a field of another format is USAGE_ERROR
+op-cli custom-field items <field> --parent <item-id> --depth 1
+op-cli custom-field item-get <item-id>
+op-cli custom-field item-branch <item-id>
+# help texts administrators attach to attributes: get by id, attribute
+# (customField10, status), or exact caption; a shared caption is ambiguous
+op-cli help-text list
+op-cli help-text get customField10
+# labels (instance-wide; FEATURE_UNAVAILABLE on a release without them): list
+# all by name, or with an explicit --project in that project's order of
+# use (the profile default never scopes it); get by id or exact name.
+# create is instance-wide and API v3 cannot delete a label: an existing
+# name (case ignored) is returned with a stderr note, nothing is created
+op-cli label list --project <reference>
+op-cli label get Bug
+op-cli label create Bug
+
+# users (admin or the manage users permission). <user> is me, an id, an
+# exact login, or an exact name. list is paged (--limit, --all) and filters
+# by --status active|locked|invited|registered, --name (contains), --group.
+op-cli user list --status locked --group Developers
+op-cli user get me
+# create invites by email (OpenProject mails the invitation); with
+# --password-stdin it creates an active user from the password on stdin
+# (needs --login, --first-name, --last-name). create never grants admin:
+# that is user update --admin, gated like every user change below.
+op-cli user create --email ann@example.test --first-name Ann --last-name Lee
+# update, lock, delete need --confirm with the user's id, login, or name
+# (never me); the refusal previews the changed attributes or the
+# memberships. unlock needs --yes. delete is irreversible and answered as
+# accepted: OpenProject removes the user in the background
+op-cli user update <user> --admin --confirm <user>
+op-cli user lock <user> --confirm <user>
+op-cli user unlock <user> --yes
+op-cli user delete <user> --confirm <user>
+# your own preferences; preferences-update changes only the flags given
+op-cli user preferences
+op-cli user preferences-update --time-zone Europe/Paris --no-auto-hide-popups
+# hourly rates of a user (FEATURE_UNAVAILABLE on a release without them).
+# A rate without a project is the user's default rate. rate-add needs an
+# explicit --project or --default (the profile default project never
+# chooses); --rate is a positive amount, --from YYYY-MM-DD. rate-update and
+# rate-delete need --yes: booked costs are recalculated. A rate's project
+# cannot change after it was added
+op-cli user rates me
+op-cli user rate-add <user> --rate 95 --from 2026-01-01 --project <reference>
+op-cli user rate-add <user> --rate 80 --from 2026-01-01 --default
+op-cli user rate-update <user> <rate-id> --rate 100 --yes
+op-cli user rate-delete <user> <rate-id> --yes
+# working hours: dated records of hours per week day, Monday first, plus
+# availability in percent (default 100). Only a record whose --from is in
+# the future can change; to change the current week, add a new record
+op-cli user working-hours me
+op-cli user working-hours-add me --from 2027-01-01 --hours 8,8,8,8,6,0,0 --availability 80
+op-cli user working-hours-update me <id> --hours 8,8,8,8,8,0,0
+op-cli user working-hours-delete me <id> --yes
+# personal non-working times: days off on top of the work schedule; list
+# shows this year unless --year; --to defaults to --from (one day); ranges
+# of one user must not overlap
+op-cli user non-working me --year 2027
+op-cli user non-working-add me --from 2027-03-01 --to 2027-03-05
+op-cli user non-working-update me <id> --to 2027-03-06
+op-cli user non-working-delete me <id> --yes
 
 # work schedule (instance-wide, read-only: an administrator sets it in the
 # UI): days with their working status, the seven week days, holidays.
@@ -368,10 +453,40 @@ op-cli schedule non-working-day 2026-12-25
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes
+# one membership with its roles; replace its role set (the roles given are
+# the complete new set; the same set writes nothing). Without --yes it
+# previews "Roles: A → A, B"; no email unless --notify
+op-cli project member get <project> <user>
+op-cli project member update <project> <user> Manager --yes
+op-cli project member available-projects
+# roles (read-only), by exact name or id; --grantable keeps the ones a
+# membership may grant
+op-cli role list --grantable
+op-cli role get Manager
+# actions and capabilities: who may do what where. capability list needs
+# --user, an explicit --project (never the profile default), or --global
+op-cli action list --all
+op-cli action get work_packages/create
+op-cli capability list --user me --project <project>
+op-cli capability list --global --action work_packages/create
+op-cli capability get work_packages/create/w12-5
 # delete a project: run it once without --confirm, then copy the name (or
 # id) the refusal names as "project <name> (<id>)" into --confirm
 op-cli project delete <reference>
 op-cli project delete <reference> --confirm <name-from-preview>
+# groups (instance-wide; writes need admin): a group is an id or its exact
+# name, a user is me, an id, an exact login, or an exact name. update
+# replaces the member list with the current members plus your changes and
+# needs --yes (its refusal previews who is removed and in how many projects
+# they lose the group's roles); a change already true writes nothing.
+# delete needs --confirm with the group's id or name; OpenProject accepts
+# it and removes the group in the background
+op-cli group list
+op-cli group get Developers
+op-cli group create Reviewers --member alice --member 24
+op-cli group update Reviewers --add-member bob --remove-member alice --yes
+op-cli group update Reviewers --name Auditors --yes
+op-cli group delete Reviewers --confirm Reviewers
 # queries (saved work package views): list, then inspect one by id, exact
 # name, or default; a default project scopes both, --global keeps queries
 # without a project, --all-projects ignores the default project; a name

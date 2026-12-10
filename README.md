@@ -62,6 +62,9 @@ op-cli time log 42 --hours 1h30m --activity Development
 op-cli time report --from 2026-08-01 --to 2026-08-31   # closed period
 op-cli time available-projects         # projects you may log time in; `time activity-get <id>` shows one activity
 op-cli project member add web alice Manager   # join members so assignment works
+op-cli project member update web alice Manager Reader --yes   # replace the role set; also `project member get`, `available-projects`
+op-cli role list --grantable           # roles a membership may grant; `role get <name-or-id>`
+op-cli capability list --user me --project web   # who may do what where; also --global, --action; `action list|get`
 op-cli project list --search web
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
@@ -69,7 +72,17 @@ op-cli query update Roadmap --name Plan --clear-filters   # change only the flag
 op-cli wp move 42 archive              # move a work package to another project
 op-cli version list --project web     # versions; also get, create, update, delete <id> --yes
 op-cli category list --project web    # read-only; `category get <id>`
+op-cli group update Developers --add-member alice --yes   # groups (admin); also list, get, create, delete --confirm
 op-cli sprint list --project web      # sprints the project defines; `sprint get <id>` shows one
+op-cli user list --status locked       # admin: users; also get, create (invites), update, lock, unlock, delete
+op-cli user preferences-update --time-zone Europe/Paris   # your own settings; `user preferences` shows them
+op-cli user rates me                  # hourly rates; also rate-get, rate-add (--project or --default), rate-update, rate-delete
+op-cli user working-hours-add me --from 2027-01-01 --hours 8,8,8,8,6,0,0   # also working-hours, -get, -update, -delete
+op-cli user non-working-add me --from 2027-03-01 --to 2027-03-05   # personal days off; also non-working --year, -get, -update, -delete
+op-cli type get Bug                   # one type, status, or priority by name or id; `meta types|statuses|priorities` list them
+op-cli custom-field get Severity --project web   # one custom field by id, customFieldN, or name; also option-get, items (Enterprise)
+op-cli help-text list                 # admin help texts; `help-text get customField10`
+op-cli label list --project web       # work package labels; `label get <id-or-name>`, `label create <name>`
 op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working   # instance-wide work schedule, read-only; also week, non-working --year 2026
 op-cli doctor            # diagnose connectivity, credentials, versions
 op-cli update            # self-update; prints the right command for Volta/Homebrew
@@ -102,6 +115,32 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   1.0. Categories are read-only: the OpenProject API has no category
   writes. OpenProject refuses to delete a version that work packages still
   use; `version delete` shows how many before asking for `--yes`.
+- **The instance vocabulary has its own groups.** `type get`, `status get`,
+  and `priority get` take a name or id (the lists stay `meta types|statuses|priorities`).
+  `custom-field get|items|item-get|item-branch|option-get` read custom
+  fields: API v3 has no custom field list, so `meta fields` lists a
+  project's fields and a field name needs a project (an id or
+  `customField10` does not). Hierarchy items (`items`, `item-get`,
+  `item-branch`) are Enterprise only. `help-text list|get` reads the help
+  texts administrators attach to attributes. `label list|get|create`
+  handles work package labels; `label list` follows a `--project` typed on
+  the command, never the profile default. Labels are instance-wide and API
+  v3 cannot delete one: `label create` of an existing name (case ignored)
+  returns that label and says nothing was created.
+- **Groups are instance-wide.** `group list|get|create|update|delete`
+  take a group's id or exact name, and members as `me`, an id, an exact
+  login, or an exact name. The API replaces a group's whole member list, so
+  `group update --add-member/--remove-member` reads the current members and
+  sends them with your changes; groups have no lock version, so a member
+  change someone else saves in between is lost. A change that is already
+  true writes nothing. `group delete` is accepted by OpenProject and
+  finished in the background.
+- **Managing users is admin territory.** `user create` invites by email
+  by default; `--password-stdin` instead creates an active user from a
+  password read on stdin, never from a flag. Create never grants admin:
+  `user update --admin` does, behind `--confirm`. A user is `me`, an id,
+  an exact login, or an exact name. `user delete` is answered as accepted:
+  OpenProject removes the user in the background.
 - **Workspace is another word for project.** OpenProject 17 renamed projects
   to workspaces in its API. `--workspace` is accepted wherever `--project` is
   (both may name the same project; different projects are refused), and
@@ -117,11 +156,15 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   output is never truncated.
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
   `time delete`, `query delete`, `wp unrelate`, `attachment delete`,
-  `project member remove`, `reminder delete`, `version delete`,
-  `wp file-link-delete`, and `wp unwatch --user` naming
-  another user need `--yes`; `project delete`
-  needs `--confirm` followed by the project's exact id, identifier, or name,
-  so a wrong id fails instead of deleting the wrong project. Without the flag the command prints what it would remove
+  `project member remove`, `project member update`, `reminder delete`,
+  `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
+  `user rate-update`, `user rate-delete`, `user working-hours-delete`,
+  `user non-working-delete`, and `wp unwatch --user` naming another user
+  need `--yes`; `group delete`, `project delete`, `user delete`,
+  `user lock`, and `user update` need `--confirm` followed by the
+  target's exact id or name (a project's
+  identifier, a user's login), so a wrong id fails instead of changing the
+  wrong record. Without the flag the command prints what it would remove
   and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.
 - **JSON records follow the API, `--fields` narrows them.** `--json` emits
   the flattened OpenProject record, so an instance's own custom fields show

@@ -271,6 +271,25 @@ export async function unknownIfUnfinished<T>(
   }
 }
 
+/** The usual `WriteWording.unknown` after a write whose outcome is unknown. */
+export const UNKNOWN_OUTCOME = "whether it was applied is unknown";
+
+/**
+ * A write sent once and never retried: a success gives its body, an
+ * unfinished request or a 5xx is the unknown-outcome NETWORK_ERROR, and
+ * any other status is writeFailure's error.
+ */
+export async function writeOnce(
+  attempt: () => Promise<{ readonly status: number; readonly body: unknown }>,
+  wording: WriteWording,
+): Promise<unknown> {
+  const response = await unknownIfUnfinished(attempt, wording);
+  if (response.status < 400) {
+    return response.body;
+  }
+  throw writeFailure(response.status, response.body, wording);
+}
+
 export function renderTextError(error: OpCliError): string {
   return `[${error.code}] ${error.message} Hint: ${error.hint}\n`;
 }

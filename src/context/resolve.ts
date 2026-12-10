@@ -112,6 +112,11 @@ export interface LookupSource<V> {
   readonly load: () => Promise<ReadonlyArray<NamedEntry<V>>>;
   /** One automatic refresh; called at most once per lookup. */
   readonly refresh: () => Promise<void>;
+  /**
+   * What to do after a miss. Default: refresh stored metadata, which is
+   * wrong advice for a vocabulary read live (principals, roles, labels).
+   */
+  readonly hint?: string;
 }
 
 function missingError(
@@ -119,7 +124,7 @@ function missingError(
   source: LookupSource<unknown>,
   names: ReadonlyArray<string>,
 ): OpCliError {
-  const hint = "run op-cli meta refresh if the instance changed recently.";
+  const hint = source.hint ?? "run op-cli meta refresh if the instance changed recently.";
   // An empty vocabulary has nothing to rank, and "closest first: ." reads
   // as a rendering fault rather than as the fact that there is no
   // candidate at all.
