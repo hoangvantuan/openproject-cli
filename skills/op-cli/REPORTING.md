@@ -9,15 +9,18 @@ explicit user approval before sending anything to GitHub.
 File an issue only when the problem belongs to `op-cli`:
 
 - **Coverage gap**: `op-cli` lacks a command or flag for a needed OpenProject
-  operation, excluding deliberate omissions (`user delete` and any escape hatch
-  to raw API endpoints).
+  operation. An escape hatch to raw API endpoints is a deliberate omission,
+  never a gap.
 - **CLI bug**: persistent `INTERNAL_ERROR`, crash, wrong resolution or output,
   or `API_ERROR` where valid flags produce a malformed payload or an
   OpenProject compatibility failure.
 
 Skip user or environment failures (`USAGE_ERROR`, `PROFILE_NOT_FOUND`,
-`AUTH_FAILED`, `PERMISSION_DENIED`, `CONFLICT`, `NETWORK_ERROR`, and ordinary
-`NOT_FOUND` for missing records or stale metadata).
+`AUTH_FAILED`, `PERMISSION_DENIED`, `CONFLICT`, `NETWORK_ERROR`,
+`CONFIRMATION_REQUIRED`, and ordinary `NOT_FOUND` for missing records or stale
+metadata). `FEATURE_UNAVAILABLE` is neither a bug nor a coverage gap: the
+command exists and the instance lacks the feature, so report its hint to the
+user instead of filing.
 
 ## Redaction checklist (mandatory)
 

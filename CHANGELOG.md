@@ -56,6 +56,9 @@ After upgrading, refresh any separately installed copy of the companion skill
   `FEATURE_UNAVAILABLE` (exit 9) instead of `NOT_FOUND` (exit 4) when the
   Backlogs collection answers 404 on both the projects and workspaces paths.
   Scripts matching exit 4 for that case need updating (#80).
+- Companion skill: teaches the two confirmation tiers (preview, user
+  approval, then `--yes` or `--confirm` with the exact target) and how to
+  report `FEATURE_UNAVAILABLE` to the user instead of filing an issue (#81).
 
 ## [0.6.0] - 2026-12-01
 
