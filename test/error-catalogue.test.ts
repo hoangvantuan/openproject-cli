@@ -52,6 +52,14 @@ test("every surfaced error belongs to the closed error catalogue", async () => {
   pool
     .intercept({ path: "/api/v3/projects?pageSize=1", method: "GET" })
     .reply(200, { _type: "Collection", total: 0, count: 0 });
+  pool
+    .intercept({ path: "/api/v3/projects/21", method: "GET" })
+    .reply(200, { _type: "Project", id: 21, identifier: "demo", name: "Demo" });
+  for (const root of ["projects", "workspaces"]) {
+    pool
+      .intercept({ path: `/api/v3/${root}/21/sprints?pageSize=100`, method: "GET" })
+      .reply(404, { _type: "Error" });
+  }
 
   try {
     const env = {
@@ -83,6 +91,8 @@ test("every surfaced error belongs to the closed error catalogue", async () => {
       await run(["auth", "status"], env, {}),
       await run(["auth", "status"], env, {}),
       await run(["doctor"], env, {}),
+      await run(["project", "sprints", "21"], env, {}),
+      await run(["time", "delete", "3001"], env, {}),
     ];
     const closedCatalogue: Record<string, true> = {
       USAGE_ERROR: true,
@@ -93,6 +103,8 @@ test("every surfaced error belongs to the closed error catalogue", async () => {
       PERMISSION_DENIED: true,
       UNSUPPORTED_VERSION: true,
       NETWORK_ERROR: true,
+      FEATURE_UNAVAILABLE: true,
+      CONFIRMATION_REQUIRED: true,
     };
     const surfacedCodes = new Set<string>();
 

@@ -1137,24 +1137,51 @@ describe("time update", () => {
 describe("time delete", () => {
   const ENTRY_PATH = "/api/v3/time_entries/3001";
 
-  test("without --yes exits 1 and sends nothing even without a terminal", async () => {
+  test("without --yes exits 10 with CONFIRMATION_REQUIRED and sends nothing", async () => {
     const root = await makeTempRoom("time-delete-guard-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
-    installMockApi({ deletePath: ENTRY_PATH });
+    const api = installMockApi({ deletePath: ENTRY_PATH });
     const result = await runTime(configDir, cacheDir, ["delete", "3001"], {});
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("--yes");
+    expect(result.exitCode).toBe(10);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      "[CONFIRMATION_REQUIRED] time delete refuses to remove time entry 3001 without confirmation."
+        + " Hint: repeat the command with --yes to confirm.\n",
+    );
+    expect(api.deleteCalls()).toBe(0);
   });
 
-  test("without --yes exits 1 even with a terminal attached and changes nothing", async () => {
+  test("without --yes refuses even with a terminal attached", async () => {
     const root = await makeTempRoom("time-delete-tty-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const api = installMockApi({ deletePath: ENTRY_PATH });
     const result = await runTime(configDir, cacheDir, ["delete", "3001"], {
       stdinIsTTY: true,
     });
-    expect(result.exitCode).toBe(1);
+    expect(result.exitCode).toBe(10);
     expect(api.deleteCalls()).toBe(0);
+  });
+
+  test("without --yes the JSON error carries the tier and the target", async () => {
+    const root = await makeTempRoom("time-delete-json-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installMockApi({ deletePath: ENTRY_PATH });
+    const result = await run(
+      ["time", "delete", "3001"],
+      { OP_CLI_CONFIG_DIR: configDir, OP_CLI_CACHE_DIR: cacheDir, OP_CLI_OUTPUT: "json" },
+      {},
+    );
+    expect(result.exitCode).toBe(10);
+    expect(JSON.parse(result.stderr)).toEqual({
+      error: {
+        code: "CONFIRMATION_REQUIRED",
+        message: "time delete refuses to remove time entry 3001 without confirmation.",
+        hint: "repeat the command with --yes to confirm.",
+        command: "time delete",
+        tier: "yes",
+        target: "time entry 3001",
+      },
+    });
   });
 
   test("--yes deletes and reports it", async () => {

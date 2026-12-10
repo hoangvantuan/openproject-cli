@@ -7,6 +7,8 @@ import {
   writeFailure,
   type WriteWording,
 } from "../core/errors.js";
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
+import { plural } from "../core/plural.js";
 import {
   applyScalars,
   SCALAR_OPTIONS,
@@ -3495,14 +3497,12 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     }
   };
 
-  wp.command("delete")
+  confirmationOptions(wp.command("delete")
     .description("Delete one work package after explicit confirmation")
-    .argument("<id>")
-    .option("--yes", "confirm the deletion")
+    .argument("<id>"), "yes")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: {
-      yes?: boolean;
+    .action(async (reference: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
@@ -3512,21 +3512,21 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         project: parseProjectOverride(options.project),
       });
       // Without --yes the only traffic is the descendant read: the
-      // refusal names what the cascade would destroy, but no write ever
-      // leaves without the flag, terminal or not.
+      // refusal previews what the cascade would destroy, but no write
+      // ever leaves without the flag, terminal or not.
       const descendants = await countDescendants(profile, reference);
-      if (options.yes !== true) {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          `wp delete refuses to remove work package ${reference} without confirmation.`
-            + (descendants !== undefined && descendants > 0
-              ? ` Work package ${reference} has ${descendants} `
-                + `${descendants === 1 ? "descendant" : "descendants"};`
-                + " they are deleted with it."
-              : ""),
-          "repeat the command with --yes to confirm the deletion.",
-        );
-      }
+      requireConfirmation(options, {
+        command: "wp delete",
+        tier: "yes",
+        target: `work package ${reference}`,
+        ...(descendants !== undefined && descendants > 0
+          ? {
+            preview: `Work package ${reference} has `
+              + `${plural(descendants, "descendant", "descendants")};`
+              + " they are deleted with it.",
+          }
+          : {}),
+      });
       await apiDelete(
         profile.instanceUrl,
         profile.apiKey,
@@ -3535,8 +3535,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       runtime.write(
         `Deleted work package ${reference}`
           + (descendants !== undefined && descendants > 0
-            ? ` and its ${descendants} `
-              + `${descendants === 1 ? "descendant" : "descendants"}`
+            ? ` and its ${plural(descendants, "descendant", "descendants")}`
             : "")
           + ".\n",
       );
@@ -3787,6 +3786,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
   // whatever the API answers to a repeated remove.
   interface WatchOptions {
     user?: string;
+    yes?: boolean;
     json?: boolean;
     profile?: string;
     project?: string;
@@ -3866,10 +3866,20 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       );
     });
 
+  // ADR-0007: removing your own watch only undoes your own state and stays
+  // ungated (ledger `exempt`); removing someone else's changes another
+  // person's state and needs --yes. The flag is declared here, not through
+  // confirmationOptions, because the gate is conditional and the ledger
+  // tier of the operation stays `none`.
   watchOptions(wp.command("unwatch")
     .description("Remove a watcher from one work package (default: me); no-op when not watching"))
+    .option("--yes", "confirm removing another user's watch; removing your own needs no flag")
     .action(async (reference: string, options: WatchOptions) => {
-      const { profile, userId, path, myself } = await watchTarget(reference, options);
+      const target = await watchTarget(reference, options);
+      const { profile, userId, path } = target;
+      // `--user` naming the caller by id or name is still the caller.
+      const myself = target.myself
+        || String((await authenticate(profile.instanceUrl, profile.apiKey)).id) === userId;
       const getPage = (lookup: string): Promise<unknown> =>
         apiGet(profile.instanceUrl, profile.apiKey, lookup);
       let name: string | null = null;
@@ -3894,6 +3904,15 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       if (present === false) {
         reportWatch(reference, options, userId, name, false, false);
         return;
+      }
+      if (!myself) {
+        const who = name === null ? `user ${userId}` : `${name} (${userId})`;
+        requireConfirmation(options, {
+          command: "wp unwatch",
+          tier: "yes",
+          target: `${who} as a watcher of work package ${reference}`,
+          preview: `${who} is another user; removing your own watch needs no --yes.`,
+        });
       }
       await deleteWatcher(profile, reference, userId);
       reportWatch(reference, options, userId, name, false, present === null ? null : true);
@@ -3928,15 +3947,15 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       renderRecord(runtime, options, created);
     });
 
-  wp.command("unrelate")
-    .description("Remove every relation between two work packages")
+  confirmationOptions(wp.command("unrelate")
+    .description("Remove every relation between two work packages after explicit confirmation")
     .argument("<id>")
-    .argument("<other>", "work package id to unlink from")
+    .argument("<other>", "work package id to unlink from"), "yes")
     .option(recordOptions.json, "emit a flat JSON array")
     .option(recordOptions.fields, "comma-separated columns to show")
     .option(recordOptions.profile, "use this profile for this command only")
     .option(recordOptions.project, "override the profile default project")
-    .action(async (reference: string, other: string, options: {
+    .action(async (reference: string, other: string, options: ConfirmationFlags & {
       json?: boolean;
       fields?: string;
       profile?: string;
@@ -3952,6 +3971,8 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       const removed: Array<Record<string, unknown>> = [];
       const getPage = (path: string): Promise<unknown> =>
         apiGet(profile.instanceUrl, profile.apiKey, path);
+      // Every matching relation is found before the first DELETE: the
+      // gate previews them, and no page shifts under a delete.
       for await (const element of halElements(
         getPage,
         withPageSize(involvedRelationsPath(reference), DEFAULT_PAGE_SIZE),
@@ -3962,11 +3983,6 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         if (
           (from === pair[0] && to === pair[1]) || (from === pair[1] && to === pair[0])
         ) {
-          await apiDelete(
-            profile.instanceUrl,
-            profile.apiKey,
-            `/api/v3/relations/${String(relation.id)}`,
-          );
           removed.push(relation);
         }
       }
@@ -3975,6 +3991,22 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
           "NOT_FOUND",
           `no relation links work package ${reference} with ${other}.`,
           "run wp relations <id> to see what is related.",
+        );
+      }
+      const listed = removed
+        .map((relation) => `${String(relation.id)} (${String(relation.type)})`)
+        .join(", ");
+      requireConfirmation(options, {
+        command: "wp unrelate",
+        tier: "yes",
+        target: `every relation between work packages ${reference} and ${other}`,
+        preview: `Found ${plural(removed.length, "relation", "relations")}: ${listed}.`,
+      });
+      for (const relation of removed) {
+        await apiDelete(
+          profile.instanceUrl,
+          profile.apiKey,
+          `/api/v3/relations/${String(relation.id)}`,
         );
       }
       if (options.json === true) {

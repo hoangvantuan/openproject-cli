@@ -1,0 +1,17 @@
+{
+  "openapi": "3.0.0",
+  "info": { "title": "OpenProject API V3 (fixture)", "version": "3" },
+  "paths": {
+    "/api/v3": {
+      "get": { "operationId": "get_root", "tags": ["Root"] }
+    },
+    "/api/v3/projects/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true }],
+      "get": { "operationId": "get_project", "tags": ["Projects"] },
+      "delete": { "operationId": "delete_project", "tags": ["Projects"] }
+    },
+    "/api/v3/work_packages/{id}/watchers": {
+      "post": { "operationId": "add_watcher", "tags": ["Work packages", "Users"] }
+    }
+  }
+}

@@ -706,7 +706,7 @@ describe("project vocabulary listings", () => {
     expect(result.stdout).toContain("Sprint 14");
   });
 
-  test("sprints with both paths 404 report the not-found of the projects path (#57)", async () => {
+  test("sprints with both paths 404 report the Backlogs feature as unavailable (#57, ADR-0008)", async () => {
     const root = await makeTempRoom("project-sprints-gone-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const mockAgent = new MockAgent();
@@ -722,8 +722,49 @@ describe("project vocabulary listings", () => {
       .reply(200, projectElement(21, "demo-site", "Demo Site"));
     pool.intercept({ path: "/api/v3/projects/21/sprints?pageSize=100", method: "GET" }).reply(404, gone);
     pool.intercept({ path: "/api/v3/workspaces/21/sprints?pageSize=100", method: "GET" }).reply(404, gone);
-    const result = await runProject(configDir, cacheDir, ["sprints", "21"]);
+    const result = await runProject(configDir, cacheDir, ["sprints", "21", "--json"]);
+    expect(result.exitCode).toBe(9);
+    const error = JSON.parse(result.stderr).error;
+    expect(error.code).toBe("FEATURE_UNAVAILABLE");
+    expect(error.message).toContain("Backlogs");
+    expect(error.message).toContain("/api/v3/projects/21/sprints");
+    expect(error.hint).toMatch(/Backlogs module/);
+    expect(error.hint).not.toMatch(/Enterprise/);
+    expect(error).toMatchObject({
+      feature: "Backlogs",
+      edition: "community",
+      path: "/api/v3/projects/21/sprints",
+    });
+  });
+
+  test("buckets with both paths 404 report the Backlogs feature as unavailable (ADR-0008)", async () => {
+    const root = await makeTempRoom("project-buckets-gone-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const mockAgent = new MockAgent();
+    mockAgent.disableNetConnect();
+    setGlobalDispatcher(mockAgent);
+    cleanups.push(async () => {
+      await mockAgent.close();
+      setGlobalDispatcher(new Agent());
+    });
+    const pool = mockAgent.get(INSTANCE);
+    const gone = { _type: "Error", errorIdentifier: "urn:openproject-org:api:v3:errors:NotFound", message: "gone" };
+    pool.intercept({ path: "/api/v3/projects/21", method: "GET" })
+      .reply(200, projectElement(21, "demo-site", "Demo Site"));
+    pool.intercept({ path: "/api/v3/projects/21/backlog_buckets?pageSize=100", method: "GET" }).reply(404, gone);
+    pool.intercept({ path: "/api/v3/workspaces/21/backlog_buckets?pageSize=100", method: "GET" }).reply(404, gone);
+    const result = await runProject(configDir, cacheDir, ["buckets", "21"]);
+    expect(result.exitCode).toBe(9);
+    expect(result.stderr).toMatch(/^\[FEATURE_UNAVAILABLE\] .*\/api\/v3\/projects\/21\/backlog_buckets/);
+  });
+
+  test("a 404 on the project itself stays NOT_FOUND, not FEATURE_UNAVAILABLE (ADR-0008)", async () => {
+    const root = await makeTempRoom("project-sprints-no-project-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installMockApi({ gets: { [PROJECTS_PAGE]: halCollection(2, ALL_PROJECTS) } });
+    const result = await runProject(configDir, cacheDir, ["sprints", "nowhere"]);
     expect(result.exitCode).toBe(4);
+    expect(result.stderr).toMatch(/^\[NOT_FOUND\]/);
   });
 
   test("versions lists id, name, and status of the project's versions", async () => {
@@ -1026,33 +1067,102 @@ describe("project version create", () => {
 });
 
 describe("project delete", () => {
-  test("without --yes exits 1 and sends nothing, with or without a TTY", async () => {
+  const SUBPROJECTS = `/api/v3/projects?filters=${
+    encodeURIComponent(JSON.stringify([{ ancestor: { operator: "=", values: ["21"] } }]))
+  }&pageSize=1`;
+  const WORK_PACKAGES = "/api/v3/projects/21/work_packages?pageSize=1";
+  /** The reads the preview needs: the project, its subprojects, its work packages. */
+  const previewGets = {
+    [PROJECTS_PAGE]: halCollection(2, ALL_PROJECTS),
+    [SUBPROJECTS]: halCollection(2, []),
+    [WORK_PACKAGES]: halCollection(40, []),
+  };
+  const DELETE_21 = { path: "/api/v3/projects/21", method: "DELETE" as const, status: 204 };
+
+  test("without --confirm exits 10, previews the blast radius, and deletes nothing, with or without a TTY", async () => {
     const root = await makeTempRoom("project-delete-guard-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
-    installNoTrafficApi();
+    const api = installMockApi({ gets: previewGets, writes: [DELETE_21] });
     for (const io of [{}, { stdinIsTTY: true }]) {
       const result = await runProject(configDir, cacheDir, ["delete", "demo-site"], io);
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr).toContain("[USAGE_ERROR]");
-      expect(result.stderr).toContain("--yes");
+      expect(result.exitCode).toBe(10);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toBe(
+        "[CONFIRMATION_REQUIRED] project delete refuses to remove project Demo Site (21)"
+          + " without confirmation. Project Demo Site (21) has 2 subprojects and 40 work"
+          + " packages; they are deleted with it. Hint: repeat the command with --confirm"
+          + " followed by the exact id or name of project Demo Site (21).\n",
+      );
     }
+    expect(api.writes).toEqual([]);
   });
 
-  test("with --yes resolves the reference and sends exactly one DELETE", async () => {
-    const root = await makeTempRoom("project-delete-");
+  test("--yes is refused with a hint naming --confirm, and deletes nothing", async () => {
+    const root = await makeTempRoom("project-delete-yes-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const api = installMockApi({ gets: previewGets, writes: [DELETE_21] });
+    const result = await runProject(configDir, cacheDir, ["delete", "demo-site", "--yes"]);
+    expect(result.exitCode).toBe(10);
+    expect(result.stderr).toMatch(/^\[CONFIRMATION_REQUIRED\] project delete does not accept --yes;/);
+    expect(result.stderr).toContain("Hint: repeat the command with --confirm");
+    expect(api.writes).toEqual([]);
+  });
+
+  test("--confirm naming another project is refused and deletes nothing", async () => {
+    const root = await makeTempRoom("project-delete-mismatch-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const api = installMockApi({ gets: previewGets, writes: [DELETE_21] });
+    const result = await runProject(configDir, cacheDir, [
+      "delete", "demo-site", "--confirm", "operations",
+    ]);
+    expect(result.exitCode).toBe(10);
+    expect(result.stderr).toMatch(
+      /^\[CONFIRMATION_REQUIRED\] --confirm "operations" does not match project Demo Site \(21\); project delete wrote nothing\./,
+    );
+    expect(api.writes).toEqual([]);
+  });
+
+  test("--confirm compares exactly: a different case does not match", async () => {
+    const root = await makeTempRoom("project-delete-case-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const api = installMockApi({ gets: previewGets, writes: [DELETE_21] });
+    const result = await runProject(configDir, cacheDir, [
+      "delete", "demo-site", "--confirm", "demo site",
+    ]);
+    expect(result.exitCode).toBe(10);
+    expect(api.writes).toEqual([]);
+  });
+
+  test.each(["21", "demo-site", "Demo Site"])(
+    "--confirm %s matches the resolved project and sends exactly one DELETE",
+    async (typed) => {
+      const root = await makeTempRoom("project-delete-");
+      const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+      const api = installMockApi({ gets: previewGets, writes: [DELETE_21] });
+      const result = await runProject(configDir, cacheDir, [
+        "delete", "demo-site", "--confirm", typed,
+      ]);
+      expect(result.exitCode).toBe(0);
+      expect(api.writes).toEqual([
+        { path: "/api/v3/projects/21", method: "DELETE", body: "" },
+      ]);
+      expect(result.stdout).toBe("Deleted project Demo Site (21).\n");
+    },
+  );
+
+  test("a failed preview read leaves the preview out but still refuses", async () => {
+    const root = await makeTempRoom("project-delete-preview-fail-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const api = installMockApi({
-      gets: {
-        [PROJECTS_PAGE]: halCollection(2, ALL_PROJECTS),
-      },
-      writes: [{ path: "/api/v3/projects/21", method: "DELETE", status: 204 }],
+      gets: { [PROJECTS_PAGE]: halCollection(2, ALL_PROJECTS) },
+      writes: [DELETE_21],
     });
-    const result = await runProject(configDir, cacheDir, ["delete", "demo-site", "--yes"]);
-    expect(result.exitCode).toBe(0);
-    expect(api.writes).toEqual([
-      { path: "/api/v3/projects/21", method: "DELETE", body: "" },
-    ]);
-    expect(result.stdout).toContain("Deleted project Demo Site (21).");
+    const result = await runProject(configDir, cacheDir, ["delete", "demo-site"]);
+    expect(result.exitCode).toBe(10);
+    expect(result.stderr).toContain(
+      "project delete refuses to remove project Demo Site (21) without confirmation. Hint:",
+    );
+    expect(api.writes).toEqual([]);
   });
 
   test("a missing project exits 4 without deleting anything", async () => {
@@ -1064,7 +1174,9 @@ describe("project delete", () => {
       },
       writes: [],
     });
-    const result = await runProject(configDir, cacheDir, ["delete", "no-such-project", "--yes"]);
+    const result = await runProject(configDir, cacheDir, [
+      "delete", "no-such-project", "--confirm", "no-such-project",
+    ]);
     expect(result.exitCode).toBe(4);
     expect(result.stderr).toContain("[NOT_FOUND]");
   });

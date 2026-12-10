@@ -1,7 +1,8 @@
 import type { Command } from "commander";
 
-import { OpCliError, unknownIfUnfinished, writeFailure } from "../core/errors.js";
+import { unknownIfUnfinished, writeFailure } from "../core/errors.js";
 import { apiDeleteRaw, apiPatchRaw } from "../core/http.js";
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import {
   addQueryScopeOptions,
   connectQuery,
@@ -62,23 +63,21 @@ function registerStar(
 }
 
 function registerDelete(query: Command, runtime: QueryRuntime): void {
-  addQueryScopeOptions(
+  addQueryScopeOptions(confirmationOptions(
     query
       .command("delete")
       .description("Delete one saved query after explicit confirmation")
-      .argument("<id-or-name>", "query id or exact name")
-      .option("--yes", "confirm the deletion"),
-  ).action(async (reference: string, options: QueryScopeOptions & { readonly yes?: boolean }) => {
-    // The guard fires before any resolution or traffic.
-    if (options.yes !== true) {
-      throw new OpCliError(
-        "USAGE_ERROR",
-        `query delete refuses to remove "${reference}" without confirmation; `
-          + "deleting a query is irreversible.",
-        "repeat the command with --yes to confirm the deletion.",
-      );
-    }
+      .argument("<id-or-name>", "query id or exact name"),
+    "yes",
+  )).action(async (reference: string, options: QueryScopeOptions & ConfirmationFlags) => {
     refuseDefault(reference);
+    // The reference names the target well enough: the gate fires before
+    // any resolution or traffic.
+    requireConfirmation(options, {
+      command: "query delete",
+      tier: "yes",
+      target: `query ${JSON.stringify(reference)}`,
+    });
     const connection = await connectQuery(runtime, options);
     const ref = await resolveSavedQuery(connection, reference);
     const { id } = ref;

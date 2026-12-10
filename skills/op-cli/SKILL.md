@@ -15,16 +15,37 @@ numeric; use each command's help to distinguish them. Run any command below with
 - If the CLI lacks a command or flag for what you need, stop and report that
   gap to the user. Never fall back to `curl`, hand-built HTTP calls, or reads
   of `credentials.json`; there is no escape hatch by design. To file a GitHub
-  issue for a coverage gap (outside deliberate omissions such as `user delete`
-  or escape hatches) or a CLI bug, follow [REPORTING.md](REPORTING.md).
-- Deletions need an explicit `--yes`: `wp delete <id> --yes`,
-  `time delete <id> --yes`, `project delete <reference> --yes`,
-  `query delete <reference> --yes`. They are
-  irreversible; never work around a refused deletion through another
-  route. Deleting a work package cascades on the server: its descendants
-  are deleted with it, and `wp delete` names the descendant count in both
-  its refusal and its confirmation. There is no `user delete` by design;
-  report that refusal to the user instead of improvising.
+  issue for a coverage gap or a CLI bug, follow [REPORTING.md](REPORTING.md).
+  This version has no `user delete` command: report that to the user.
+- Dangerous commands write nothing until confirmed. Without their flag they
+  read only what describes the blast radius, print that preview, and exit
+  `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
+  - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
+    `project member remove`, and `wp unwatch --user` naming another user.
+  - `--confirm <target>`: `project delete`. The refusal names the project
+    it resolved, as `project <name> (<id>)`; copy that name or id into
+    `--confirm`, never the reference you typed: confirming what the
+    project really is makes a wrong reference fail. A value that matches
+    nothing writes nothing, and `--yes` is refused with a hint naming
+    `--confirm`.
+
+  To run one: run it without the flag, show the user the preview from the
+  refusal message, and repeat it with the flag the hint names only after
+  the user approves that change. The changes are irreversible; a refusal
+  ends the attempt, so report it rather than reaching the same result by
+  another route. Deleting a work package also deletes its descendants, and
+  `wp delete` names their count in the preview. `project unstar` and
+  `wp unwatch` for yourself undo only your own state and need no flag;
+  `wp unwatch --user` naming someone else removes their watch and needs
+  `--yes`.
+- Commands whose `--help` says "Enterprise only" need an instance with an
+  active OpenProject Enterprise token.
+- `FEATURE_UNAVAILABLE` means the instance lacks the feature: an older
+  release, a module disabled in the project (`project sprints` and
+  `project buckets` need Backlogs), or an Enterprise feature without a
+  token. The CLI works as designed. Tell the user which feature is missing
+  and quote the hint, which names the module to enable, the release to
+  upgrade to, or the Enterprise requirement.
 - Conventions that are easy to guess wrong:
   - OpenProject 17 calls projects workspaces. `--workspace` is an alias of
     `--project` on every command that takes it (both may name the same project,
@@ -181,6 +202,8 @@ op-cli wp list --accountable me
 op-cli wp watchers <id>
 op-cli wp watch <id> --user Linh
 op-cli wp unwatch <id>
+# removing someone else's watch needs --yes after the user approves
+op-cli wp unwatch <id> --user Linh --yes
 op-cli wp list --watcher me
 # create without staying on the watcher list (creators are auto-subscribed)
 op-cli wp create Quiet --no-watch
@@ -211,6 +234,7 @@ op-cli wp attachment-download <attachment-id> --output <path-or-dir> --force
 # relations between work packages
 op-cli wp relations <id>
 op-cli wp relate <id> <to>
+op-cli wp unrelate <id> <other> --yes
 # which fields exist for a work package's project and type
 op-cli wp schema <id>
 # log and manage time; hours accept 1.5, 1h30m, PT1H30M
@@ -231,7 +255,11 @@ op-cli project copy <reference> Copy --identifier web-copy
 op-cli project version create <reference> 1.0.0 --status open --start 2026-12-01 --end 2026-12-31
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
-op-cli project member remove <project> <user>
+op-cli project member remove <project> <user> --yes
+# delete a project: run it once without --confirm, then copy the name (or
+# id) the refusal names as "project <name> (<id>)" into --confirm
+op-cli project delete <reference>
+op-cli project delete <reference> --confirm <name-from-preview>
 # queries (saved work package views): list, then inspect one by id, exact
 # name, or default; a default project scopes both, --global keeps queries
 # without a project, --all-projects ignores the default project; a name
@@ -332,7 +360,7 @@ op-cli notification unread <id> --json
 ## Error contract
 
 Read `[CODE]` on stderr (or `code` in JSON); do not match English prose.
-Codes are a closed set with stable exit codes, 0 through 8.
+Codes are a closed set with stable exit codes, 0 through 10.
 
 | Code | Exit | Recovery action |
 |---|---|---|
@@ -346,3 +374,5 @@ Codes are a closed set with stable exit codes, 0 through 8.
 | NETWORK_ERROR | 6 | check URL and network; after a write, state is unknown, verify first |
 | UNSUPPORTED_VERSION | 7 | instance needs OpenProject v13+ (API v3); upgrade or report |
 | PERMISSION_DENIED | 8 | the account lacks a permission; logging in again will not help, ask an admin or skip that operation |
+| FEATURE_UNAVAILABLE | 9 | the instance lacks the feature (module disabled in the project, older release, or Enterprise only without a token); the hint names which; not a CLI bug: tell the user, then skip that operation or ask an admin |
+| CONFIRMATION_REQUIRED | 10 | a dangerous command wrote nothing; read the preview in the message, show it to the user, then repeat with the flag the hint names (`--yes`, or `--confirm` with the target's exact id or name) only after the user approves |

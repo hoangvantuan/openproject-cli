@@ -1171,8 +1171,8 @@ describe("wp unrelate", () => {
     expect(writes).toHaveLength(0);
   });
 
-  test("finds the relation between two work packages and deletes it", async () => {
-    const root = await makeTempRoom("op-cli-wp-unrelate-delete-");
+  test("without --yes exits 10, previews the relations, and deletes nothing", async () => {
+    const root = await makeTempRoom("op-cli-wp-unrelate-guard-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const { writes } = installMockApi({
       gets: {
@@ -1185,6 +1185,31 @@ describe("wp unrelate", () => {
     });
 
     const result = await runWp(configDir, cacheDir, ["unrelate", "1520", "1401"]);
+
+    expect(result.exitCode).toBe(10);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(
+      "[CONFIRMATION_REQUIRED] wp unrelate refuses to remove every relation between work"
+        + " packages 1520 and 1401 without confirmation. Found 1 relation: 650 (follows)."
+        + " Hint: repeat the command with --yes to confirm.\n",
+    );
+    expect(writes).toHaveLength(0);
+  });
+
+  test("with --yes finds the relation between two work packages and deletes it", async () => {
+    const root = await makeTempRoom("op-cli-wp-unrelate-delete-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const { writes } = installMockApi({
+      gets: {
+        [relationsPath(1520, "&pageSize=100")]: halCollection(2, [
+          relationElement(650, 1520, "Fix login redirect", 1401, "Ship 0.1"),
+          relationElement(651, 1520, "Fix login redirect", 1500, "Other task"),
+        ]),
+      },
+      writes: [{ path: "/api/v3/relations/650", method: "DELETE", status: 204 }],
+    });
+
+    const result = await runWp(configDir, cacheDir, ["unrelate", "1520", "1401", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     expect(writes).toHaveLength(1);
@@ -1217,7 +1242,7 @@ describe("wp unrelate", () => {
       writes: [{ path: "/api/v3/relations/650", method: "DELETE", status: 204 }],
     });
 
-    const result = await runWp(configDir, cacheDir, ["unrelate", "1520", "1401"]);
+    const result = await runWp(configDir, cacheDir, ["unrelate", "1520", "1401", "--yes"]);
 
     expect(result.exitCode).toBe(0);
     expect(writes).toHaveLength(1);

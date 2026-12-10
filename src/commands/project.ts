@@ -3,6 +3,9 @@ import type { Command } from "commander";
 import { formatCell, renderTable } from "../output/table.js";
 
 import { OpCliError, writeRefusal } from "../core/errors.js";
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
+import { plural } from "../core/plural.js";
+import { BACKLOGS, requireFeature, type Feature } from "../core/feature.js";
 import { filtersQuery, type WpFilter } from "../core/filters.js";
 import {
   emitRows,
@@ -759,6 +762,11 @@ export function registerProjectCommands(
        * to need none.
        */
       readonly moved?: (projectId: number) => string;
+      /**
+       * The feature the collection root belongs to: a 404 on it means the
+       * instance lacks the feature, not a wrong id (ADR-0008).
+       */
+      readonly feature?: Feature;
     } = {},
   ): Command =>
     project
@@ -770,7 +778,7 @@ export function registerProjectCommands(
       .option("--profile <name>", "use this profile for this command only")
       .option("--project <name-or-id>", "override the profile default project")
       .action(async (reference: string, options: ScopeOptions) => {
-        const { tableCells, moved } = extras;
+        const { tableCells, moved, feature } = extras;
         const { getPage } = await connect(runtime, options);
         const hit = await resolveProjectRef(getPage, reference);
         const collect = async (path: string): Promise<{
@@ -789,12 +797,13 @@ export function registerProjectCommands(
           }
           return { rows, shown };
         };
-        const collected = moved === undefined
-          ? await collect(endpoint(hit))
-          : await withMovedRetry(
-            () => collect(endpoint(hit)),
-            () => collect(moved(hit.id)),
-          );
+        const path = endpoint(hit);
+        const read = (): ReturnType<typeof collect> => moved === undefined
+          ? collect(path)
+          : withMovedRetry(() => collect(path), () => collect(moved(hit.id)));
+        const collected = feature === undefined
+          ? await read()
+          : await requireFeature(feature, path, read);
         emitRows(
           vocabularyRuntime,
           columns,
@@ -828,6 +837,7 @@ export function registerProjectCommands(
         return status === "" ? {} : { status };
       },
       moved: (projectId) => `${WORKSPACES_COLLECTION}/${String(projectId)}/sprints`,
+      feature: BACKLOGS,
     },
   );
   registerVocabulary(
@@ -835,7 +845,10 @@ export function registerProjectCommands(
     "List the backlog buckets a work package in this project may use",
     (hit) => `${PROJECTS_COLLECTION}/${String(hit.id)}/backlog_buckets`,
     BUCKET_COLUMNS,
-    { moved: (projectId) => `${WORKSPACES_COLLECTION}/${String(projectId)}/backlog_buckets` },
+    {
+      moved: (projectId) => `${WORKSPACES_COLLECTION}/${String(projectId)}/backlog_buckets`,
+      feature: BACKLOGS,
+    },
   );
   registerVocabulary(
     "types",
@@ -988,14 +1001,14 @@ export function registerProjectCommands(
       renderRecord(runtime, options, flattenHalRecord(body));
     });
 
-  member
+  confirmationOptions(member
     .command("remove")
-    .description("Remove one principal's membership from the project")
+    .description("Remove one principal's membership from the project after explicit confirmation")
     .argument("<reference>", "project, by id, identifier, or name")
-    .argument("<principal>", "user or group, by name, id, or me")
+    .argument("<principal>", "user or group, by name, id, or me"), "yes")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, principal: string, options: {
+    .action(async (reference: string, principal: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
@@ -1050,6 +1063,14 @@ export function registerProjectCommands(
       if (membershipId === undefined) {
         throw new OpCliError("INTERNAL_ERROR");
       }
+      // The reads above find the one membership; nothing is written
+      // without --yes, terminal or not.
+      requireConfirmation(options, {
+        command: "project member remove",
+        tier: "yes",
+        target: `membership ${String(membershipId)} of ${JSON.stringify(principal)} `
+          + `in project ${hit.name} (${String(hit.id)})`,
+      });
       await apiDelete(
         profile.instanceUrl,
         profile.apiKey,
@@ -1064,34 +1085,77 @@ export function registerProjectCommands(
   // ---------------------------------------------------------------------------
   // project delete
 
-  project
+  /**
+   * The total of a collection, read with one one-element page. Undefined
+   * when the instance will not say: a preview read that fails must not
+   * hide the refusal, and it only words the blast radius.
+   */
+  const totalOf = async (profile: ActiveProfile, path: string): Promise<number | undefined> => {
+    try {
+      const page = await apiGet(profile.instanceUrl, profile.apiKey, withPageSize(path, 1)) as {
+        total?: unknown;
+      };
+      return typeof page.total === "number" ? page.total : undefined;
+    } catch (error) {
+      if (error instanceof OpCliError) {
+        return undefined;
+      }
+      throw error;
+    }
+  };
+
+  /** "has 2 subprojects and 40 work packages; they are deleted with it." */
+  const projectBlastRadius = async (
+    profile: ActiveProfile,
+    hit: ProjectHit,
+  ): Promise<string | undefined> => {
+    const ancestor: Array<WpFilter> = [
+      { name: "ancestor", operator: "=", values: [String(hit.id)] },
+    ];
+    const [subprojects, workPackages] = await Promise.all([
+      totalOf(profile, `${PROJECTS_COLLECTION}?filters=${filtersQuery(ancestor)}`),
+      totalOf(profile, `${PROJECTS_COLLECTION}/${String(hit.id)}/work_packages`),
+    ]);
+    const parts = [
+      subprojects === undefined || subprojects === 0
+        ? undefined
+        : plural(subprojects, "subproject", "subprojects"),
+      workPackages === undefined || workPackages === 0
+        ? undefined
+        : plural(workPackages, "work package", "work packages"),
+    ].filter((part): part is string => part !== undefined);
+    return parts.length === 0
+      ? undefined
+      : `Project ${hit.name} (${String(hit.id)}) has ${parts.join(" and ")}; they are deleted with it.`;
+  };
+
+  confirmationOptions(project
     .command("delete")
-    .description("Delete one project after explicit confirmation")
-    .argument("<reference>", "project, by id, identifier, or name")
-    .option("--yes", "confirm the deletion")
+    .description("Delete one project after typing its id or name back with --confirm")
+    .argument("<reference>", "project, by id, identifier, or name"), "confirm")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: {
-      yes?: boolean;
+    .action(async (reference: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
-      // The guard fires before any resolution or traffic: without --yes
-      // nothing is read, nothing is sent, with or without a terminal.
-      if (options.yes !== true) {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          `project delete refuses to remove "${reference}" without confirmation; `
-            + "deleting a project is irreversible.",
-          "repeat the command with --yes to confirm the deletion.",
-        );
-      }
       const { getPage } = await connect(runtime, options);
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
       });
+      // Resolution and the preview are the only traffic before the gate:
+      // --confirm is compared with the resolved project, so a wrong
+      // reference fails instead of destroying the wrong project.
       const hit = await resolveProjectRef(getPage, reference);
+      const preview = await projectBlastRadius(profile, hit);
+      requireConfirmation(options, {
+        command: "project delete",
+        tier: "confirm",
+        target: `project ${hit.name} (${String(hit.id)})`,
+        accepts: [String(hit.id), hit.identifier, hit.name],
+        ...(preview === undefined ? {} : { preview }),
+      });
       await apiDelete(
         profile.instanceUrl,
         profile.apiKey,

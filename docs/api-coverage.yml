@@ -1,0 +1,2485 @@
+# API coverage ledger (ADR-0008): every operation of the stable OpenProject
+# API v3 spec, by operationId, with exactly one state.
+#
+#   command   the op-cli command that calls it              (field: command)
+#   internal  used under the hood by resolution or a command (field: used_by)
+#   excluded  deliberately not offered                       (field: reason)
+#   planned   temporary: not covered yet                     (field: issue)
+#
+# tier is the confirmation tier of ADR-0007: none | yes | confirm.
+# exempt: a DELETE with tier none must say why it is not dangerous (it only
+# undoes the caller's own reversible personal state, ADR-0007), and name any
+# condition under which the command still asks for --yes.
+# edition: enterprise marks an operation of a paid-plan feature (ADR-0008).
+# tag is the first tag the spec gives the operation.
+#
+# Check against the latest stable spec: npm run coverage:check
+operations:
+  - operationId: get_root
+    method: GET
+    path: "/api/v3"
+    tag: "Root"
+    state: internal
+    used_by: "doctor and metadata refresh (instance API and core version)"
+    tier: none
+  - operationId: list_actions
+    method: GET
+    path: "/api/v3/actions"
+    tag: "Actions & capabilities"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_action
+    method: GET
+    path: "/api/v3/actions/{id}"
+    tag: "Actions & capabilities"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_activity
+    method: GET
+    path: "/api/v3/activities/{id}"
+    tag: "Activities"
+    state: internal
+    used_by: "wp comment-edit (reads the comment before editing)"
+    tier: none
+  - operationId: update_activity
+    method: PATCH
+    path: "/api/v3/activities/{id}"
+    tag: "Activities"
+    state: command
+    command: "wp comment-edit"
+    tier: none
+  - operationId: list_activity_attachments
+    method: GET
+    path: "/api/v3/activities/{id}/attachments"
+    tag: "Activities"
+    state: planned
+    issue: 84
+    tier: none
+  - operationId: create_activity_attachment
+    method: POST
+    path: "/api/v3/activities/{id}/attachments"
+    tag: "Activities"
+    state: planned
+    issue: 84
+    tier: none
+  - operationId: prepare_activity_attachment_upload
+    method: POST
+    path: "/api/v3/activities/{id}/attachments/prepare"
+    tag: "Activities"
+    state: planned
+    issue: 84
+    tier: none
+  - operationId: list_activity_emoji_reactions
+    method: GET
+    path: "/api/v3/activities/{id}/emoji_reactions"
+    tag: "Activities"
+    state: planned
+    issue: 84
+    tier: none
+  - operationId: toggle_activity_emoji_reaction
+    method: PATCH
+    path: "/api/v3/activities/{id}/emoji_reactions"
+    tag: "Activities"
+    state: planned
+    issue: 84
+    tier: none
+  - operationId: list_ai_text_actions
+    method: GET
+    path: "/api/v3/ai_text_actions"
+    tag: "AI"
+    state: planned
+    issue: 113
+    tier: none
+    edition: enterprise
+  - operationId: create_ai_text_transform_run
+    method: POST
+    path: "/api/v3/ai_text_transform_runs"
+    tag: "AI"
+    state: planned
+    issue: 113
+    tier: none
+    edition: enterprise
+  - operationId: get_ai_text_transform_run
+    method: GET
+    path: "/api/v3/ai_text_transform_runs/{id}"
+    tag: "AI"
+    state: planned
+    issue: 113
+    tier: none
+    edition: enterprise
+  - operationId: cancel_ai_text_transform_run
+    method: POST
+    path: "/api/v3/ai_text_transform_runs/{id}/cancel"
+    tag: "AI"
+    state: planned
+    issue: 113
+    tier: none
+    edition: enterprise
+  - operationId: create_attachment
+    method: POST
+    path: "/api/v3/attachments"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: prepare_attachment_upload
+    method: POST
+    path: "/api/v3/attachments/prepare"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: delete_attachment
+    method: DELETE
+    path: "/api/v3/attachments/{id}"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: yes
+  - operationId: get_attachment
+    method: GET
+    path: "/api/v3/attachments/{id}"
+    tag: "Attachments"
+    state: command
+    command: "wp attachment-download"
+    tier: none
+  - operationId: complete_attachment_upload
+    method: GET
+    path: "/api/v3/attachments/{id}/uploaded"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: get_budget
+    method: GET
+    path: "/api/v3/budgets/{id}"
+    tag: "Budgets"
+    state: planned
+    issue: 108
+    tier: none
+  - operationId: list_capabilities
+    method: GET
+    path: "/api/v3/capabilities"
+    tag: "Actions & capabilities"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_global_context
+    method: GET
+    path: "/api/v3/capabilities/contexts/global"
+    tag: "Actions & capabilities"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_capabilities
+    method: GET
+    path: "/api/v3/capabilities/{id}"
+    tag: "Actions & capabilities"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_category
+    method: GET
+    path: "/api/v3/categories/{id}"
+    tag: "Categories"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: get_configuration
+    method: GET
+    path: "/api/v3/configuration"
+    tag: "Configuration"
+    state: internal
+    used_by: "doctor (instance reachability) and wp attach (maximum attachment size)"
+    tier: none
+  - operationId: get_custom_action
+    method: GET
+    path: "/api/v3/custom_actions/{id}"
+    tag: "Custom actions"
+    state: planned
+    issue: 110
+    tier: none
+    edition: enterprise
+  - operationId: execute_custom_action
+    method: POST
+    path: "/api/v3/custom_actions/{id}/execute"
+    tag: "Custom actions"
+    state: planned
+    issue: 110
+    tier: none
+    edition: enterprise
+  - operationId: get_custom_field
+    method: GET
+    path: "/api/v3/custom_fields/{id}"
+    tag: "Custom fields"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_custom_field_items
+    method: GET
+    path: "/api/v3/custom_fields/{id}/items"
+    tag: "Custom fields"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_custom_field_item
+    method: GET
+    path: "/api/v3/custom_field_items/{id}"
+    tag: "Custom fields"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_custom_field_item_branch
+    method: GET
+    path: "/api/v3/custom_field_items/{id}/branch"
+    tag: "Custom fields"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_custom_option
+    method: GET
+    path: "/api/v3/custom_options/{id}"
+    tag: "Custom options"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: list_non_working_days
+    method: GET
+    path: "/api/v3/days/non_working"
+    tag: "Work schedule"
+    state: planned
+    issue: 92
+    tier: none
+  - operationId: get_non_working_day
+    method: GET
+    path: "/api/v3/days/non_working/{date}"
+    tag: "Work schedule"
+    state: planned
+    issue: 92
+    tier: none
+  - operationId: list_week_days
+    method: GET
+    path: "/api/v3/days/week"
+    tag: "Work schedule"
+    state: planned
+    issue: 92
+    tier: none
+  - operationId: get_week_day
+    method: GET
+    path: "/api/v3/days/week/{day}"
+    tag: "Work schedule"
+    state: planned
+    issue: 92
+    tier: none
+  - operationId: list_days
+    method: GET
+    path: "/api/v3/days"
+    tag: "Work schedule"
+    state: planned
+    issue: 92
+    tier: none
+  - operationId: get_day
+    method: GET
+    path: "/api/v3/days/{date}"
+    tag: "Work schedule"
+    state: planned
+    issue: 92
+    tier: none
+  - operationId: list_documents
+    method: GET
+    path: "/api/v3/documents"
+    tag: "Documents"
+    state: planned
+    issue: 95
+    tier: none
+  - operationId: get_document
+    method: GET
+    path: "/api/v3/documents/{id}"
+    tag: "Documents"
+    state: planned
+    issue: 95
+    tier: none
+  - operationId: update_document
+    method: PATCH
+    path: "/api/v3/documents/{id}"
+    tag: "Documents"
+    state: planned
+    issue: 95
+    tier: none
+  - operationId: create_document_collaboration_token
+    method: POST
+    path: "/api/v3/documents/{id}/collaboration_token"
+    tag: "Documents"
+    state: planned
+    issue: 95
+    tier: none
+  - operationId: get_file_link
+    method: GET
+    path: "/api/v3/file_links/{id}"
+    tag: "File links"
+    state: planned
+    issue: 86
+    tier: none
+  - operationId: delete_file_link
+    method: DELETE
+    path: "/api/v3/file_links/{id}"
+    tag: "File links"
+    state: planned
+    issue: 86
+    tier: yes
+  - operationId: open_file_link
+    method: GET
+    path: "/api/v3/file_links/{id}/open"
+    tag: "File links"
+    state: planned
+    issue: 86
+    tier: none
+  - operationId: download_file_link
+    method: GET
+    path: "/api/v3/file_links/{id}/download"
+    tag: "File links"
+    state: planned
+    issue: 86
+    tier: none
+  - operationId: list_grids
+    method: GET
+    path: "/api/v3/grids"
+    tag: "Grids"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: create_grid
+    method: POST
+    path: "/api/v3/grids"
+    tag: "Grids"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: validate_grid_create_form
+    method: POST
+    path: "/api/v3/grids/form"
+    tag: "Grids"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: get_grid
+    method: GET
+    path: "/api/v3/grids/{id}"
+    tag: "Grids"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: update_grid
+    method: PATCH
+    path: "/api/v3/grids/{id}"
+    tag: "Grids"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: validate_grid_update_form
+    method: POST
+    path: "/api/v3/grids/{id}/form"
+    tag: "Grids"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: list_groups
+    method: GET
+    path: "/api/v3/groups"
+    tag: "Groups"
+    state: planned
+    issue: 99
+    tier: none
+  - operationId: create_group
+    method: POST
+    path: "/api/v3/groups"
+    tag: "Groups"
+    state: planned
+    issue: 99
+    tier: none
+  - operationId: delete_group
+    method: DELETE
+    path: "/api/v3/groups/{id}"
+    tag: "Groups"
+    state: planned
+    issue: 99
+    tier: confirm
+  - operationId: get_group
+    method: GET
+    path: "/api/v3/groups/{id}"
+    tag: "Groups"
+    state: planned
+    issue: 99
+    tier: none
+  - operationId: update_group
+    method: PATCH
+    path: "/api/v3/groups/{id}"
+    tag: "Groups"
+    state: planned
+    issue: 99
+    tier: yes
+  - operationId: list_help_texts
+    method: GET
+    path: "/api/v3/help_texts"
+    tag: "Help texts"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_help_text
+    method: GET
+    path: "/api/v3/help_texts/{id}"
+    tag: "Help texts"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: list_all_labels
+    method: GET
+    path: "/api/v3/labels"
+    tag: "Labels"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: create_label
+    method: POST
+    path: "/api/v3/labels"
+    tag: "Labels"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_label
+    method: GET
+    path: "/api/v3/labels/{id}"
+    tag: "Labels"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: list_meetings
+    method: GET
+    path: "/api/v3/meetings"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: create_meeting
+    method: POST
+    path: "/api/v3/meetings"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting
+    method: GET
+    path: "/api/v3/meetings/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: update_meeting
+    method: PATCH
+    path: "/api/v3/meetings/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: delete_meeting
+    method: DELETE
+    path: "/api/v3/meetings/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: yes
+  - operationId: list_meeting_agenda_items
+    method: GET
+    path: "/api/v3/meetings/{id}/agenda_items"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting_agenda_item_by_meeting
+    method: GET
+    path: "/api/v3/meetings/{meeting_id}/agenda_items/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: create_meeting_agenda_item
+    method: POST
+    path: "/api/v3/meeting_agenda_items"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting_agenda_item
+    method: GET
+    path: "/api/v3/meeting_agenda_items/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: update_meeting_agenda_item
+    method: PATCH
+    path: "/api/v3/meeting_agenda_items/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: delete_meeting_agenda_item
+    method: DELETE
+    path: "/api/v3/meeting_agenda_items/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: yes
+  - operationId: move_meeting_agenda_item_to_next_meeting
+    method: POST
+    path: "/api/v3/meeting_agenda_items/{id}/move_to_next_meeting"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: upvote_meeting_agenda_item
+    method: POST
+    path: "/api/v3/meeting_agenda_items/{id}/upvote"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: downvote_meeting_agenda_item
+    method: POST
+    path: "/api/v3/meeting_agenda_items/{id}/downvote"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: upvote_meeting_agenda_item_by_meeting
+    method: POST
+    path: "/api/v3/meetings/{meeting_id}/agenda_items/{id}/upvote"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: downvote_meeting_agenda_item_by_meeting
+    method: POST
+    path: "/api/v3/meetings/{meeting_id}/agenda_items/{id}/downvote"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: list_meeting_outcomes
+    method: GET
+    path: "/api/v3/meetings/{meeting_id}/agenda_items/{agenda_item_id}/outcomes"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting_outcome_by_agenda_item
+    method: GET
+    path: "/api/v3/meetings/{meeting_id}/agenda_items/{agenda_item_id}/outcomes/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: create_meeting_outcome
+    method: POST
+    path: "/api/v3/meeting_outcomes"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting_outcome
+    method: GET
+    path: "/api/v3/meeting_outcomes/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: update_meeting_outcome
+    method: PATCH
+    path: "/api/v3/meeting_outcomes/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: delete_meeting_outcome
+    method: DELETE
+    path: "/api/v3/meeting_outcomes/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: yes
+  - operationId: list_attachments_by_meeting
+    method: GET
+    path: "/api/v3/meetings/{id}/attachments"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: add_attachment_to_meeting
+    method: POST
+    path: "/api/v3/meetings/{id}/attachments"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: prepare_meeting_attachment_upload
+    method: POST
+    path: "/api/v3/meetings/{id}/attachments/prepare"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: validate_meeting_update_form
+    method: POST
+    path: "/api/v3/meetings/{id}/form"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: list_meeting_sections
+    method: GET
+    path: "/api/v3/meetings/{id}/sections"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting_section_by_meeting
+    method: GET
+    path: "/api/v3/meetings/{meeting_id}/sections/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: create_meeting_section
+    method: POST
+    path: "/api/v3/meeting_sections"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting_section
+    method: GET
+    path: "/api/v3/meeting_sections/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: update_meeting_section
+    method: PATCH
+    path: "/api/v3/meeting_sections/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: delete_meeting_section
+    method: DELETE
+    path: "/api/v3/meeting_sections/{id}"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: yes
+  - operationId: validate_meeting_create_form
+    method: POST
+    path: "/api/v3/meetings/form"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: get_meeting_schema
+    method: GET
+    path: "/api/v3/meetings/schema"
+    tag: "Meetings"
+    state: planned
+    issue: 93
+    tier: none
+  - operationId: list_memberships
+    method: GET
+    path: "/api/v3/memberships"
+    tag: "Memberships"
+    state: internal
+    used_by: "metadata members (meta members, wp assignee resolution) and project member remove"
+    tier: none
+  - operationId: create_membership
+    method: POST
+    path: "/api/v3/memberships"
+    tag: "Memberships"
+    state: command
+    command: "project member add"
+    tier: none
+  - operationId: list_available_projects_for_memberships
+    method: GET
+    path: "/api/v3/memberships/available_projects"
+    tag: "Memberships"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: validate_membership_create_form
+    method: POST
+    path: "/api/v3/memberships/form"
+    tag: "Memberships"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_membership_schema
+    method: GET
+    path: "/api/v3/memberships/schema"
+    tag: "Memberships"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: delete_membership
+    method: DELETE
+    path: "/api/v3/memberships/{id}"
+    tag: "Memberships"
+    state: command
+    command: "project member remove"
+    tier: yes
+  - operationId: get_membership
+    method: GET
+    path: "/api/v3/memberships/{id}"
+    tag: "Memberships"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: update_membership
+    method: PATCH
+    path: "/api/v3/memberships/{id}"
+    tag: "Memberships"
+    state: planned
+    issue: 100
+    tier: yes
+  - operationId: validate_membership_update_form
+    method: POST
+    path: "/api/v3/memberships/{id}/form"
+    tag: "Memberships"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_my_preferences
+    method: GET
+    path: "/api/v3/my_preferences"
+    tag: "User preferences"
+    state: planned
+    issue: 98
+    tier: none
+  - operationId: update_my_preferences
+    method: PATCH
+    path: "/api/v3/my_preferences"
+    tag: "User preferences"
+    state: planned
+    issue: 98
+    tier: none
+  - operationId: list_news
+    method: GET
+    path: "/api/v3/news"
+    tag: "News"
+    state: planned
+    issue: 96
+    tier: none
+  - operationId: create_news
+    method: POST
+    path: "/api/v3/news"
+    tag: "News"
+    state: planned
+    issue: 96
+    tier: none
+  - operationId: get_news
+    method: GET
+    path: "/api/v3/news/{id}"
+    tag: "News"
+    state: planned
+    issue: 96
+    tier: none
+  - operationId: update_news
+    method: PATCH
+    path: "/api/v3/news/{id}"
+    tag: "News"
+    state: planned
+    issue: 96
+    tier: none
+  - operationId: delete_news
+    method: DELETE
+    path: "/api/v3/news/{id}"
+    tag: "News"
+    state: planned
+    issue: 96
+    tier: yes
+  - operationId: list_notifications
+    method: GET
+    path: "/api/v3/notifications"
+    tag: "Notifications"
+    state: command
+    command: "notification list"
+    tier: none
+  - operationId: read_notifications
+    method: POST
+    path: "/api/v3/notifications/read_ian"
+    tag: "Notifications"
+    state: planned
+    issue: 91
+    tier: none
+  - operationId: unread_notifications
+    method: POST
+    path: "/api/v3/notifications/unread_ian"
+    tag: "Notifications"
+    state: planned
+    issue: 91
+    tier: none
+  - operationId: get_notification
+    method: GET
+    path: "/api/v3/notifications/{id}"
+    tag: "Notifications"
+    state: command
+    command: "notification get"
+    tier: none
+  - operationId: get_notification_detail
+    method: GET
+    path: "/api/v3/notifications/{notification_id}/details/{id}"
+    tag: "Notifications"
+    state: planned
+    issue: 91
+    tier: none
+  - operationId: read_notification
+    method: POST
+    path: "/api/v3/notifications/{id}/read_ian"
+    tag: "Notifications"
+    state: command
+    command: "notification read"
+    tier: none
+  - operationId: unread_notification
+    method: POST
+    path: "/api/v3/notifications/{id}/unread_ian"
+    tag: "Notifications"
+    state: command
+    command: "notification unread"
+    tier: none
+  - operationId: get_oauth_application
+    method: GET
+    path: "/api/v3/oauth_applications/{id}"
+    tag: "OAuth 2"
+    state: planned
+    issue: 109
+    tier: none
+  - operationId: get_oauth_client_credentials
+    method: GET
+    path: "/api/v3/oauth_client_credentials/{id}"
+    tag: "OAuth 2"
+    state: planned
+    issue: 109
+    tier: none
+  - operationId: get_openapi
+    method: GET
+    path: "/api/v3/openapi.json"
+    tag: "OpenAPI"
+    state: excluded
+    reason: "the OpenAPI document describes the API itself and resolves nothing; the coverage check downloads the published stable spec instead"
+    tier: none
+  - operationId: list_placeholder_users
+    method: GET
+    path: "/api/v3/placeholder_users"
+    tag: "Placeholder users"
+    state: planned
+    issue: 111
+    tier: none
+    edition: enterprise
+  - operationId: create_placeholder_user
+    method: POST
+    path: "/api/v3/placeholder_users"
+    tag: "Placeholder users"
+    state: planned
+    issue: 111
+    tier: none
+    edition: enterprise
+  - operationId: delete_placeholder_user
+    method: DELETE
+    path: "/api/v3/placeholder_users/{id}"
+    tag: "Placeholder users"
+    state: planned
+    issue: 111
+    tier: confirm
+    edition: enterprise
+  - operationId: get_placeholder_user
+    method: GET
+    path: "/api/v3/placeholder_users/{id}"
+    tag: "Placeholder users"
+    state: planned
+    issue: 111
+    tier: none
+    edition: enterprise
+  - operationId: update_placeholder_user
+    method: PATCH
+    path: "/api/v3/placeholder_users/{id}"
+    tag: "Placeholder users"
+    state: planned
+    issue: 111
+    tier: none
+    edition: enterprise
+  - operationId: list_portfolios
+    method: GET
+    path: "/api/v3/portfolios"
+    tag: "Portfolios"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: get_portfolio
+    method: GET
+    path: "/api/v3/portfolios/{id}"
+    tag: "Portfolios"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: update_portfolio
+    method: PATCH
+    path: "/api/v3/portfolios/{id}"
+    tag: "Portfolios"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: delete_portfolio
+    method: DELETE
+    path: "/api/v3/portfolios/{id}"
+    tag: "Portfolios"
+    state: planned
+    issue: 112
+    tier: confirm
+    edition: enterprise
+  - operationId: validate_portfolio_update_form
+    method: POST
+    path: "/api/v3/portfolios/{id}/form"
+    tag: "Portfolios"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: get_post
+    method: GET
+    path: "/api/v3/posts/{id}"
+    tag: "Posts"
+    state: planned
+    issue: 97
+    tier: none
+  - operationId: list_attachments_by_post
+    method: GET
+    path: "/api/v3/posts/{id}/attachments"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: add_attachment_to_post
+    method: POST
+    path: "/api/v3/posts/{id}/attachments"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: prepare_post_attachment_upload
+    method: POST
+    path: "/api/v3/posts/{id}/attachments/prepare"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: list_principals
+    method: GET
+    path: "/api/v3/principals"
+    tag: "Principals"
+    state: internal
+    used_by: "resolution of principals (project member add, mentions, wp assignee names)"
+    tier: none
+  - operationId: list_principal_hourly_rates
+    method: GET
+    path: "/api/v3/principals/{id}/hourly_rates"
+    tag: "Hourly rates"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: create_principal_hourly_rate
+    method: POST
+    path: "/api/v3/principals/{id}/hourly_rates"
+    tag: "Hourly rates"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: get_principal_hourly_rate
+    method: GET
+    path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
+    tag: "Hourly rates"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: update_principal_hourly_rate
+    method: PATCH
+    path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
+    tag: "Hourly rates"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: delete_principal_hourly_rate
+    method: DELETE
+    path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
+    tag: "Hourly rates"
+    state: planned
+    issue: 102
+    tier: yes
+  - operationId: list_all_priorities
+    method: GET
+    path: "/api/v3/priorities"
+    tag: "Priorities"
+    state: command
+    command: "meta priorities"
+    tier: none
+  - operationId: get_priority
+    method: GET
+    path: "/api/v3/priorities/{id}"
+    tag: "Priorities"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: list_programs
+    method: GET
+    path: "/api/v3/programs"
+    tag: "Programs"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: get_program
+    method: GET
+    path: "/api/v3/programs/{id}"
+    tag: "Programs"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: update_program
+    method: PATCH
+    path: "/api/v3/programs/{id}"
+    tag: "Programs"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: delete_program
+    method: DELETE
+    path: "/api/v3/programs/{id}"
+    tag: "Programs"
+    state: planned
+    issue: 112
+    tier: confirm
+    edition: enterprise
+  - operationId: validate_program_update_form
+    method: POST
+    path: "/api/v3/programs/{id}/form"
+    tag: "Programs"
+    state: planned
+    issue: 112
+    tier: none
+    edition: enterprise
+  - operationId: get_project_phase
+    method: GET
+    path: "/api/v3/project_phases/{id}"
+    tag: "Project phases"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: list_project_phase_definitions
+    method: GET
+    path: "/api/v3/project_phase_definitions"
+    tag: "Project phase definitions"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: get_project_phase_definition
+    method: GET
+    path: "/api/v3/project_phase_definitions/{id}"
+    tag: "Project phase definitions"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: list_project_storages
+    method: GET
+    path: "/api/v3/project_storages"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: get_project_storage
+    method: GET
+    path: "/api/v3/project_storages/{id}"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: open_project_storage
+    method: GET
+    path: "/api/v3/project_storages/{id}/open"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: list_projects
+    method: GET
+    path: "/api/v3/projects"
+    tag: "Projects"
+    state: command
+    command: "project list"
+    tier: none
+  - operationId: create_project
+    method: POST
+    path: "/api/v3/projects"
+    tag: "Projects"
+    state: command
+    command: "project create"
+    tier: none
+  - operationId: validate_project_create_form
+    method: POST
+    path: "/api/v3/projects/form"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: get_project_schema
+    method: GET
+    path: "/api/v3/projects/schema"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: delete_project
+    method: DELETE
+    path: "/api/v3/projects/{id}"
+    tag: "Projects"
+    state: command
+    command: "project delete"
+    tier: confirm
+  - operationId: get_project
+    method: GET
+    path: "/api/v3/projects/{id}"
+    tag: "Projects"
+    state: command
+    command: "project get"
+    tier: none
+  - operationId: update_project
+    method: PATCH
+    path: "/api/v3/projects/{id}"
+    tag: "Projects"
+    state: command
+    command: "project update"
+    tier: none
+  - operationId: validate_project_update_form
+    method: POST
+    path: "/api/v3/projects/{id}/form"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: create_project_copy
+    method: POST
+    path: "/api/v3/projects/{id}/copy"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: validate_project_copy_form
+    method: POST
+    path: "/api/v3/projects/{id}/copy/form"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: get_project_status
+    method: GET
+    path: "/api/v3/project_statuses/{id}"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: list_available_parent_project_candidates
+    method: GET
+    path: "/api/v3/projects/available_parent_projects"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: get_budgets_of_a_project
+    method: GET
+    path: "/api/v3/projects/{id}/budgets"
+    tag: "Budgets"
+    state: planned
+    issue: 108
+    tier: none
+  - operationId: get_default_query_for_project
+    method: GET
+    path: "/api/v3/projects/{id}/queries/default"
+    tag: "Queries"
+    state: internal
+    used_by: "query get default (fallback when the workspaces route is missing)"
+    tier: none
+  - operationId: list_query_filter_instance_schemas_for_project
+    method: GET
+    path: "/api/v3/projects/{id}/queries/filter_instance_schemas"
+    tag: "Query filter instance schema"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_schema_for_project_queries
+    method: GET
+    path: "/api/v3/projects/{id}/queries/schema"
+    tag: "Queries"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_project_work_package_collection
+    method: GET
+    path: "/api/v3/projects/{id}/work_packages"
+    tag: "Work packages"
+    state: internal
+    used_by: "wp list (own project collection when subprojects are excluded)"
+    tier: none
+  - operationId: create_project_work_package
+    method: POST
+    path: "/api/v3/projects/{id}/work_packages"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: validate_project_work_package_create_form
+    method: POST
+    path: "/api/v3/projects/{id}/work_packages/form"
+    tag: "Work packages"
+    state: internal
+    used_by: "metadata custom fields (work package form per type)"
+    tier: none
+  - operationId: list_available_assignees_for_project
+    method: GET
+    path: "/api/v3/projects/{id}/available_assignees"
+    tag: "Projects"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: list_categories_of_a_project
+    method: GET
+    path: "/api/v3/projects/{id}/categories"
+    tag: "Categories"
+    state: command
+    command: "project categories"
+    tier: none
+  - operationId: list_sprints_in_project
+    method: GET
+    path: "/api/v3/projects/{id}/sprints"
+    tag: "Sprints"
+    state: command
+    command: "project sprints"
+    tier: none
+  - operationId: list_types_available_in_a_project
+    method: GET
+    path: "/api/v3/projects/{id}/types"
+    tag: "Types"
+    state: command
+    command: "project types"
+    tier: none
+  - operationId: list_versions_available_in_a_project
+    method: GET
+    path: "/api/v3/projects/{id}/versions"
+    tag: "Versions"
+    state: command
+    command: "project versions"
+    tier: none
+  - operationId: unfavorite_project
+    method: DELETE
+    path: "/api/v3/projects/{id}/favorite"
+    tag: "Projects"
+    state: command
+    command: "project unstar"
+    tier: none
+    exempt: "undoes only the caller's own star; project star restores it"
+  - operationId: favorite_project
+    method: POST
+    path: "/api/v3/projects/{id}/favorite"
+    tag: "Projects"
+    state: command
+    command: "project star"
+    tier: none
+  - operationId: get_project_configuration
+    method: GET
+    path: "/api/v3/projects/{id}/configuration"
+    tag: "Configuration"
+    state: excluded
+    reason: "returns the instance configuration plus project-level settings; no command needs it and resolution reads nothing from it"
+    tier: none
+  - operationId: list_ai_text_actions_by_project
+    method: GET
+    path: "/api/v3/projects/{id}/ai_text_actions"
+    tag: "AI"
+    state: planned
+    issue: 113
+    tier: none
+    edition: enterprise
+  - operationId: list_queries
+    method: GET
+    path: "/api/v3/queries"
+    tag: "Queries"
+    state: command
+    command: "query list"
+    tier: none
+  - operationId: create_query
+    method: POST
+    path: "/api/v3/queries"
+    tag: "Queries"
+    state: command
+    command: "query create"
+    tier: none
+  - operationId: list_available_projects_for_query
+    method: GET
+    path: "/api/v3/queries/available_projects"
+    tag: "Queries"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_query_column
+    method: GET
+    path: "/api/v3/queries/columns/{id}"
+    tag: "Query columns"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_default_query
+    method: GET
+    path: "/api/v3/queries/default"
+    tag: "Queries"
+    state: command
+    command: "query get"
+    tier: none
+  - operationId: list_query_filter_instance_schemas
+    method: GET
+    path: "/api/v3/queries/filter_instance_schemas"
+    tag: "Query filter instance schema"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_query_filter_instance_schema
+    method: GET
+    path: "/api/v3/queries/filter_instance_schemas/{id}"
+    tag: "Query filter instance schema"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_query_filter
+    method: GET
+    path: "/api/v3/queries/filters/{id}"
+    tag: "Query filters"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: validate_query_create_form
+    method: POST
+    path: "/api/v3/queries/form"
+    tag: "Queries"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_query_operator
+    method: GET
+    path: "/api/v3/queries/operators/{id}"
+    tag: "Query operators"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_schema_for_global_queries
+    method: GET
+    path: "/api/v3/queries/schema"
+    tag: "Queries"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_query_sort_by
+    method: GET
+    path: "/api/v3/queries/sort_bys/{id}"
+    tag: "Query sort bys"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: delete_query
+    method: DELETE
+    path: "/api/v3/queries/{id}"
+    tag: "Queries"
+    state: command
+    command: "query delete"
+    tier: yes
+  - operationId: get_query
+    method: GET
+    path: "/api/v3/queries/{id}"
+    tag: "Queries"
+    state: command
+    command: "query get"
+    tier: none
+  - operationId: update_query
+    method: PATCH
+    path: "/api/v3/queries/{id}"
+    tag: "Queries"
+    state: command
+    command: "query update"
+    tier: none
+  - operationId: validate_query_update_form
+    method: POST
+    path: "/api/v3/queries/{id}/form"
+    tag: "Queries"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: star_query
+    method: PATCH
+    path: "/api/v3/queries/{id}/star"
+    tag: "Queries"
+    state: command
+    command: "query star"
+    tier: none
+  - operationId: unstar_query
+    method: PATCH
+    path: "/api/v3/queries/{id}/unstar"
+    tag: "Queries"
+    state: command
+    command: "query unstar"
+    tier: none
+  - operationId: list_recurring_meetings
+    method: GET
+    path: "/api/v3/recurring_meetings"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: create_recurring_meeting
+    method: POST
+    path: "/api/v3/recurring_meetings"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: get_recurring_meeting
+    method: GET
+    path: "/api/v3/recurring_meetings/{id}"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: update_recurring_meeting
+    method: PATCH
+    path: "/api/v3/recurring_meetings/{id}"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: delete_recurring_meeting
+    method: DELETE
+    path: "/api/v3/recurring_meetings/{id}"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: yes
+  - operationId: end_recurring_meeting
+    method: POST
+    path: "/api/v3/recurring_meetings/{id}/end"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: complete_recurring_meeting_template
+    method: POST
+    path: "/api/v3/recurring_meetings/{id}/template_completed"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: list_recurring_meeting_occurrences_upcoming
+    method: GET
+    path: "/api/v3/recurring_meetings/{id}/occurrences/upcoming"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: list_recurring_meeting_occurrences_past
+    method: GET
+    path: "/api/v3/recurring_meetings/{id}/occurrences/past"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: list_recurring_meeting_occurrences_cancelled
+    method: GET
+    path: "/api/v3/recurring_meetings/{id}/occurrences/cancelled"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: list_recurring_meeting_occurrences_open
+    method: GET
+    path: "/api/v3/recurring_meetings/{id}/occurrences/open"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: cancel_recurring_meeting_occurrence
+    method: DELETE
+    path: "/api/v3/recurring_meetings/{id}/occurrences/{start_time}"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: yes
+  - operationId: create_recurring_meeting_occurrence
+    method: POST
+    path: "/api/v3/recurring_meetings/{id}/occurrences/{start_time}/init"
+    tag: "Recurring meetings"
+    state: planned
+    issue: 94
+    tier: none
+  - operationId: list_relations
+    method: GET
+    path: "/api/v3/relations"
+    tag: "Relations"
+    state: command
+    command: "wp relations"
+    tier: none
+  - operationId: get_relation
+    method: GET
+    path: "/api/v3/relations/{id}"
+    tag: "Relations"
+    state: planned
+    issue: 83
+    tier: none
+  - operationId: delete_relation
+    method: DELETE
+    path: "/api/v3/relations/{id}"
+    tag: "Relations"
+    state: command
+    command: "wp unrelate"
+    tier: yes
+  - operationId: update_relation
+    method: PATCH
+    path: "/api/v3/relations/{id}"
+    tag: "Relations"
+    state: planned
+    issue: 83
+    tier: none
+  - operationId: get_repository_branch
+    method: GET
+    path: "/api/v3/repository_branches/{id}"
+    tag: "Repositories"
+    state: planned
+    issue: 107
+    tier: none
+  - operationId: get_repository_commit
+    method: GET
+    path: "/api/v3/repository_commits/{id}"
+    tag: "Repositories"
+    state: planned
+    issue: 107
+    tier: none
+  - operationId: get_repository_issue
+    method: GET
+    path: "/api/v3/repository_issues/{id}"
+    tag: "Repositories"
+    state: planned
+    issue: 107
+    tier: none
+  - operationId: get_repository_merge_request
+    method: GET
+    path: "/api/v3/repository_merge_requests/{id}"
+    tag: "Repositories"
+    state: planned
+    issue: 107
+    tier: none
+  - operationId: list_repository_merge_request_pipelines
+    method: GET
+    path: "/api/v3/repository_merge_requests/{id}/repository_pipelines"
+    tag: "Repositories"
+    state: planned
+    issue: 107
+    tier: none
+  - operationId: get_repository_pipeline
+    method: GET
+    path: "/api/v3/repository_pipelines/{id}"
+    tag: "Repositories"
+    state: planned
+    issue: 107
+    tier: none
+  - operationId: get_revision
+    method: GET
+    path: "/api/v3/revisions/{id}"
+    tag: "Revisions"
+    state: planned
+    issue: 107
+    tier: none
+  - operationId: list_reminders
+    method: GET
+    path: "/api/v3/reminders"
+    tag: "Reminders"
+    state: planned
+    issue: 87
+    tier: none
+  - operationId: update_reminder
+    method: PATCH
+    path: "/api/v3/reminders/{id}"
+    tag: "Reminders"
+    state: planned
+    issue: 87
+    tier: none
+  - operationId: delete_reminder
+    method: DELETE
+    path: "/api/v3/reminders/{id}"
+    tag: "Reminders"
+    state: planned
+    issue: 87
+    tier: yes
+  - operationId: list_roles
+    method: GET
+    path: "/api/v3/roles"
+    tag: "Roles"
+    state: internal
+    used_by: "resolution of role names for project member add"
+    tier: none
+  - operationId: get_role
+    method: GET
+    path: "/api/v3/roles/{id}"
+    tag: "Roles"
+    state: planned
+    issue: 100
+    tier: none
+  - operationId: get_spec_json
+    method: GET
+    path: "/api/v3/spec.json"
+    tag: "OpenAPI"
+    state: excluded
+    reason: "the OpenAPI document describes the API itself and resolves nothing; the coverage check downloads the published stable spec instead"
+    tier: none
+  - operationId: get_spec
+    method: GET
+    path: "/api/v3/spec.yml"
+    tag: "OpenAPI"
+    state: excluded
+    reason: "the OpenAPI document describes the API itself and resolves nothing; the coverage check downloads the published stable spec instead"
+    tier: none
+  - operationId: list_sprints
+    method: GET
+    path: "/api/v3/sprints"
+    tag: "Sprints"
+    state: planned
+    issue: 90
+    tier: none
+  - operationId: get_sprint
+    method: GET
+    path: "/api/v3/sprints/{id}"
+    tag: "Sprints"
+    state: planned
+    issue: 90
+    tier: none
+  - operationId: list_statuses
+    method: GET
+    path: "/api/v3/statuses"
+    tag: "Statuses"
+    state: command
+    command: "meta statuses"
+    tier: none
+  - operationId: get_status
+    method: GET
+    path: "/api/v3/statuses/{id}"
+    tag: "Statuses"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: list_storages
+    method: GET
+    path: "/api/v3/storages"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: create_storage
+    method: POST
+    path: "/api/v3/storages"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: get_storage
+    method: GET
+    path: "/api/v3/storages/{id}"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: update_storage
+    method: PATCH
+    path: "/api/v3/storages/{id}"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: delete_storage
+    method: DELETE
+    path: "/api/v3/storages/{id}"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: confirm
+  - operationId: get_storage_files
+    method: GET
+    path: "/api/v3/storages/{id}/files"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: get_storage_file
+    method: GET
+    path: "/api/v3/storages/{storage_id}/files/{file_id}"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: prepare_storage_file_upload
+    method: POST
+    path: "/api/v3/storages/{id}/files/prepare_upload"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: create_storage_folder
+    method: POST
+    path: "/api/v3/storages/{id}/folders"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: create_storage_oauth_credentials
+    method: POST
+    path: "/api/v3/storages/{id}/oauth_client_credentials"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: open_storage
+    method: GET
+    path: "/api/v3/storages/{id}/open"
+    tag: "Storages"
+    state: planned
+    issue: 106
+    tier: none
+  - operationId: list_time_entries
+    method: GET
+    path: "/api/v3/time_entries"
+    tag: "Time entries"
+    state: command
+    command: "time list"
+    tier: none
+  - operationId: create_time_entry
+    method: POST
+    path: "/api/v3/time_entries"
+    tag: "Time entries"
+    state: command
+    command: "time log"
+    tier: none
+  - operationId: validate_time_entry_update_form
+    method: POST
+    path: "/api/v3/time_entries/{id}/form"
+    tag: "Time entries"
+    state: planned
+    issue: 89
+    tier: none
+  - operationId: get_time_entries_activity
+    method: GET
+    path: "/api/v3/time_entries/activities/{id}"
+    tag: "Time entry activities"
+    state: planned
+    issue: 89
+    tier: none
+  - operationId: list_available_projects_for_time_entries
+    method: GET
+    path: "/api/v3/time_entries/available_projects"
+    tag: "Time entries"
+    state: planned
+    issue: 89
+    tier: none
+  - operationId: validate_time_entry_create_form
+    method: POST
+    path: "/api/v3/time_entries/form"
+    tag: "Time entries"
+    state: internal
+    used_by: "metadata activities (time entry activities of a project)"
+    tier: none
+  - operationId: get_time_entry_schema
+    method: GET
+    path: "/api/v3/time_entries/schema"
+    tag: "Time entries"
+    state: planned
+    issue: 89
+    tier: none
+  - operationId: delete_time_entry
+    method: DELETE
+    path: "/api/v3/time_entries/{id}"
+    tag: "Time entries"
+    state: command
+    command: "time delete"
+    tier: yes
+  - operationId: get_time_entry
+    method: GET
+    path: "/api/v3/time_entries/{id}"
+    tag: "Time entries"
+    state: command
+    command: "time get"
+    tier: none
+  - operationId: update_time_entry
+    method: PATCH
+    path: "/api/v3/time_entries/{id}"
+    tag: "Time entries"
+    state: command
+    command: "time update"
+    tier: none
+  - operationId: list_all_types
+    method: GET
+    path: "/api/v3/types"
+    tag: "Types"
+    state: command
+    command: "meta types"
+    tier: none
+  - operationId: get_type
+    method: GET
+    path: "/api/v3/types/{id}"
+    tag: "Types"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: list_users
+    method: GET
+    path: "/api/v3/users"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: none
+  - operationId: create_user
+    method: POST
+    path: "/api/v3/users"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: none
+  - operationId: get_user_schema
+    method: GET
+    path: "/api/v3/users/schema"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: none
+  - operationId: delete_user
+    method: DELETE
+    path: "/api/v3/users/{id}"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: confirm
+  - operationId: get_user
+    method: GET
+    path: "/api/v3/users/{id}"
+    tag: "Users"
+    state: command
+    command: "auth status"
+    tier: none
+  - operationId: update_user
+    method: PATCH
+    path: "/api/v3/users/{id}"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: confirm
+  - operationId: validate_user_update_form
+    method: POST
+    path: "/api/v3/users/{id}/form"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: none
+  - operationId: unlock_user
+    method: DELETE
+    path: "/api/v3/users/{id}/lock"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: yes
+  - operationId: lock_user
+    method: POST
+    path: "/api/v3/users/{id}/lock"
+    tag: "Users"
+    state: planned
+    issue: 98
+    tier: confirm
+  - operationId: list_user_non_working_times
+    method: GET
+    path: "/api/v3/users/{id}/non_working_times"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: create_user_non_working_time
+    method: POST
+    path: "/api/v3/users/{id}/non_working_times"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: get_user_non_working_time
+    method: GET
+    path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: update_user_non_working_time
+    method: PATCH
+    path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: delete_user_non_working_time
+    method: DELETE
+    path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: yes
+  - operationId: list_user_working_hours
+    method: GET
+    path: "/api/v3/users/{id}/working_hours"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: create_user_working_hours
+    method: POST
+    path: "/api/v3/users/{id}/working_hours"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: get_user_working_hours_record
+    method: GET
+    path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: update_user_working_hours_record
+    method: PATCH
+    path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: none
+  - operationId: delete_user_working_hours_record
+    method: DELETE
+    path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
+    tag: "User working times"
+    state: planned
+    issue: 102
+    tier: yes
+  - operationId: get_values_schema
+    method: GET
+    path: "/api/v3/values/schemas/{id}"
+    tag: "Values"
+    state: excluded
+    reason: "schema of the generic Values resource; plumbing for forms, resolves nothing"
+    tier: none
+  - operationId: list_versions
+    method: GET
+    path: "/api/v3/versions"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: create_version
+    method: POST
+    path: "/api/v3/versions"
+    tag: "Versions"
+    state: command
+    command: "project version create"
+    tier: none
+  - operationId: list_available_projects_for_versions
+    method: GET
+    path: "/api/v3/versions/available_projects"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: validate_version_create_form
+    method: POST
+    path: "/api/v3/versions/form"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: get_version_schema
+    method: GET
+    path: "/api/v3/versions/schema"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: get_version
+    method: GET
+    path: "/api/v3/versions/{id}"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: delete_version
+    method: DELETE
+    path: "/api/v3/versions/{id}"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: yes
+  - operationId: update_version
+    method: PATCH
+    path: "/api/v3/versions/{id}"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: validate_version_update_form
+    method: POST
+    path: "/api/v3/versions/{id}/form"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: list_projects_with_version
+    method: GET
+    path: "/api/v3/versions/{id}/projects"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: list_workspaces_with_version
+    method: GET
+    path: "/api/v3/versions/{id}/workspaces"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: list_views
+    method: GET
+    path: "/api/v3/views"
+    tag: "Views"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: get_view
+    method: GET
+    path: "/api/v3/views/{id}"
+    tag: "Views"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: create_views
+    method: POST
+    path: "/api/v3/views/{id}"
+    tag: "Views"
+    state: planned
+    issue: 105
+    tier: none
+  - operationId: get_wiki_page
+    method: GET
+    path: "/api/v3/wiki_pages/{id}"
+    tag: "Wiki pages"
+    state: planned
+    issue: 97
+    tier: none
+  - operationId: list_attachments_by_wiki_page
+    method: GET
+    path: "/api/v3/wiki_pages/{id}/attachments"
+    tag: "Wiki pages"
+    state: planned
+    issue: 97
+    tier: none
+  - operationId: add_attachment_to_wiki_page
+    method: POST
+    path: "/api/v3/wiki_pages/{id}/attachments"
+    tag: "Wiki pages"
+    state: planned
+    issue: 97
+    tier: none
+  - operationId: prepare_wiki_page_attachment_upload
+    method: POST
+    path: "/api/v3/wiki_pages/{id}/attachments/prepare"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: list_work_packages
+    method: GET
+    path: "/api/v3/work_packages"
+    tag: "Work packages"
+    state: command
+    command: "wp list"
+    tier: none
+  - operationId: create_work_package
+    method: POST
+    path: "/api/v3/work_packages"
+    tag: "Work packages"
+    state: command
+    command: "wp create"
+    tier: none
+  - operationId: delete_work_package
+    method: DELETE
+    path: "/api/v3/work_packages/{id}"
+    tag: "Work packages"
+    state: command
+    command: "wp delete"
+    tier: yes
+  - operationId: get_work_package
+    method: GET
+    path: "/api/v3/work_packages/{id}"
+    tag: "Work packages"
+    state: command
+    command: "wp get"
+    tier: none
+  - operationId: update_work_package
+    method: PATCH
+    path: "/api/v3/work_packages/{id}"
+    tag: "Work packages"
+    state: command
+    command: "wp update"
+    tier: none
+  - operationId: list_work_package_activities
+    method: GET
+    path: "/api/v3/work_packages/{id}/activities"
+    tag: "Work packages"
+    state: command
+    command: "wp history"
+    tier: none
+  - operationId: create_work_package_activity
+    method: POST
+    path: "/api/v3/work_packages/{id}/activities"
+    tag: "Work packages"
+    state: command
+    command: "wp comment"
+    tier: none
+  - operationId: list_work_package_activities_emoji_reactions
+    method: GET
+    path: "/api/v3/work_packages/{id}/activities_emoji_reactions"
+    tag: "Activities"
+    state: planned
+    issue: 84
+    tier: none
+  - operationId: list_ai_text_actions_by_work_package
+    method: GET
+    path: "/api/v3/work_packages/{id}/ai_text_actions"
+    tag: "AI"
+    state: planned
+    issue: 113
+    tier: none
+    edition: enterprise
+  - operationId: list_work_package_attachments
+    method: GET
+    path: "/api/v3/work_packages/{id}/attachments"
+    tag: "Attachments"
+    state: command
+    command: "wp attachments"
+    tier: none
+  - operationId: create_work_package_attachment
+    method: POST
+    path: "/api/v3/work_packages/{id}/attachments"
+    tag: "Attachments"
+    state: command
+    command: "wp attach"
+    tier: none
+  - operationId: prepare_work_package_attachment_upload
+    method: POST
+    path: "/api/v3/work_packages/{id}/attachments/prepare"
+    tag: "Attachments"
+    state: planned
+    issue: 85
+    tier: none
+  - operationId: list_available_assignees_for_work_package
+    method: GET
+    path: "/api/v3/work_packages/{id}/available_assignees"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_available_projects_for_work_package
+    method: GET
+    path: "/api/v3/work_packages/{id}/available_projects"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_available_relation_candidates
+    method: GET
+    path: "/api/v3/work_packages/{id}/available_relation_candidates"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_available_watchers_for_work_package
+    method: GET
+    path: "/api/v3/work_packages/{id}/available_watchers"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: create_work_package_file_link
+    method: POST
+    path: "/api/v3/work_packages/{id}/file_links"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_work_package_file_links
+    method: GET
+    path: "/api/v3/work_packages/{id}/file_links"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: validate_work_package_update_form
+    method: POST
+    path: "/api/v3/work_packages/{id}/form"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: get_work_package_pdf
+    method: GET
+    path: "/api/v3/work_packages/{id}/pdf"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_work_package_revisions
+    method: GET
+    path: "/api/v3/work_packages/{id}/revisions"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: create_relation
+    method: POST
+    path: "/api/v3/work_packages/{id}/relations"
+    tag: "Relations"
+    state: command
+    command: "wp relate"
+    tier: none
+  - operationId: list_work_package_repository_branches
+    method: GET
+    path: "/api/v3/work_packages/{id}/repository_branches"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_work_package_repository_commits
+    method: GET
+    path: "/api/v3/work_packages/{id}/repository_commits"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_work_package_repository_issues
+    method: GET
+    path: "/api/v3/work_packages/{id}/repository_issues"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_work_package_repository_merge_requests
+    method: GET
+    path: "/api/v3/work_packages/{id}/repository_merge_requests"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_work_package_reminders
+    method: GET
+    path: "/api/v3/work_packages/{id}/reminders"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: create_work_package_reminder
+    method: POST
+    path: "/api/v3/work_packages/{id}/reminders"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_watchers
+    method: GET
+    path: "/api/v3/work_packages/{id}/watchers"
+    tag: "Work packages"
+    state: command
+    command: "wp watchers"
+    tier: none
+  - operationId: add_watcher
+    method: POST
+    path: "/api/v3/work_packages/{id}/watchers"
+    tag: "Work packages"
+    state: command
+    command: "wp watch"
+    tier: none
+  - operationId: remove_watcher
+    method: DELETE
+    path: "/api/v3/work_packages/{id}/watchers/{user_id}"
+    tag: "Work packages"
+    state: command
+    command: "wp unwatch"
+    tier: none
+    exempt: "removing the caller's own watch only undoes their own state, which wp watch restores; removing another user's watch (--user naming someone else) needs --yes"
+  - operationId: validate_work_package_create_form
+    method: POST
+    path: "/api/v3/work_packages/form"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_work_package_schemas
+    method: GET
+    path: "/api/v3/work_packages/schemas"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: get_work_package_schema
+    method: GET
+    path: "/api/v3/work_packages/schemas/{identifier}"
+    tag: "Work packages"
+    state: command
+    command: "wp schema"
+    tier: none
+  - operationId: list_workspace
+    method: GET
+    path: "/api/v3/workspaces"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: get_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: update_workspace
+    method: PATCH
+    path: "/api/v3/workspaces/{id}"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: delete_workspace
+    method: DELETE
+    path: "/api/v3/workspaces/{id}"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: confirm
+  - operationId: list_available_assignees_for_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}/available_assignees"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: list_categories_of_a_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}/categories"
+    tag: "Categories"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: unfavorite_workspace
+    method: DELETE
+    path: "/api/v3/workspaces/{id}/favorite"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: yes
+  - operationId: favorite_workspace
+    method: POST
+    path: "/api/v3/workspaces/{id}/favorite"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: none
+  - operationId: get_default_query_for_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}/queries/default"
+    tag: "Queries"
+    state: command
+    command: "query get"
+    tier: none
+  - operationId: list_query_filter_instance_schemas_for_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}/queries/filter_instance_schemas"
+    tag: "Query filter instance schema"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: get_schema_for_workspace_queries
+    method: GET
+    path: "/api/v3/workspaces/{id}/queries/schema"
+    tag: "Queries"
+    state: planned
+    issue: 104
+    tier: none
+  - operationId: list_types_available_in_a_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}/types"
+    tag: "Types"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_workspace_work_package_collection
+    method: GET
+    path: "/api/v3/workspaces/{id}/work_packages"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: create_workspace_work_package
+    method: POST
+    path: "/api/v3/workspaces/{id}/work_packages"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: validate_workspace_work_package_create_form
+    method: POST
+    path: "/api/v3/workspaces/{id}/work_packages/form"
+    tag: "Work packages"
+    state: planned
+    issue: 82
+    tier: none
+  - operationId: list_versions_available_in_a_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}/versions"
+    tag: "Versions"
+    state: planned
+    issue: 88
+    tier: none
+  - operationId: list_labels_by_workspace
+    method: GET
+    path: "/api/v3/workspaces/{id}/labels"
+    tag: "Labels"
+    state: planned
+    issue: 101
+    tier: none
+  - operationId: get_workspace_schema
+    method: GET
+    path: "/api/v3/workspaces/schema"
+    tag: "Workspaces"
+    state: planned
+    issue: 103
+    tier: none
