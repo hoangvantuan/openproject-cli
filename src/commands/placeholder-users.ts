@@ -15,7 +15,7 @@ import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiDeleteRaw, apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { collectionTotal } from "../core/paginate.js";
-import { plural } from "../core/plural.js";
+import { joinAnd, plural } from "../core/plural.js";
 import {
   PLACEHOLDER_USERS_COLLECTION,
   resolveGroupRef,
@@ -112,16 +112,9 @@ async function deletePreview(getPage: GetPage, read: PlaceholderRead): Promise<s
     ...(assigned === undefined ? [] : [`is assignee of ${plural(assigned, "work package", "work packages")}`]),
     ...(accountable === undefined ? [] : [`is accountable for ${plural(accountable, "work package", "work packages")}`]),
   ];
-  const summary = facts.length === 0 ? "" : `${read.name} ${joinFacts(facts)}. `;
+  const summary = facts.length === 0 ? "" : `${read.name} ${joinAnd(facts)}. `;
   return `${summary}Deleting it removes its memberships and puts "Deleted user" in its place `
     + "on every work package that names it; it cannot be undone.";
-}
-
-/** "a, b and c". */
-function joinFacts(facts: ReadonlyArray<string>): string {
-  return facts.length <= 1
-    ? facts.join("")
-    : `${facts.slice(0, -1).join(", ")} and ${facts[facts.length - 1] ?? ""}`;
 }
 
 /** A placeholder user name: trimmed, and never empty. */

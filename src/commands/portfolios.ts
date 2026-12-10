@@ -15,7 +15,7 @@ import { filtersQuery, type WpFilter } from "../core/filters.js";
 import { flattenHalRecord, toFormattable } from "../core/hal.js";
 import { apiDeleteRaw, apiPatchRaw } from "../core/http.js";
 import { collectionTotal } from "../core/paginate.js";
-import { plural } from "../core/plural.js";
+import { joinAnd, plural } from "../core/plural.js";
 import type { GetPage } from "../context/principals.js";
 import {
   optionalBooleanFlag,
@@ -215,11 +215,8 @@ async function blastRadius(
   parts.push(...counted(workPackages, "work package", "work packages"));
   const sentences: Array<string> = [];
   if (parts.length > 0) {
-    const listed = parts.length === 1
-      ? parts[0]
-      : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}`;
     sentences.push(
-      `${capitalised(kind)} ${projectLabel(hit)} has ${listed ?? ""} below it; they are deleted with it.`,
+      `${capitalised(kind)} ${projectLabel(hit)} has ${joinAnd(parts)} below it; they are deleted with it.`,
     );
   }
   if (members !== undefined && members > 0) {
