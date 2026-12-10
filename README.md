@@ -154,6 +154,13 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `discontinued`, or `none`), `--status-explanation` its explanation.
 <!-- #103 -->
 <!-- #104 -->
+- **What a query can use.** `query filters` lists the filters of the
+  project in context (or `--global`) with the operators each takes;
+  `query filter-get <filter>` adds its name and the value type of each
+  operator. `query column-get`, `query operator-get` (`=`, `!*`, `~` …),
+  and `query sort-by-get status:desc` show one column, operator, or sort
+  order by id, and `query available-projects` lists the projects and
+  portfolios a query can belong to.
 <!-- #105 -->
 - **Views and grids.** `view list` shows the views you can see (`--project`
   as typed, never the default project; `--global`; `--type table`,
