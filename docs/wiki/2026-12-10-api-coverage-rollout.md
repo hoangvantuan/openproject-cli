@@ -16,6 +16,11 @@ Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77
 
 - On 2026-12-10, the maintainer allowed implementer subagents to test against a live OpenProject instance through op-cli's `default` profile, writing only inside the sandbox project `test-project`; everything outside it is read-only. The instance URL is kept out of this repo on purpose.
 
+## W0 progress
+
+- On 2026-12-10, #80 was merged into `wave/w0` at `hoangvantuan/openproject-cli@663af07`. As of that commit, the seam is `requireFeature(feature, path, read)` in `src/core/feature.ts`; a collection root is detected by a non-numeric last path segment; the Enterprise hint comes from the command's declared `edition`, not from `availableFeatures`. `project sprints` / `project buckets` moved from exit 4 to exit 9 when Backlogs is missing (breaking, noted in CHANGELOG).
+- On 2026-12-10, two frictions were seen: `npx vitest run` in the main checkout also collects tests from `.claude/worktrees/*` (agent worktrees), and `test/smoke-script.test.ts` case "scoped failure cleans owned records: 'time update'" hit the 5 s per-test timeout under concurrent full runs while passing alone (17/17, three times).
+
 ## Related Pages
 
 - [2026-11-16 Session Decisions](2026-11-16-session-decisions.md)
