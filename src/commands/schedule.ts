@@ -138,10 +138,12 @@ async function readRows(profile: ActiveProfile, path: string): Promise<Array<Rec
 }
 
 /**
- * One day resource. A dated path ends in a non-numeric segment, which
- * requireFeature would take for a collection root, so a 404 here is told
- * apart by reading the week root: missing too → FEATURE_UNAVAILABLE,
- * present → the day itself is NOT_FOUND, worded by the caller.
+ * One day resource. A 404 means the day or the whole feature is missing,
+ * so the week root is read to tell them apart: missing too →
+ * FEATURE_UNAVAILABLE, present → the day itself is NOT_FOUND, worded by
+ * the caller. requireFeatureBelow reads the other way round (its parent is
+ * a resource, whose presence means the feature is missing), so it does
+ * not fit here.
  */
 async function readOne(
   profile: ActiveProfile,

@@ -40,6 +40,11 @@ test("a 404 on one resource stays NOT_FOUND", async () => {
   expect(error.exitCode).toBe(4);
 });
 
+test("a 404 on one resource addressed by date stays NOT_FOUND", async () => {
+  const error = await failureOf(MEETINGS, "/api/v3/days/non_working/2026-12-25", new OpCliError("NOT_FOUND"));
+  expect(error.code).toBe("NOT_FOUND");
+});
+
 test("a project-scoped collection root counts as a root", async () => {
   const error = await failureOf(MEETINGS, "/api/v3/projects/16/meetings", new OpCliError("NOT_FOUND"));
   expect(error.code).toBe("FEATURE_UNAVAILABLE");

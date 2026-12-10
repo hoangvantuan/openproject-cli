@@ -19,12 +19,13 @@ export const BACKLOGS: Feature = { name: "Backlogs", edition: "community", modul
 
 /**
  * True when the path names a collection, not one resource: its last
- * segment is not an id. `/api/v3/meetings` and
- * `/api/v3/projects/5/meetings` are roots; `/api/v3/meetings/5` is not.
+ * segment is neither an id nor a date. `/api/v3/meetings` and
+ * `/api/v3/projects/5/meetings` are roots; `/api/v3/meetings/5` and
+ * `/api/v3/days/non_working/2026-12-25` are not.
  */
 export function isCollectionRoot(path: string): boolean {
   const last = withoutQuery(path).replace(/\/+$/, "").split("/").pop() ?? "";
-  return last !== "" && !/^\d+$/.test(last);
+  return last !== "" && !/^\d+$/.test(last) && !/^\d{4}-\d{2}-\d{2}$/.test(last);
 }
 
 /** The path without its query string. */
