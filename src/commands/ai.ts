@@ -181,10 +181,15 @@ async function contextOf(
     const path = `/api/v3/projects/${String(project.id)}/ai_text_actions?typeId=${String(type.id)}`;
     return {
       path,
-      // The project and its type are known to exist, so a 404 here is the
-      // feature (an unknown typeId would 404 too; it was checked above).
+      // The type was checked above (an unknown typeId would 404 too); a 404
+      // re-reads the project, so one deleted meanwhile stays NOT_FOUND.
       listActions: async () => embeddedElements(
-        await requireFeature(AI_ASSISTANT, path, () => getPage(path)),
+        await requireFeatureBelow(
+          AI_ASSISTANT,
+          path,
+          () => resolveProjectRef(getPage, String(project.id)),
+          () => getPage(path),
+        ),
       ),
       payload: { projectId: project.id, typeId: type.id },
       where: ` for type ${type.name} in project ${project.name}`,

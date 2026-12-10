@@ -227,6 +227,24 @@ describe("ai actions", () => {
     expect(recorded.map((call) => call.path)).toEqual(["/api/v3/projects/12", "/api/v3/projects/12/types", path]);
   });
 
+  test("a 404 below a project that still exists is the missing feature", async () => {
+    const path = "/api/v3/projects/12/ai_text_actions?typeId=7";
+    const recorded = installApi([
+      { path: "/api/v3/projects/12", body: PROJECT_12 },
+      { path: "/api/v3/projects/12/types", body: PROJECT_TYPES },
+      { path, status: 404, body: NOT_FOUND_BODY },
+    ]);
+    const result = await op(["ai", "actions", "--project", "12", "--type", "Bug"]);
+    expect(result.exitCode).toBe(9);
+    expect(result.stderr).toContain(
+      "[FEATURE_UNAVAILABLE] The instance does not offer AI text assistant: /api/v3/projects/12/ai_text_actions answered 404.",
+    );
+    // requireFeatureBelow: the parent is read again only after the 404.
+    expect(recorded.map((call) => call.path)).toEqual([
+      "/api/v3/projects/12", "/api/v3/projects/12/types", path, "/api/v3/projects/12",
+    ]);
+  });
+
   test("a type not enabled in the project is refused before the AI read", async () => {
     const recorded = installApi([
       { path: "/api/v3/projects/12", body: PROJECT_12 },
