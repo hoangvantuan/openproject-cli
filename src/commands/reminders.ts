@@ -1,9 +1,8 @@
-import type { Command } from "commander";
-
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { emitRows, rowViewOf, type ParsedOptions } from "../core/define.js";
+import { emitRows, rowViewOf, withRecordOptions, type RecordOptions } from "../core/define.js";
 import {
   OpCliError,
+  rewordNotFound,
   unknownIfUnfinished,
   writeFailure,
   type WriteWording,
@@ -12,9 +11,10 @@ import { requireFeature, requireFeatureBelow, type Feature } from "../core/featu
 import { flattenHalRecord, isFlatLink } from "../core/hal.js";
 import { apiDeleteRaw, apiGet, apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { halNextPath } from "../core/paginate.js";
-import { isIdForm } from "../context/resolve.js";
+import { isCalendarDay } from "../core/scalars.js";
+import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
-import type { GroupRegistrar, GroupRuntime, WpRegistrar, WpHelpers } from "./wp.js";
+import type { GroupRegistrar, WpRegistrar } from "./wp.js";
 
 /**
  * Reminders: personal, dated prompts about one work package. The API
@@ -43,14 +43,6 @@ const DEFAULT_HOUR = 9;
 const AT_FORMS = "YYYY-MM-DD (09:00 local time), YYYY-MM-DDTHH:MM in local time, "
   + "or either with an offset such as 2026-12-11T09:00+07:00 or Z";
 
-type Runtime = Pick<GroupRuntime, "resolve" | "write" | "writeErr" | "setJsonMode">;
-
-interface CommonOptions {
-  json?: boolean;
-  fields?: string;
-  profile?: string;
-}
-
 /** One reminder as a flat record (ADR-0003); a note the API omits reads as null. */
 function reminderRow(element: unknown): Record<string, unknown> {
   const record = flattenHalRecord(element);
@@ -58,20 +50,7 @@ function reminderRow(element: unknown): Record<string, unknown> {
 }
 
 function requireReminderId(reference: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `reminder "${reference}" is not an id.`,
-      "reminders are addressed by their numeric id; run op-cli reminder list.",
-    );
-  }
-}
-
-function isRealDate(year: number, month: number, day: number): boolean {
-  const probe = new Date(Date.UTC(year, month - 1, day));
-  return probe.getUTCFullYear() === year
-    && probe.getUTCMonth() === month - 1
-    && probe.getUTCDate() === day;
+  requireIdForm(reference, "reminder", "reminders are addressed by their numeric id; run op-cli reminder list.");
 }
 
 /**
@@ -99,7 +78,7 @@ export function parseRemindAt(raw: string, flag = "--at"): string {
   const minute = match[5] === undefined ? 0 : Number(match[5]);
   const second = match[6] === undefined ? 0 : Number(match[6]);
   const zone = match[7];
-  if (!isRealDate(year, month, day) || hour > 23 || minute > 59 || second > 59) {
+  if (!isCalendarDay(year, month, day) || hour > 23 || minute > 59 || second > 59) {
     return refuse();
   }
   let instant: Date;
@@ -170,14 +149,6 @@ async function remindersOf(
   return readReminders(profile, REMINDERS_ROOT, (read) => requireFeature(REMINDERS, REMINDERS_ROOT, read), warn);
 }
 
-async function openProfile(
-  runtime: Runtime,
-  helpers: WpHelpers,
-  options: CommonOptions,
-): Promise<ActiveProfile> {
-  return helpers.openProfile(runtime, options);
-}
-
 /** The one reminder of the caller with this id, read from the list (the API has no single read). */
 async function findReminder(profile: ActiveProfile, reference: string): Promise<Record<string, unknown>> {
   const found = (await remindersOf(profile, () => undefined)).find((row) => String(row.id) === reference);
@@ -200,55 +171,38 @@ function describeTarget(row: Record<string, unknown>): string {
   return `Reminds at ${String(row.remindAt)} about ${wpText}${note}.`;
 }
 
-const WP_COMMON = (command: Command, json: string): Command => command
-  .option("--json", json)
-  .option("--fields <list>", "comma-separated columns to show")
-  .option("--profile <name>", "use this profile for this command only")
-  .option("--project <name-or-id>", "override the profile default project");
-
 /** `wp reminders <id>` and `wp remind <id> --at <datetime>`. */
 export const registerWpReminderCommands: WpRegistrar = (wp, runtime, helpers) => {
-  WP_COMMON(wp.command("reminders")
+  withRecordOptions(wp.command("reminders")
     .description("List your active reminders on one work package (reminders are personal)")
     .argument("<id>", "work package id"), "emit a flat JSON array")
-    .action(async (reference: string, options: ParsedOptions) => {
+    .action(async (reference: string, options: RecordOptions) => {
       runtime.setJsonMode(options.json === true);
       // --fields misuse is refused before any traffic.
       rowViewOf(REMINDER_COLUMNS, options);
       helpers.requireWpId(reference);
-      const profile = await helpers.openProfile(runtime, options as CommonOptions & { project?: string });
+      const profile = await helpers.openProfile(runtime, options);
       const path = `/api/v3/work_packages/${reference}/reminders`;
       const rows = await readReminders(profile, path, (read) => requireFeatureBelow(
         REMINDERS,
         path,
-        async () => {
-          try {
-            return await apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/work_packages/${reference}`);
-          } catch (error) {
-            if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-              throw new OpCliError(
-                "NOT_FOUND",
-                `work package ${reference} does not exist or is not visible to you.`,
-                "check the id; run op-cli wp list to find work packages.",
-              );
-            }
-            throw error;
-          }
-        },
+        () => rewordNotFound(
+          () => apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/work_packages/${reference}`),
+          () => helpers.wpNotFound(reference),
+        ),
         read,
       ), runtime.writeErr);
       emitRows(runtime, REMINDER_COLUMNS, rows, options);
     });
 
-  WP_COMMON(wp.command("remind")
+  withRecordOptions(wp.command("remind")
     .description("Set a personal reminder on one work package (one active reminder per work package)")
     .argument("<id>", "work package id")
     .requiredOption("--at <datetime>", `when to remind: ${AT_FORMS}`)
     .option("--note <text>", "note shown with the reminder"), "emit a flat JSON record")
-    .action(async (reference: string, options: CommonOptions & {
+    .action(async (reference: string, options: RecordOptions & {
       at: string;
       note?: string;
-      project?: string;
     }) => {
       helpers.requireWpId(reference);
       const remindAt = parseRemindAt(options.at);
@@ -275,11 +229,7 @@ export const registerWpReminderCommands: WpRegistrar = (wp, runtime, helpers) =>
         );
       }
       if (response.status === 404) {
-        throw new OpCliError(
-          "NOT_FOUND",
-          `work package ${reference} does not exist or is not visible to you.`,
-          "check the id; run op-cli wp list to find work packages.",
-        );
+        throw helpers.wpNotFound(reference);
       }
       if (response.status < 200 || response.status >= 300) {
         throw writeFailure(response.status, response.body, wording);
@@ -300,10 +250,10 @@ export const registerReminderGroup: GroupRegistrar = (program, runtime, helpers)
     .option("--json", "emit a flat JSON array")
     .option("--fields <list>", "comma-separated columns to show")
     .option("--profile <name>", "use this profile for this command only")
-    .action(async (options: ParsedOptions) => {
+    .action(async (options: RecordOptions) => {
       runtime.setJsonMode(options.json === true);
       rowViewOf(REMINDER_COLUMNS, options);
-      const profile = await openProfile(runtime, helpers, options as CommonOptions);
+      const profile = await helpers.openProfile(runtime, options);
       emitRows(runtime, REMINDER_COLUMNS, await remindersOf(profile, runtime.writeErr), options);
     });
 
@@ -315,7 +265,7 @@ export const registerReminderGroup: GroupRegistrar = (program, runtime, helpers)
     .option("--json", "emit a flat JSON record")
     .option("--fields <list>", "comma-separated columns to show")
     .option("--profile <name>", "use this profile for this command only")
-    .action(async (reference: string, options: CommonOptions & { at?: string; note?: string }) => {
+    .action(async (reference: string, options: RecordOptions & { at?: string; note?: string }) => {
       runtime.setJsonMode(options.json === true);
       requireReminderId(reference);
       if (options.at === undefined && options.note === undefined) {
@@ -330,7 +280,7 @@ export const registerReminderGroup: GroupRegistrar = (program, runtime, helpers)
         ...(options.at === undefined ? {} : { remindAt: parseRemindAt(options.at) }),
         ...noteBody(options.note),
       };
-      const profile = await openProfile(runtime, helpers, options);
+      const profile = await helpers.openProfile(runtime, options);
       const wording: WriteWording = {
         action: "update",
         unknown: "whether the reminder changed is unknown",
@@ -359,7 +309,7 @@ export const registerReminderGroup: GroupRegistrar = (program, runtime, helpers)
     .option("--profile <name>", "use this profile for this command only")
     .action(async (reference: string, options: { profile?: string } & ConfirmationFlags) => {
       requireReminderId(reference);
-      const profile = await openProfile(runtime, helpers, options);
+      const profile = await helpers.openProfile(runtime, options);
       const row = await findReminder(profile, reference);
       requireConfirmation(options, {
         command: "reminder delete",

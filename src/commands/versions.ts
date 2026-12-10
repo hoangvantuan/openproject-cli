@@ -1,7 +1,5 @@
-import type { Command } from "commander";
-
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { emitRows, rowViewOf, type CollectionColumn } from "../core/define.js";
+import { emitRows, rowViewOf, withRecordOptions, type CollectionColumn } from "../core/define.js";
 import {
   OpCliError,
   unknownIfUnfinished,
@@ -20,7 +18,7 @@ import {
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
 import { readDate } from "../core/scalars.js";
-import { isIdForm } from "../context/resolve.js";
+import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import {
   PROJECTS_COLLECTION,
@@ -31,6 +29,7 @@ import {
 import type { GroupRegistrar } from "./wp.js";
 
 export const VERSIONS_COLLECTION = "/api/v3/versions";
+const AVAILABLE_PROJECTS = `${VERSIONS_COLLECTION}/available_projects`;
 const VERSION_STATUSES = ["open", "locked", "closed"] as const;
 const VERSION_SHARINGS = ["none", "descendants", "hierarchy", "tree", "system"] as const;
 
@@ -151,13 +150,7 @@ export function versionCreatePayload(
 }
 
 function requireVersionId(reference: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `version "${reference}" is not an id.`,
-      "versions are addressed by their numeric id; run op-cli version list to see them.",
-    );
-  }
+  requireIdForm(reference, "version", "versions are addressed by their numeric id; run op-cli version list to see them.");
 }
 
 /** A write that never retries: a 5xx or an unfinished request is an unknown outcome. */
@@ -216,9 +209,11 @@ const SHARING_HELP = "none, descendants, hierarchy, tree, or system";
 async function flatElements(
   getPage: (path: string) => Promise<unknown>,
   path: string,
+  root?: string,
 ): Promise<Array<Record<string, unknown>>> {
   const rows: Array<Record<string, unknown>> = [];
-  for await (const element of halElements<unknown>(getPage, withPageSize(path, DEFAULT_PAGE_SIZE))) {
+  const start = withPageSize(path, DEFAULT_PAGE_SIZE);
+  for await (const element of halElements<unknown>(getPage, start, root)) {
     rows.push(flattenHalRecord(element));
   }
   return rows;
@@ -245,17 +240,12 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     };
   };
 
-  const withScope = (command: Command, projectHelp: string): Command => command
-    .option("--json", "emit a flat JSON array")
-    .option("--fields <list>", "comma-separated columns to show")
-    .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", projectHelp);
-
-  withScope(
+  withRecordOptions(
     version
       .command("list")
       .description("List versions: those a project may use, or every version visible")
       .option("--sharing <mode>", `only versions shared this way: ${SHARING_HELP}`),
+    "emit a flat JSON array",
     "list the versions this project may use (default: the profile project; without one, every visible version)",
   ).action(async (options: ListOptions & { sharing?: string }) => {
     runtime.setJsonMode(options.json === true);
@@ -440,12 +430,12 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     emitRows(helpers.collectionRuntime, VERSION_PROJECT_COLUMNS, await read(getPage), options);
   };
 
-  withScope(
+  withRecordOptions(
     version
       .command("projects")
       .description("List the projects that may use one version (its defining project and those it is shared with)")
       .argument("<id>", "version id"),
-    "override the profile default project",
+    "emit a flat JSON array",
   ).action(async (reference: string, options: ListOptions) => {
     runtime.setJsonMode(options.json === true);
     rowViewOf(VERSION_PROJECT_COLUMNS, options);
@@ -457,17 +447,18 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     ));
   });
 
-  withScope(
+  withRecordOptions(
     version
       .command("available-projects")
       .description("List the projects you may create versions in (manage versions permission)"),
-    "override the profile default project",
+    "emit a flat JSON array",
   ).action(async (options: ListOptions) => {
     runtime.setJsonMode(options.json === true);
     rowViewOf(VERSION_PROJECT_COLUMNS, options);
     await listProjects(
       options,
-      (getPage) => flatElements(getPage, `${VERSIONS_COLLECTION}/available_projects`),
+      // Its nextByOffset names /api/v3/projects (seen live on core 18.0.2).
+      (getPage) => flatElements(getPage, AVAILABLE_PROJECTS, AVAILABLE_PROJECTS),
     );
   });
 };

@@ -138,6 +138,19 @@ describe("wp available-assignees", () => {
   });
 });
 
+test("--help says --project does not change the result where the record is addressed by id", async () => {
+  for (const command of [
+    ["wp", "relation-candidates"],
+    ["wp", "available-projects"],
+    ["time", "available-projects"],
+    ["wp", "relation-get"],
+  ]) {
+    const help = await run([...command, "--help"], {}, {});
+    expect(help.exitCode, command.join(" ")).toBe(0);
+    expect(help.stdout.replace(/\s+/g, " "), command.join(" ")).toContain("does not change the result here");
+  }
+});
+
 describe("wp available-watchers", () => {
   test("lists the users that may watch the work package", async () => {
     pool().intercept({ path: "/api/v3/work_packages/12/available_watchers?pageSize=100", method: "GET" })
@@ -152,6 +165,40 @@ describe("wp available-watchers", () => {
 
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject([{ id: 7, name: "Alice Example", type: "User" }]);
+  });
+
+  test("--all keeps walking this endpoint, not the users collection its next link names", async () => {
+    // fixture: live-capture 2026-12-10 (list_available_watchers, pageSize=1):
+    // self and nextByOffset name /api/v3/users.
+    const alice = AVAILABLE_ASSIGNEES._embedded.elements[0];
+    const bob = { _type: "User", id: 8, name: "Bob Example", _links: { self: { href: "/api/v3/users/8" } } };
+    pool().intercept({ path: "/api/v3/", method: "GET" }).reply(200, { maximumAPIV3PageSize: 1 });
+    pool().intercept({ path: "/api/v3/work_packages/12/available_watchers?pageSize=1", method: "GET" })
+      .reply(200, {
+        _type: "Collection",
+        total: 2,
+        count: 1,
+        _embedded: { elements: [alice] },
+        _links: {
+          self: { href: "/api/v3/users?filters=%5B%5D&offset=1&pageSize=1" },
+          nextByOffset: { href: "/api/v3/users?filters=%5B%5D&offset=2&pageSize=1" },
+        },
+      });
+    pool().intercept({ path: "/api/v3/work_packages/12/available_watchers?offset=2&pageSize=1", method: "GET" })
+      .reply(200, {
+        _type: "Collection",
+        total: 2,
+        count: 1,
+        _embedded: { elements: [bob] },
+        _links: { self: { href: "/api/v3/users?filters=%5B%5D&offset=2&pageSize=1" } },
+      });
+
+    const result = await run(["wp", "available-watchers", "12", "--all", "--json"], env, {});
+
+    expect(result.stderr).toBe("");
+    expect(result.exitCode).toBe(0);
+    const ids = result.stdout.trim().split("\n").map((line) => (JSON.parse(line) as { id: number }).id);
+    expect(ids).toEqual([7, 8]);
   });
 });
 

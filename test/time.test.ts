@@ -1097,6 +1097,20 @@ describe("time update", () => {
     expect(result.stderr).toContain("--spent-on");
   });
 
+  test("a --spent-on that is not a real calendar day is refused before any traffic", async () => {
+    const root = await makeTempRoom("time-update-unreal-date-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installMockApi({});
+    const result = await runTime(configDir, cacheDir, [
+      "update",
+      "3001",
+      "--spent-on",
+      "2026-02-30",
+    ]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('[USAGE_ERROR] --spent-on "2026-02-30" is not a calendar date.');
+  });
+
   test("no value to change exits 1 before any traffic", async () => {
     const root = await makeTempRoom("time-update-noop-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);

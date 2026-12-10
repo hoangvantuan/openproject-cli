@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import {
   defineCollectionCommand,
   emitRows,
+  PROJECT_UNUSED_HELP,
   rowViewOf,
   type CollectionColumn,
 } from "../core/define.js";
@@ -121,6 +122,8 @@ export const registerWpAvailableCommands: WpRegistrar = (
       path: (id) => `/api/v3/work_packages/${id}/available_watchers`,
       row: principalRow,
       columns: PRINCIPAL_COLUMNS,
+      // Its nextByOffset names /api/v3/users (seen live on core 18.0.2).
+      reroot: true,
     },
     helpers.collectionRuntime,
   ));
@@ -145,7 +148,7 @@ export const registerWpAvailableCommands: WpRegistrar = (
     .option("--json", "emit a flat JSON array")
     .option("--fields <list>", "comma-separated columns to show")
     .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", "override the profile default project")
+    .option("--project <name-or-id>", PROJECT_UNUSED_HELP)
     .action((reference: string, options: CandidateOptions) =>
       relationCandidates(runtime, helpers, reference, options));
 };

@@ -40,17 +40,24 @@ export function scalarFlag(option: keyof ScalarFlags): string {
   return SCALARS.find((scalar) => scalar.option === option)?.flag ?? option;
 }
 
+/** True when the year, month (1-12) and day name a day the calendar has. */
+export function isCalendarDay(year: number, month: number, day: number): boolean {
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  return probe.getUTCFullYear() === year
+    && probe.getUTCMonth() === month - 1
+    && probe.getUTCDate() === day;
+}
+
+/** True when the token is YYYY-MM-DD and names a real day (2026-02-30 is not). */
+export function isCalendarDate(token: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(token);
+  return match !== null && isCalendarDay(Number(match[1]), Number(match[2]), Number(match[3]));
+}
+
 /** One real YYYY-MM-DD calendar date, trimmed; USAGE_ERROR naming the flag otherwise. */
 export function readDate(raw: string, flag: string): string {
   const token = raw.trim();
-  const real = /^\d{4}-\d{2}-\d{2}$/.test(token) && (() => {
-    const [year, month, day] = token.split("-").map(Number) as [number, number, number];
-    const probe = new Date(Date.UTC(year, month - 1, day));
-    return probe.getUTCFullYear() === year
-      && probe.getUTCMonth() === month - 1
-      && probe.getUTCDate() === day;
-  })();
-  if (!real) {
+  if (!isCalendarDate(token)) {
     throw new OpCliError(
       "USAGE_ERROR",
       `${flag} "${raw}" is not a real YYYY-MM-DD date.`,

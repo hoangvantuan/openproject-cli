@@ -87,6 +87,9 @@ After upgrading, refresh any separately installed copy of the companion skill
 - A link whose href ends in a project identifier with trailing digits, such
   as `/api/v3/projects/proj-26007`, no longer reports those digits as the
   linked record's id; the id is `null` instead (#89).
+- `time log` and `time update` refuse a `--spent-on` that is not a real
+  calendar day, such as `2026-02-30`, with `USAGE_ERROR` before any request;
+  before, only the YYYY-MM-DD shape was checked (#89).
 
 ## [0.7.0] - 2026-12-10
 

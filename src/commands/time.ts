@@ -1,6 +1,12 @@
 import type { Command } from "commander";
 
-import { emitRows, PAGED_JSON_HELP, rowViewOf, type CollectionColumn } from "../core/define.js";
+import {
+  emitRows,
+  PAGED_JSON_HELP,
+  PROJECT_UNUSED_HELP,
+  rowViewOf,
+  type CollectionColumn,
+} from "../core/define.js";
 import { isoToHours, parseDuration } from "../core/duration.js";
 import { OpCliError, writeRefusal } from "../core/errors.js";
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
@@ -29,13 +35,13 @@ import {
 import {
   allPageSize,
   halElements,
-  halNextPath,
   parsePageSize,
   withPageSize,
-  type HalCollection,
 } from "../core/paginate.js";
+import { isCalendarDate } from "../core/scalars.js";
 import {
   isIdForm,
+  requireIdForm,
   rankByCloseness,
   resolveName,
   type LookupSource,
@@ -228,50 +234,8 @@ export const AVAILABLE_PROJECT_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "NAME", field: "name" },
 ];
 
+// Its nextByOffset names /api/v3/projects, so --all re-roots paging here.
 const AVAILABLE_PROJECTS_PATH = "/api/v3/time_entries/available_projects";
-
-/**
- * Walk the available-projects collection. Its nextByOffset link points at
- * the generic /api/v3/projects collection (seen live on core 18.0.2), which
- * lists every visible project, not the ones time can be logged in; so only
- * the link's offset and pageSize are kept and re-applied to this endpoint.
- */
-async function* availableProjects(
-  getPage: (path: string) => Promise<unknown>,
-  startPath: string,
-): AsyncGenerator<unknown> {
-  let path: string | undefined = startPath;
-  while (path !== undefined) {
-    const collection = (await getPage(path)) as HalCollection;
-    for (const element of collection._embedded?.elements ?? []) {
-      yield element;
-    }
-    const next = halNextPath(collection._links?.nextByOffset?.href);
-    if (next === undefined) {
-      return;
-    }
-    const query = new URL(next, "https://op-cli.invalid").searchParams;
-    const paging = new URLSearchParams();
-    for (const key of ["offset", "pageSize"]) {
-      const value = query.get(key);
-      if (value !== null) {
-        paging.set(key, value);
-      }
-    }
-    path = `${AVAILABLE_PROJECTS_PATH}?${paging.toString()}`;
-  }
-}
-
-/** Work packages and time entries are addressed by numeric id everywhere here. */
-function requireId(reference: string, noun: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `${noun} "${reference}" is not an id.`,
-      `${noun}s are addressed by their numeric id.`,
-    );
-  }
-}
 
 function collectValue(value: string, previous: Array<string>): Array<string> {
   return [...previous, value];
@@ -545,7 +509,7 @@ async function deleteEntry(profile: ActiveProfile, id: string): Promise<void> {
 
 /** Strict calendar date for --spent-on: the wire form is YYYY-MM-DD. */
 function requireIsoDate(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (!isCalendarDate(value)) {
     throw new OpCliError(
       "USAGE_ERROR",
       `--spent-on "${value}" is not a calendar date.`,
@@ -602,7 +566,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "work package");
+      requireIdForm(reference, "work package");
       const duration = parseDuration(options.hours);
       // OpenProject refuses a time entry without a date, so the wire
       // always carries one: today unless --spent-on says otherwise.
@@ -681,7 +645,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       // Refuse impossible input before any traffic or resolution.
       const wps = splitList(options.wp ?? []);
       for (const wp of wps) {
-        requireId(wp, "work package");
+        requireIdForm(wp, "work package");
       }
       const profile = await runtime.resolve({
         profile: options.profile,
@@ -755,7 +719,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
@@ -784,7 +748,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry activity");
+      requireIdForm(reference, "time entry activity", "time entry activities are addressed by their numeric id.");
       // The columns are known before the read, so a typo costs no traffic.
       selectedFields(options, ACTIVITY_FIELDS);
       const profile = await runtime.resolve({
@@ -808,7 +772,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
     .option("--limit <n>", "maximum number of results to show")
     .option("--all", "fetch every page instead of one limited page")
     .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", "override the profile default project")
+    .option("--project <name-or-id>", PROJECT_UNUSED_HELP)
     .action(async (options: {
       json?: boolean;
       fields?: string;
@@ -833,7 +797,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       );
       if (options.all === true) {
         const rows: Array<Record<string, unknown>> = [];
-        for await (const element of availableProjects(getPage, startPath)) {
+        for await (const element of halElements<unknown>(getPage, startPath, AVAILABLE_PROJECTS_PATH)) {
           const row = flattenHalRecord(element);
           if (options.json === true) {
             runtime.write(`${JSON.stringify(pick(row))}\n`);
@@ -888,7 +852,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       // Refuse impossible input before any traffic or resolution.
       const hours = options.hours === undefined
         ? undefined
@@ -961,7 +925,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       profile?: string;
       project?: string;
     }) => {
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       // Nothing describes the blast radius beyond the id, so the gate
       // fires before any resolution or traffic.
       requireConfirmation(options, {
@@ -999,7 +963,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       // Refuse impossible input before any traffic or resolution.
       const wps = splitList(options.wp ?? []);
       for (const wp of wps) {
-        requireId(wp, "work package");
+        requireIdForm(wp, "work package");
       }
       const profile = await runtime.resolve({
         profile: options.profile,

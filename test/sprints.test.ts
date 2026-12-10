@@ -252,6 +252,8 @@ describe("sprint get", () => {
     expect(table.exitCode).toBe(0);
     expect(table.stdout).toMatch(/^FIELD\s+VALUE/);
     expect(table.stdout).toMatch(/definingWorkspace\s+test project/);
+    // The same status key as `sprint list`, not the localized title.
+    expect(table.stdout).toMatch(/\nstatus\s+in_planning\n/);
     const json = await op(["sprint", "get", "43", "--json", "--fields", "id,name,definingWorkspace"]);
     expect(JSON.parse(json.stdout)).toEqual({
       id: 43, name: "Sprint 1", definingWorkspace: { id: 12, name: "test project" },

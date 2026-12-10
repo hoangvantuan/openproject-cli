@@ -55,7 +55,7 @@ op-cli attachment get 1350             # any attachment by id; also `attachment 
 op-cli wp file-links 42 --storage Nextcloud   # files linked in external storages; `wp file-link-get|file-link-url|file-link-delete <id>`
 op-cli wp remind 42 --at 2026-12-11T09:00 --note "Check CI"   # personal reminder; `wp reminders 42`, `reminder list|update|delete`
 op-cli wp comment 42 "Handed to @{Jane Doe}"   # @{<name|id|me>} resolves real mentions; bare @word stays plain text
-op-cli wp comment 42 "Ask first" --internal   # internal comment, where the instance supports them
+op-cli wp comment 42 "Ask first" --internal   # internal comment (Enterprise only)
 op-cli wp comment-react 1480 thumbs_up # your emoji reaction on comment (activity) 1480; --remove takes it away
 op-cli wp comment-attach 1480 ./log.txt   # attach to a comment; also `wp comment-attachments`, `wp comment-reactions`, `wp reactions 42`
 op-cli time log 42 --hours 1h30m --activity Development

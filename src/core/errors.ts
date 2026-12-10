@@ -176,6 +176,24 @@ export function writeFailure(
 }
 
 /**
+ * Runs a read and replaces a NOT_FOUND it throws with `missing()`, the
+ * wording that names the record; any other failure passes through.
+ */
+export async function rewordNotFound<T>(
+  read: () => Promise<T>,
+  missing: () => OpCliError,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
+      throw missing();
+    }
+    throw error;
+  }
+}
+
+/**
  * Runs a write whose request may never complete: timeouts and network
  * errors are never retried on writes, and exit 6 says the outcome is
  * unknown instead of inviting a duplicate.

@@ -112,6 +112,7 @@ export interface WpRuntime extends GroupRuntime {
 export interface WpHelpers {
   readonly openProfile: typeof openProfile;
   readonly requireWpId: typeof requireWpId;
+  readonly wpNotFound: typeof wpNotFound;
   readonly renderRecord: typeof renderRecord;
   readonly selectedFields: typeof selectedFields;
   /** The author-name resolver; the key names the user link of the row. */
@@ -140,6 +141,7 @@ export function wpHelpers(runtime: GroupRuntime): WpHelpers {
   return {
     openProfile,
     requireWpId,
+    wpNotFound,
     renderRecord,
     selectedFields,
     authorResolver,
@@ -240,6 +242,15 @@ function selectedFields(
     );
   }
   return requested;
+}
+
+/** The NOT_FOUND of a work package a command addressed by id. */
+function wpNotFound(reference: string): OpCliError {
+  return new OpCliError(
+    "NOT_FOUND",
+    `work package ${reference} does not exist or is not visible to you.`,
+    "check the id; run op-cli wp list to find work packages.",
+  );
 }
 
 /** Work packages are addressed by numeric id everywhere on this surface. */
@@ -3592,7 +3603,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       "<text>",
       "markdown body of the comment; use @{<name|id|me>} to mention a user or group (bare @word stays plain text)",
     )
-    .option("--internal", "post an internal comment, visible only to users who may see internal comments")
+    .option("--internal", "post an internal comment, visible only to users who may see internal comments (Enterprise only)")
     .option(recordOptions.json, "emit a flat JSON record")
     .option(recordOptions.fields, "comma-separated columns to show")
     .option(recordOptions.profile, "use this profile for this command only")

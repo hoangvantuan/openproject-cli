@@ -5,6 +5,7 @@ import { filtersQuery, type WpFilter } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiGet } from "../core/http.js";
 import { halElements } from "../core/paginate.js";
+import { isCalendarDate } from "../core/scalars.js";
 import type { ActiveProfile } from "../context/profile.js";
 import type { GroupRegistrar } from "./wp.js";
 
@@ -61,13 +62,8 @@ type NonWorkingOptions = WindowOptions & {
 
 /** The date a YYYY-MM-DD argument names, refused unless it is a real calendar date. */
 function calendarDate(raw: string, what: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
-  if (match !== null) {
-    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    const probe = new Date(Date.UTC(year, month - 1, day));
-    if (probe.getUTCFullYear() === year && probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day) {
-      return raw.trim();
-    }
+  if (isCalendarDate(raw.trim())) {
+    return raw.trim();
   }
   throw new OpCliError(
     "USAGE_ERROR",
@@ -138,10 +134,12 @@ async function readRows(profile: ActiveProfile, path: string): Promise<Array<Rec
 }
 
 /**
- * One day resource. A dated path ends in a non-numeric segment, which
- * requireFeature would take for a collection root, so a 404 here is told
- * apart by reading the week root: missing too → FEATURE_UNAVAILABLE,
- * present → the day itself is NOT_FOUND, worded by the caller.
+ * One day resource. A 404 means the day or the whole feature is missing,
+ * so the week root is read to tell them apart: missing too →
+ * FEATURE_UNAVAILABLE, present → the day itself is NOT_FOUND, worded by
+ * the caller. requireFeatureBelow reads the other way round (its parent is
+ * a resource, whose presence means the feature is missing), so it does
+ * not fit here.
  */
 async function readOne(
   profile: ActiveProfile,
