@@ -483,6 +483,10 @@ op-cli notification unread --all --project <name-or-id> --reason mentioned --jso
 
 Read `[CODE]` on stderr (or `code` in JSON); do not match English prose.
 Codes are a closed set with stable exit codes, 0 through 10.
+When OpenProject refuses a request for several reasons, the JSON error
+also carries `errors`: one `{ "attribute", "message" }` per violated
+constraint (`attribute` null when no field is named); fix them all
+before repeating the command.
 
 | Code | Exit | Recovery action |
 |---|---|---|

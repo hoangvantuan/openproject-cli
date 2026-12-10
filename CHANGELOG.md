@@ -18,6 +18,13 @@ After upgrading, refresh any separately installed copy of the companion skill
   out of scope: the coverage ledger marks their 86 operations `excluded`
   (#93–#97, #106–#109).
 
+### Fixed
+
+- A refusal with several violated constraints (a 422 "Multiple field
+  constraints have been violated.") now lists each constraint's message,
+  with its field, instead of the summary alone; the JSON error carries them
+  as `errors` (#117).
+
 ## [0.8.1] - 2026-12-10
 
 ### Changed
