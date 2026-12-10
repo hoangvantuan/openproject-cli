@@ -22,6 +22,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
   - `--yes`:
     - `attachment delete`
+    - `group update`
     - `project member remove`
     - `query delete`
     - `reminder delete`
@@ -31,10 +32,11 @@ numeric; use each command's help to distinguish them. Run any command below with
     - `wp file-link-delete`
     - `wp unrelate`
     - `wp unwatch --user` naming another user
-  - `--confirm <target>`: `project delete`. The refusal names the project
-    it resolved, as `project <name> (<id>)`; copy that name or id into
-    `--confirm`, never the reference you typed: confirming what the
-    project really is makes a wrong reference fail. A value that matches
+  - `--confirm <target>`: `group delete`, `project delete`. The refusal
+    names the target it resolved, as `project <name> (<id>)` or
+    `group <name> (<id>)`; copy that name or id into `--confirm`, never
+    the reference you typed: confirming what the target really is makes a
+    wrong reference fail. A value that matches
     nothing writes nothing, and `--yes` is refused with a hint naming
     `--confirm`.
 
@@ -372,6 +374,19 @@ op-cli project member remove <project> <user> --yes
 # id) the refusal names as "project <name> (<id>)" into --confirm
 op-cli project delete <reference>
 op-cli project delete <reference> --confirm <name-from-preview>
+# groups (instance-wide; writes need admin): a group is an id or its exact
+# name, a user is me, an id, an exact login, or an exact name. update
+# replaces the member list with the current members plus your changes and
+# needs --yes (its refusal previews who is removed and in how many projects
+# they lose the group's roles); a change already true writes nothing.
+# delete needs --confirm with the group's id or name; OpenProject accepts
+# it and removes the group in the background
+op-cli group list
+op-cli group get Developers
+op-cli group create Reviewers --member alice --member 24
+op-cli group update Reviewers --add-member bob --remove-member alice --yes
+op-cli group update Reviewers --name Auditors --yes
+op-cli group delete Reviewers --confirm Reviewers
 # queries (saved work package views): list, then inspect one by id, exact
 # name, or default; a default project scopes both, --global keeps queries
 # without a project, --all-projects ignores the default project; a name
