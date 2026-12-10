@@ -6,7 +6,6 @@ import { flattenHalRecord, halRefId } from "../core/hal.js";
 import { apiPatchRaw } from "../core/http.js";
 import { isIdForm } from "../context/resolve.js";
 import { resolvePrincipalId, resolveRoleIds, resolveRoleRef, ROLES_COLLECTION } from "../context/principals.js";
-import { parseProjectOverride } from "../context/profile.js";
 import { resolveProjectRef } from "../context/projectref.js";
 import {
   LIST_COLUMNS,
@@ -92,11 +91,7 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
     .action(async (reference: string, principal: string, roles: Array<string>, options: UpdateOptions) => {
       runtime.setJsonMode(options.json === true);
       requireKnownFields(options.fields, MEMBERSHIP_FIELDS);
-      const { getPage } = await helpers.connect(runtime, options);
-      const profile = await runtime.resolve({
-        profile: options.profile,
-        project: parseProjectOverride(options.project),
-      });
+      const { profile, getPage } = await helpers.connect(runtime, options);
       const hit = await resolveProjectRef(getPage, reference);
       const principalId = await resolvePrincipalId(getPage, principal);
       const resolved = await resolveRoleIds(getPage, roles);
@@ -156,6 +151,7 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
         `run op-cli project member get ${hit.identifier} ${String(principalId)} `
           + "to see the stored roles before repeating the command.",
       );
+      await helpers.membershipChanged(runtime, profile, hit.id);
       helpers.renderRecord(
         runtime,
         options,

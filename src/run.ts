@@ -279,6 +279,7 @@ export async function run(
   for (const name of ["project", "workspace"]) {
     const group = program.command(name);
     registerProjectCommands(group, {
+      env,
       resolve: (overrides) => resolveProfile(env, overrides),
       write: (text) => {
         stdout += text;

@@ -41,7 +41,8 @@ import {
   type ActiveProfile,
   type ContextOverrides,
 } from "../context/profile.js";
-import { sprintStatusKey, type HalElement } from "../context/metadata.js";
+import { forgetProjectVocabulary, sprintStatusKey, type HalElement } from "../context/metadata.js";
+import type { RunEnvironment } from "../run.js";
 import { CATEGORY_COLUMNS, projectCategoriesPath } from "./categories.js";
 import { registerMemberCommands } from "./members.js";
 import {
@@ -60,6 +61,7 @@ import {
 } from "../context/projectref.js";
 
 export interface ProjectRuntime {
+  readonly env: RunEnvironment;
   readonly resolve: (overrides?: ContextOverrides) => Promise<ActiveProfile>;
   readonly write: (text: string) => void;
   readonly writeErr: (text: string) => void;
@@ -109,15 +111,28 @@ type GetPage = (path: string) => Promise<unknown>;
 async function connect(
   runtime: ProjectRuntime,
   options: ScopeOptions,
-): Promise<{ getPage: GetPage }> {
+): Promise<{ profile: ActiveProfile; getPage: GetPage }> {
   runtime.setJsonMode(options.json === true);
   const profile = await runtime.resolve({
     profile: options.profile,
     project: parseProjectOverride(options.project),
   });
   return {
+    profile,
     getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path),
   };
+}
+
+/**
+ * After a membership write: the project's stored members are stale, so
+ * its stored vocabulary is dropped and read afresh on next use.
+ */
+async function membershipChanged(
+  runtime: ProjectRuntime,
+  profile: ActiveProfile,
+  projectId: number,
+): Promise<void> {
+  await forgetProjectVocabulary(runtime.env, profile, projectId);
 }
 
 function collectValue(value: string, previous: Array<string>): Array<string> {
@@ -329,9 +344,13 @@ export interface MemberHelpers {
   readonly projectWrite: typeof projectWrite;
   /** The id of the one membership of a principal in a project. */
   readonly findMembershipId: typeof findMembershipId;
+  /** Drops the project's stored vocabulary after a membership write. */
+  readonly membershipChanged: typeof membershipChanged;
 }
 
-const MEMBER_HELPERS: MemberHelpers = { connect, renderRecord, projectWrite, findMembershipId };
+const MEMBER_HELPERS: MemberHelpers = {
+  connect, renderRecord, projectWrite, findMembershipId, membershipChanged,
+};
 
 export function registerProjectCommands(
   project: Command,
@@ -877,12 +896,7 @@ export function registerProjectCommands(
       roles: Array<string>,
       options: ScopeOptions,
     ) => {
-      runtime.setJsonMode(options.json === true);
-      const { getPage } = await connect(runtime, options);
-      const profile = await runtime.resolve({
-        profile: options.profile,
-        project: parseProjectOverride(options.project),
-      });
+      const { profile, getPage } = await connect(runtime, options);
       const hit = await resolveProjectRef(getPage, reference);
       const principalId = await resolvePrincipalId(getPage, principal);
       const roleIds = await resolveRoleIds(getPage, roles);
@@ -904,6 +918,7 @@ export function registerProjectCommands(
         ),
         "member add",
       );
+      await membershipChanged(runtime, profile, hit.id);
       renderRecord(runtime, options, flattenHalRecord(body));
     });
 
@@ -918,11 +933,7 @@ export function registerProjectCommands(
       profile?: string;
       project?: string;
     }) => {
-      const { getPage } = await connect(runtime, options);
-      const profile = await runtime.resolve({
-        profile: options.profile,
-        project: parseProjectOverride(options.project),
-      });
+      const { profile, getPage } = await connect(runtime, options);
       const hit = await resolveProjectRef(getPage, reference);
       const principalId = await resolvePrincipalId(getPage, principal);
       const membershipId = await findMembershipId(getPage, hit, principalId, principal);
@@ -939,6 +950,7 @@ export function registerProjectCommands(
         profile.apiKey,
         `${MEMBERSHIPS_COLLECTION}/${String(membershipId)}`,
       );
+      await membershipChanged(runtime, profile, hit.id);
       runtime.write(
         `Removed membership ${String(membershipId)} from project `
           + `${hit.name} (${String(hit.id)}).\n`,
