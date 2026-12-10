@@ -29,10 +29,8 @@ import {
 import {
   allPageSize,
   halElements,
-  halNextPath,
   parsePageSize,
   withPageSize,
-  type HalCollection,
 } from "../core/paginate.js";
 import {
   isIdForm,
@@ -228,39 +226,8 @@ export const AVAILABLE_PROJECT_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "NAME", field: "name" },
 ];
 
+// Its nextByOffset names /api/v3/projects, so --all re-roots paging here.
 const AVAILABLE_PROJECTS_PATH = "/api/v3/time_entries/available_projects";
-
-/**
- * Walk the available-projects collection. Its nextByOffset link points at
- * the generic /api/v3/projects collection (seen live on core 18.0.2), which
- * lists every visible project, not the ones time can be logged in; so only
- * the link's offset and pageSize are kept and re-applied to this endpoint.
- */
-async function* availableProjects(
-  getPage: (path: string) => Promise<unknown>,
-  startPath: string,
-): AsyncGenerator<unknown> {
-  let path: string | undefined = startPath;
-  while (path !== undefined) {
-    const collection = (await getPage(path)) as HalCollection;
-    for (const element of collection._embedded?.elements ?? []) {
-      yield element;
-    }
-    const next = halNextPath(collection._links?.nextByOffset?.href);
-    if (next === undefined) {
-      return;
-    }
-    const query = new URL(next, "https://op-cli.invalid").searchParams;
-    const paging = new URLSearchParams();
-    for (const key of ["offset", "pageSize"]) {
-      const value = query.get(key);
-      if (value !== null) {
-        paging.set(key, value);
-      }
-    }
-    path = `${AVAILABLE_PROJECTS_PATH}?${paging.toString()}`;
-  }
-}
 
 /** Work packages and time entries are addressed by numeric id everywhere here. */
 function requireId(reference: string, noun: string): void {
@@ -833,7 +800,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       );
       if (options.all === true) {
         const rows: Array<Record<string, unknown>> = [];
-        for await (const element of availableProjects(getPage, startPath)) {
+        for await (const element of halElements<unknown>(getPage, startPath, AVAILABLE_PROJECTS_PATH)) {
           const row = flattenHalRecord(element);
           if (options.json === true) {
             runtime.write(`${JSON.stringify(pick(row))}\n`);

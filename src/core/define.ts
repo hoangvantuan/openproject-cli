@@ -113,6 +113,11 @@ export interface CollectionSpec {
   readonly row: (element: unknown) => Record<string, unknown> | undefined;
   readonly columns: ReadonlyArray<CollectionColumn>;
   /**
+   * True when the collection's nextByOffset names another collection (the
+   * one it draws from); `--all` then keeps paging `path` (see halElements).
+   */
+  readonly reroot?: boolean;
+  /**
    * Optional second pass over each row, for facts the collection only
    * links to. The factory runs once per invocation so the resolver can
    * memoise across rows; it is handed the same page getter the listing
@@ -231,13 +236,14 @@ export function defineCollectionCommand(
     const getPage = await runtime.connect(options);
     const resolve = spec.resolve?.(getPage) ?? ((row) => Promise.resolve(row));
     const limit = parsePageSize(typeof options.limit === "string" ? options.limit : undefined);
+    const root = spec.path(reference);
     const startPath = withPageSize(
-      spec.path(reference),
+      root,
       options.all === true ? await allPageSize(getPage) : limit,
     );
     if (options.all === true) {
       if (options.json === true) {
-        for await (const element of halElements<unknown>(getPage, startPath)) {
+        for await (const element of halElements<unknown>(getPage, startPath, spec.reroot === true ? root : undefined)) {
           const row = spec.row(element);
           if (row !== undefined) {
             runtime.write(`${JSON.stringify(pick(await resolve(row)))}\n`);
@@ -246,7 +252,7 @@ export function defineCollectionCommand(
         return;
       }
       const rows: Array<Record<string, unknown>> = [];
-      for await (const element of halElements<unknown>(getPage, startPath)) {
+      for await (const element of halElements<unknown>(getPage, startPath, spec.reroot === true ? root : undefined)) {
         const row = spec.row(element);
         if (row !== undefined) {
           rows.push(await resolve(row));

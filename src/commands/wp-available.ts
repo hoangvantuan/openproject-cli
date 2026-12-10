@@ -121,6 +121,8 @@ export const registerWpAvailableCommands: WpRegistrar = (
       path: (id) => `/api/v3/work_packages/${id}/available_watchers`,
       row: principalRow,
       columns: PRINCIPAL_COLUMNS,
+      // Its nextByOffset names /api/v3/users (seen live on core 18.0.2).
+      reroot: true,
     },
     helpers.collectionRuntime,
   ));

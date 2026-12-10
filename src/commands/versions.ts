@@ -31,6 +31,7 @@ import {
 import type { GroupRegistrar } from "./wp.js";
 
 export const VERSIONS_COLLECTION = "/api/v3/versions";
+const AVAILABLE_PROJECTS = `${VERSIONS_COLLECTION}/available_projects`;
 const VERSION_STATUSES = ["open", "locked", "closed"] as const;
 const VERSION_SHARINGS = ["none", "descendants", "hierarchy", "tree", "system"] as const;
 
@@ -216,9 +217,11 @@ const SHARING_HELP = "none, descendants, hierarchy, tree, or system";
 async function flatElements(
   getPage: (path: string) => Promise<unknown>,
   path: string,
+  root?: string,
 ): Promise<Array<Record<string, unknown>>> {
   const rows: Array<Record<string, unknown>> = [];
-  for await (const element of halElements<unknown>(getPage, withPageSize(path, DEFAULT_PAGE_SIZE))) {
+  const start = withPageSize(path, DEFAULT_PAGE_SIZE);
+  for await (const element of halElements<unknown>(getPage, start, root)) {
     rows.push(flattenHalRecord(element));
   }
   return rows;
@@ -467,7 +470,8 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     rowViewOf(VERSION_PROJECT_COLUMNS, options);
     await listProjects(
       options,
-      (getPage) => flatElements(getPage, `${VERSIONS_COLLECTION}/available_projects`),
+      // Its nextByOffset names /api/v3/projects (seen live on core 18.0.2).
+      (getPage) => flatElements(getPage, AVAILABLE_PROJECTS, AVAILABLE_PROJECTS),
     );
   });
 };

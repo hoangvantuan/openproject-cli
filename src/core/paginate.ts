@@ -66,12 +66,39 @@ export function halNextPath(href: string | undefined): string | undefined {
 }
 
 /**
+ * The path of the page after this one, or undefined when the collection
+ * ended. With `root`, only the link's offset and pageSize are kept and
+ * re-applied to `root`: some collections (`available_projects` of time
+ * entries and versions, `available_watchers`; seen live on core 18.0.2)
+ * advertise a nextByOffset on the generic collection they draw from,
+ * which lists far more than the endpoint walked.
+ */
+function nextPath(collection: HalCollection, root: string | undefined): string | undefined {
+  const next = halNextPath(collection._links?.nextByOffset?.href);
+  if (next === undefined || root === undefined) {
+    return next;
+  }
+  const query = new URL(next, "https://op-cli.invalid").searchParams;
+  const paging = new URLSearchParams();
+  for (const key of ["offset", "pageSize"]) {
+    const value = query.get(key);
+    if (value !== null) {
+      paging.set(key, value);
+    }
+  }
+  return `${root}?${paging.toString()}`;
+}
+
+/**
  * Walk a HAL collection page by page, yielding every element in server
- * order. The only pagination contract is `_links.nextByOffset`.
+ * order. The only pagination contract is `_links.nextByOffset`; pass the
+ * collection's `root` path (no query) when its link names another
+ * collection.
  */
 export async function* halElements<T>(
   getPage: (path: string) => Promise<unknown>,
   startPath: string,
+  root?: string,
 ): AsyncGenerator<T> {
   let path: string | undefined = startPath;
   while (path !== undefined) {
@@ -79,6 +106,6 @@ export async function* halElements<T>(
     for (const element of collection._embedded?.elements ?? []) {
       yield element as T;
     }
-    path = halNextPath(collection._links?.nextByOffset?.href);
+    path = nextPath(collection, root);
   }
 }

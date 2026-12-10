@@ -434,6 +434,31 @@ describe("version projects and available-projects", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("test project");
   });
+
+  test("available-projects keeps walking this endpoint, not the projects collection its next link names", async () => {
+    // fixture: live-capture 2026-12-10 (list_available_projects_for_versions,
+    // pageSize=1): self and nextByOffset name /api/v3/projects.
+    const first = "/api/v3/versions/available_projects?pageSize=100";
+    const second = "/api/v3/versions/available_projects?offset=2&pageSize=100";
+    const calls = installApi([
+      {
+        path: first,
+        body: {
+          ...collection([PROJECT_12], "/api/v3/projects?filters=%5B%5D&offset=1&pageSize=100"),
+          total: 2,
+          _links: {
+            self: { href: "/api/v3/projects?filters=%5B%5D&offset=1&pageSize=100" },
+            nextByOffset: { href: "/api/v3/projects?filters=%5B%5D&offset=2&pageSize=100" },
+          },
+        },
+      },
+      { path: second, body: { ...collection([PROJECT_13], "/api/v3/projects?filters=%5B%5D&offset=2&pageSize=100"), total: 2 } },
+    ]);
+    const result = await op(["version", "available-projects", "--json", "--fields", "id"]);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual([{ id: 12 }, { id: 13 }]);
+    expect(calls.map((call) => call.path)).toEqual([first, second]);
+  });
 });
 
 describe("aliases until 1.0", () => {
