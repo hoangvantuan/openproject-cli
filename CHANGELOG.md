@@ -11,40 +11,21 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
-### Added
+## [0.10.0] - 2026-12-10
 
-- `project update` sets the project status: `--status` takes `on_track`,
-  `at_risk`, `off_track`, `not_started`, `finished`, or `discontinued`
-  (`none` clears it), and `--status-explanation` the text that explains it.
+> **Breaking:** `project copy` now runs OpenProject's own copy in the
+> background and copies the project's contents (members, versions, work
+> packages, wiki, and more) instead of creating an empty project. It prints
+> that the copy was accepted; `project get <identifier>` finds the copy once
+> it is done. Scripts that expected the new project at once must wait for
+> it. See **Changed** below.
 
-<!-- #103 -->
-- `project archive <project> --confirm <project>` archives a project: its
-  members lose access until `project unarchive <project>` restores it, and
-  nothing is deleted. Archive is a dangerous command (`--confirm`); its
-  refusal says how many members and subprojects lose access (#103).
-- `project assignees <project>` lists who a work package in the project may
-  be assigned to; `project available-parents [--project <p>] [--search
-  <text>]` lists the projects that may become a project's parent,
-  portfolios and programs included, marked by TYPE (`project`,
-  `portfolio`, or `program`, as in `query available-projects`) (#103).
-- `phase get <id>` shows one project phase; `phase-definition list|get`
-  reads the instance's phase definitions (by id or exact name) (#103).
-<!-- #104 -->
-- `query filters` lists the filters a query can use in the project in
-  context (or `--global`), with the operators each takes; `query filter-get
-  <filter>` shows one with its name and the value type of each operator.
-- `query column-get`, `query operator-get`, and `query sort-by-get
-  <column[:asc|desc]>` show one column, operator, or sort order by id.
-- `query available-projects` lists the projects and portfolios a query can
-  belong to. There is no `query columns` listing: no read of the API
-  returns the allowed columns or sort orders.
-<!-- #105 -->
-- `view list|get|create`: list the views you can see (`--project`,
-  `--global`, `--type`), show one by id or exact name, and publish a saved
-  query as a table, team planner (Enterprise only), or calendar view.
-  API v3 has no view update or delete; deleting the query removes its views.
-- `grid list|get`: the widget layouts of My page (`--my-page`), project
-  overviews (`--project`) and boards (`--project --boards`), read-only.
+Wave W4 of the full API coverage plan (#77): project lifecycle, the query
+catalog, and views and grids. Projects gain `archive`, `unarchive`, a real
+`copy`, `assignees`, `available-parents`, and a status; new `phase`,
+`phase-definition`, `view`, and `grid` groups; `query` gains its catalog of
+filters, columns, operators, sort orders, and available projects
+(#103–#105, PR #122).
 
 ### Changed
 
@@ -55,19 +36,56 @@ After upgrading, refresh any separately installed copy of the companion skill
   with the source's description, visibility, and parent. The copy keeps
   the source's parent where you may add subprojects to it. `--only
   <parts>` copies only the named parts; `--notify` emails the copied
-  members (default: no email) (#103).
+  members (default: no email) (#103, PR #122).
+
+### Added
+
+- `project update` sets the project status: `--status` takes `on_track`,
+  `at_risk`, `off_track`, `not_started`, `finished`, or `discontinued`
+  (`none` clears it), and `--status-explanation` the text that explains it
+  (PR #122).
+- `project archive <project> --confirm <project>` archives a project: its
+  members lose access until `project unarchive <project>` restores it, and
+  nothing is deleted. Archive is a dangerous command (`--confirm`); its
+  refusal says how many members and subprojects lose access (#103, PR #122).
+- `project assignees <project>` lists who a work package in the project may
+  be assigned to; `project available-parents [--project <p>] [--search
+  <text>]` lists the projects that may become a project's parent,
+  portfolios and programs included, marked by TYPE (`project`,
+  `portfolio`, or `program`, as in `query available-projects`) (#103, PR #122).
+- `phase get <id>` shows one project phase; `phase-definition list|get`
+  reads the instance's phase definitions (by id or exact name) (#103, PR #122).
+- `query filters` lists the filters a query can use in the project in
+  context (or `--global`), with the operators each takes; `query filter-get
+  <filter>` shows one with its name and the value type of each operator
+  (#104, PR #122).
+- `query column-get`, `query operator-get`, and `query sort-by-get
+  <column[:asc|desc]>` show one column, operator, or sort order by id
+  (#104, PR #122).
+- `query available-projects` lists the projects and portfolios a query can
+  belong to. There is no `query columns` listing: no read of the API
+  returns the allowed columns or sort orders (#104, PR #122).
+- `view list|get|create`: list the views you can see (`--project`,
+  `--global`, `--type`), show one by id or exact name, and publish a saved
+  query as a table, team planner (Enterprise only), or calendar view.
+  API v3 has no view update or delete; deleting the query removes its views
+  (#105, PR #122).
+- `grid list|get`: the widget layouts of My page (`--my-page`), project
+  overviews (`--project`) and boards (`--project --boards`), read-only
+  (#105, PR #122).
 
 ### Fixed
 
 - A portfolio or program no longer resolves as a project: `--project`,
   `project get` and every other project reference refuse it with a usage
   error, and `project list` leaves portfolios and programs out and says on
-  stderr how many it left out.
+  stderr how many it left out (PR #122).
 - `project update`, `time update`, and `version update` refuse an unknown
   `--fields` name before sending anything; before, the change was written
-  first and only the output failed.
+  first and only the output failed (PR #122).
 - The project `status` in JSON records carries its code as the id
-  (`{"id": "at_risk", "name": "At risk"}`); before, the id was `null`.
+  (`{"id": "at_risk", "name": "At risk"}`); before, the id was `null`
+  (PR #122).
 
 ## [0.9.0] - 2026-12-10
 
@@ -427,7 +445,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.0...v0.8.1
