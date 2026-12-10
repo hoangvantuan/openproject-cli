@@ -29,7 +29,9 @@ After upgrading, refresh any separately installed copy of the companion skill
   commands exit 9 with `[FEATURE_UNAVAILABLE]`.
 <!-- #111 -->
 - `op-cli portfolio` and `op-cli program` (Enterprise only): `list` (the
-  `project list` filters), `get`, `update` (name, description, visibility,
+  `project list` filters), `get` (its human output also counts the
+  projects and programs directly below it and names `op-cli project list
+  --parent <id>`), `update` (name, description, visibility,
   status) and `delete` (needs `--confirm`; previews the programs, projects,
   work packages and members it takes with it; OpenProject finishes it in the
   background). API v3 cannot create either kind. A Community instance

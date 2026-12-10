@@ -100,8 +100,22 @@ function buildWorkspaceKindGroup(
   ).action(async (reference: string, options: RecordOptions) => {
     const { getPage } = await helpers.openConnection(runtime, options);
     const hit = await resolveWorkspaceRef(getPage, reference, kind);
-    const record = flattenHalRecord(await getPage(`${collection}/${String(hit.id)}`));
+    const id = String(hit.id);
+    const record = flattenHalRecord(await getPage(`${collection}/${id}`));
     helpers.renderRecord(runtime, options, record);
+    if (options.json === true || options.fields !== undefined) {
+      return;
+    }
+    // Human mode only: where its children are, read as one total. The
+    // projects collection lists every kind, so programs count too.
+    const parent = filtersQuery([{ name: "parent_id", operator: "=", values: [id] }]);
+    const children = await collectionTotal(getPage, `${PROJECTS_COLLECTION}?filters=${parent}`);
+    if (children !== undefined) {
+      runtime.write(
+        `\n${plural(children, "project or program", "projects and programs")} directly below it; `
+          + `op-cli project list --parent ${id} lists them.\n`,
+      );
+    }
   });
 
   // No --active, --parent or --identifier: archiving revokes access and
