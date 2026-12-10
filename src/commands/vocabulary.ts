@@ -9,7 +9,7 @@ import {
   type CollectionRuntime,
 } from "../core/define.js";
 import { OpCliError, rewordNotFound, unknownIfUnfinished, writeFailure } from "../core/errors.js";
-import { requireFeature, requireFeatureBelow, type Feature } from "../core/feature.js";
+import { featureUnavailable, requireFeature, requireFeatureBelow, type Feature } from "../core/feature.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiGet, apiPostRaw } from "../core/http.js";
@@ -165,6 +165,48 @@ export const CUSTOM_FIELD_HIERARCHIES: Feature = {
   edition: "enterprise",
 };
 
+/** The availableFeatures key of CUSTOM_FIELD_HIERARCHIES (live get_configuration). */
+const HIERARCHIES_KEY = "custom_field_hierarchies";
+
+/** The refusals of a hierarchy read that may mean the feature is missing. */
+const HIERARCHY_STATUSES: Readonly<Record<string, number>> = { NOT_FOUND: 404, PERMISSION_DENIED: 403 };
+
+/**
+ * Whether the instance offers hierarchy items, by its configuration's
+ * availableFeatures. A configuration that cannot be read or does not say
+ * counts as offering them, so the original error is kept.
+ */
+async function offersHierarchies(getPage: GetPage): Promise<boolean> {
+  try {
+    const features = ((await getPage("/api/v3/configuration")) as { availableFeatures?: unknown } | null)
+      ?.availableFeatures;
+    return !Array.isArray(features) || features.includes(HIERARCHIES_KEY);
+  } catch (error) {
+    if (error instanceof OpCliError) {
+      return true;
+    }
+    throw error;
+  }
+}
+
+/**
+ * A hierarchy item read. Its 404 or 403 may be the missing Enterprise
+ * token rather than the item or a permission (design: a 404/403 on items
+ * is FEATURE_UNAVAILABLE), so the configuration tells them apart; an
+ * instance that offers the feature keeps the read's own error.
+ */
+async function hierarchyRead<T>(getPage: GetPage, path: string, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const status = error instanceof OpCliError ? HIERARCHY_STATUSES[error.code] : undefined;
+    if (status !== undefined && !(await offersHierarchies(getPage))) {
+      throw featureUnavailable(CUSTOM_FIELD_HIERARCHIES, path, status);
+    }
+    throw error;
+  }
+}
+
 /** The field formats whose values are hierarchy items. */
 const HIERARCHY_FORMATS: ReadonlyArray<string> = ["hierarchy", "weighted_item_list"];
 
@@ -304,7 +346,9 @@ function registerCustomFieldGroup(
     }).toString();
     const path = `${CUSTOM_FIELDS_COLLECTION}/${id}/items${query === "" ? "" : `?${query}`}`;
     // The field was just read, so a 404 here is the Enterprise feature.
-    const body = await requireFeature(CUSTOM_FIELD_HIERARCHIES, path, () => getPage(path));
+    const body = await hierarchyRead(
+      getPage, path, () => requireFeature(CUSTOM_FIELD_HIERARCHIES, path, () => getPage(path)),
+    );
     emitRows(helpers.collectionRuntime, ITEM_COLUMNS, itemRows(body), options);
   });
 
@@ -317,8 +361,10 @@ function registerCustomFieldGroup(
     runtime.setJsonMode(options.json === true);
     requireIdForm(raw, "custom field item", ITEM_HINT);
     const profile = await helpers.openProfile(runtime, options);
-    const body = await readRecord(
-      getterOf(profile), `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}`, "custom field item", raw, ITEM_HINT,
+    const getPage = getterOf(profile);
+    const path = `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}`;
+    const body = await hierarchyRead(
+      getPage, path, () => readRecord(getPage, path, "custom field item", raw, ITEM_HINT),
     );
     helpers.renderRecord(runtime, options, flattenHalRecord(body));
   });
@@ -334,8 +380,10 @@ function registerCustomFieldGroup(
     rowViewOf(ITEM_COLUMNS, options);
     requireIdForm(raw, "custom field item", ITEM_HINT);
     const profile = await helpers.openProfile(runtime, options);
-    const body = await readRecord(
-      getterOf(profile), `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}/branch`, "custom field item", raw, ITEM_HINT,
+    const getPage = getterOf(profile);
+    const path = `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}/branch`;
+    const body = await hierarchyRead(
+      getPage, path, () => readRecord(getPage, path, "custom field item", raw, ITEM_HINT),
     );
     emitRows(helpers.collectionRuntime, ITEM_COLUMNS, itemRows(body), options);
   });

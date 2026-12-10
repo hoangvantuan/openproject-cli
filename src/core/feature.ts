@@ -42,14 +42,17 @@ function hintFor(feature: Feature): string {
     : `upgrade OpenProject to a release that offers ${feature.name}.`;
 }
 
-/** The FEATURE_UNAVAILABLE error for a 404 on this feature's collection root. */
-export function featureUnavailable(feature: Feature, path: string): OpCliError {
+/**
+ * The FEATURE_UNAVAILABLE error for a 404 on this feature's collection
+ * root, or for another status the caller proved means the same.
+ */
+export function featureUnavailable(feature: Feature, path: string, status = 404): OpCliError {
   const bare = withoutQuery(path);
   return new OpCliError(
     "FEATURE_UNAVAILABLE",
-    `The instance does not offer ${feature.name}: ${bare} answered 404.`,
+    `The instance does not offer ${feature.name}: ${bare} answered ${String(status)}.`,
     hintFor(feature),
-    { status: 404, feature: feature.name, edition: feature.edition, path: bare },
+    { status, feature: feature.name, edition: feature.edition, path: bare },
   );
 }
 
