@@ -60,6 +60,10 @@ After upgrading, refresh any separately installed copy of the companion skill
   position, default, the projects it is active in), and
   `time available-projects` lists the projects you may log or move time
   entries in (#89).
+- `sprint list [--project] [--limit|--all]` and `sprint get <sprint-id>`:
+  every visible sprint, or with `--project` the ones that project defines
+  (`project sprints` still lists the sprints a project may use, shared ones
+  included); `FEATURE_UNAVAILABLE` where the instance lacks Backlogs (#90).
 
 ### Changed
 - `project versions`, `project categories`, and `project version create`
