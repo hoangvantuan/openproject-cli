@@ -701,7 +701,7 @@ operations:
     path: "/api/v3/memberships"
     tag: "Memberships"
     state: internal
-    used_by: "metadata members (meta members, wp assignee resolution) and project member remove"
+    used_by: "metadata members (meta members, wp assignee resolution), project member get, update, and remove (finding the membership), the user lock and delete previews, and the group update and delete previews (membership counts)"
     tier: none
   - operationId: create_membership
     method: POST
@@ -991,7 +991,7 @@ operations:
     path: "/api/v3/principals"
     tag: "Principals"
     state: internal
-    used_by: "resolution of principals (project member add, mentions, wp assignee names)"
+    used_by: "resolution of principals: project member add, get, update, and remove, mentions, wp assignee names, every user and group name or login in user and group commands, and capability list --user"
     tier: none
   - operationId: list_principal_hourly_rates
     method: GET
