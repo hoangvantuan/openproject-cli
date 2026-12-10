@@ -11,6 +11,12 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Fixed
+
+- `project member add <project> <principal> <role>` now resolves a role by
+  its name (`Manager`); before, only role ids worked, because the CLI read a
+  `title` the roles API does not send.
+
 ## [0.8.2] - 2026-12-10
 
 ### Changed

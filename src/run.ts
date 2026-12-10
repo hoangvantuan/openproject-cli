@@ -22,6 +22,10 @@ import { registerReminderGroup } from "./commands/reminders.js";
 import { registerScheduleGroup } from "./commands/schedule.js";
 import { registerSprintGroup } from "./commands/sprints.js";
 import { registerVersionGroup } from "./commands/versions.js";
+import { registerUserGroup } from "./commands/users.js";
+import { registerGroupsGroup } from "./commands/groups.js";
+import { registerAccessGroups } from "./commands/access.js";
+import { registerVocabularyGroups } from "./commands/vocabulary.js";
 import { registerProjectCommands } from "./commands/project.js";
 import { registerQueryCommands } from "./commands/query.js";
 import { installWorkspaceAlias } from "./core/workspace-alias.js";
@@ -347,6 +351,11 @@ export async function run(
     registerCategoryGroup, // #88 category
     registerSprintGroup, // #90 sprint
     registerScheduleGroup, // #92 schedule
+    // W3: each seam adds its groups only once it has commands.
+    registerUserGroup, // #98 user, #102 user rates and working times
+    registerGroupsGroup, // #99 group
+    registerAccessGroups, // #100 role, action, capability
+    registerVocabularyGroups, // #101 type, status, priority, custom-field, help-text, label
   ]) {
     register(program, groupRuntime, groupHelpers);
   }

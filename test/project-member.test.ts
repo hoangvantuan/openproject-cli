@@ -92,11 +92,15 @@ function principalElement(
   };
 }
 
-function roleElement(id: number, title: string): Record<string, unknown> {
+// The shape of spec RoleModel and of the live /api/v3/roles list
+// (2026-12-10: 15 of 15 elements carry `name`, none `title`). Up to
+// v0.8.2 this fixture invented `title`, hiding that roles never
+// resolved by name.
+function roleElement(id: number, name: string): Record<string, unknown> {
   return {
     _type: "Role",
     id,
-    title,
+    name,
     _links: { self: { href: `/api/v3/roles/${String(id)}` } },
   };
 }

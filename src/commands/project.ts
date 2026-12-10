@@ -20,7 +20,6 @@ import {
   apiPatchRaw,
   apiPost,
   apiPostRaw,
-  authenticate,
   type RawWriteResponse,
 } from "../core/http.js";
 import {
@@ -30,13 +29,13 @@ import {
   parsePageSize,
   withPageSize,
 } from "../core/paginate.js";
+import { isIdForm, rankByCloseness } from "../context/resolve.js";
 import {
-  isIdForm,
-  rankByCloseness,
-  resolveName,
-  type LookupSource,
-  type NamedEntry,
-} from "../context/resolve.js";
+  PRINCIPALS_COLLECTION,
+  resolvePrincipalId,
+  resolveRoleIds,
+  ROLES_COLLECTION,
+} from "../context/principals.js";
 import {
   parseProjectOverride,
   type ActiveProfile,
@@ -44,6 +43,7 @@ import {
 } from "../context/profile.js";
 import { sprintStatusKey, type HalElement } from "../context/metadata.js";
 import { CATEGORY_COLUMNS, projectCategoriesPath } from "./categories.js";
+import { registerMemberCommands } from "./members.js";
 import {
   postVersion,
   projectVersionsPath,
@@ -124,104 +124,61 @@ function collectValue(value: string, previous: Array<string>): Array<string> {
   return [...previous, value];
 }
 
-const PRINCIPALS_COLLECTION = "/api/v3/principals";
-const ROLES_COLLECTION = "/api/v3/roles";
-const MEMBERSHIPS_COLLECTION = "/api/v3/memberships";
-
+export const MEMBERSHIPS_COLLECTION = "/api/v3/memberships";
 
 /**
- * One live lookup over an uncached collection. Stored metadata has a
- * refresh to re-read the disk store; here refresh simply walks again.
+ * The id of the one membership of a principal in a project. The filter
+ * pins both ends, so exactly one record is expected: none is NOT_FOUND,
+ * several an API_ERROR that refuses to guess. `principal` is the raw
+ * reference, for the messages.
  */
-function liveSource<V>(
-  label: string,
-  walk: () => Promise<ReadonlyArray<NamedEntry<V>>>,
-): LookupSource<V> {
-  let cache: Promise<ReadonlyArray<NamedEntry<V>>> | undefined;
-  return {
-    label,
-    load: () => {
-      cache ??= walk();
-      return cache;
-    },
-    refresh: async () => {
-      cache = walk();
-      await cache;
-    },
-  };
-}
-
-/** Every principal of the instance, walked page by page in server order. */
-async function walkPrincipals(
+async function findMembershipId(
   getPage: GetPage,
-): Promise<ReadonlyArray<NamedEntry<number>>> {
-  const entries: Array<NamedEntry<number>> = [];
-  for await (const element of halElements<Record<string, unknown>>(
-    getPage,
-    withPageSize(PRINCIPALS_COLLECTION, DEFAULT_PAGE_SIZE),
-  )) {
-    if (typeof element.id === "number" && typeof element.name === "string") {
-      entries.push({
-        name: element.name,
-        owner: "principal",
-        value: element.id,
-      });
-    }
-  }
-  return entries;
-}
-
-/** Every role of the instance; the API names them `title`. */
-async function walkRoles(
-  getPage: GetPage,
-): Promise<ReadonlyArray<NamedEntry<number>>> {
-  const entries: Array<NamedEntry<number>> = [];
-  for await (const element of halElements<Record<string, unknown>>(
-    getPage,
-    withPageSize(ROLES_COLLECTION, DEFAULT_PAGE_SIZE),
-  )) {
-    if (typeof element.id === "number" && typeof element.title === "string") {
-      entries.push({ name: element.title, owner: "role", value: element.id });
-    }
-  }
-  return entries;
-}
-
-/**
- * One membership principal, by name, id, or me. Ids pass through
- * untouched; only a name costs the principals walk.
- */
-async function resolvePrincipalId(
-  profile: ActiveProfile,
-  raw: string,
+  hit: ProjectHit,
+  principalId: number,
+  principal: string,
 ): Promise<number> {
-  if (raw === "me") {
-    return (await authenticate(profile.instanceUrl, profile.apiKey)).id;
-  }
-  if (isIdForm(raw)) {
-    return Number(raw);
-  }
-  const getPage: GetPage = (path) =>
-    apiGet(profile.instanceUrl, profile.apiKey, path);
-  return resolveName(
-    raw,
-    liveSource("principal", () => walkPrincipals(getPage)),
-  );
-}
-
-/** Membership roles, each by title or id; one walk serves them all. */
-async function resolveRoleIds(
-  profile: ActiveProfile,
-  raws: ReadonlyArray<string>,
-): Promise<Array<number>> {
-  const getPage: GetPage = (path) =>
-    apiGet(profile.instanceUrl, profile.apiKey, path);
-  const source = liveSource("role", () => walkRoles(getPage));
+  const filters: Array<WpFilter> = [
+    { name: "project", operator: "=", values: [String(hit.id)] },
+    { name: "principal", operator: "=", values: [String(principalId)] },
+  ];
+  const page = await getPage(
+    withPageSize(
+      `${MEMBERSHIPS_COLLECTION}?filters=${filtersQuery(filters)}`,
+      DEFAULT_PAGE_SIZE,
+    ),
+  ) as { _embedded?: { elements?: readonly unknown[] } };
   const ids: Array<number> = [];
-  for (const raw of raws) {
-    ids.push(isIdForm(raw) ? Number(raw) : await resolveName(raw, source));
+  for (const element of page._embedded?.elements ?? []) {
+    if (
+      typeof element === "object"
+      && element !== null
+      && typeof (element as Record<string, unknown>).id === "number"
+    ) {
+      ids.push((element as Record<string, unknown>).id as number);
+    }
   }
-  return ids;
+  if (ids.length === 0) {
+    throw new OpCliError(
+      "NOT_FOUND",
+      `"${principal}" is not a member of project ${hit.name} `
+        + `(${String(hit.id)}).`,
+      "run op-cli meta members to see the current members.",
+    );
+  }
+  if (ids.length > 1) {
+    throw new OpCliError(
+      "API_ERROR",
+      `the instance reports ${String(ids.length)} memberships for `
+        + `"${principal}" in this project; refusing to guess.`,
+      "report this to the instance administrator.",
+    );
+  }
+  const membershipId = ids[0];
+  if (membershipId === undefined) {
+    throw new OpCliError("INTERNAL_ERROR");
+  }
+  return membershipId;
 }
 
 /**
@@ -358,6 +315,23 @@ function optionalBooleanFlag(
   }
   return lowered === "true";
 }
+
+/**
+ * What the `project member` verbs of members.ts (#100) reuse from this
+ * file, so they add commands without editing it.
+ */
+export interface MemberHelpers {
+  /** JSON mode first, then the page getter for the profile behind the flags. */
+  readonly connect: typeof connect;
+  /** FIELD/VALUE table or picked JSON, with --fields checked against the record. */
+  readonly renderRecord: typeof renderRecord;
+  /** A write whose unknown outcome exits 6 instead of inviting a repeat. */
+  readonly projectWrite: typeof projectWrite;
+  /** The id of the one membership of a principal in a project. */
+  readonly findMembershipId: typeof findMembershipId;
+}
+
+const MEMBER_HELPERS: MemberHelpers = { connect, renderRecord, projectWrite, findMembershipId };
 
 export function registerProjectCommands(
   project: Command,
@@ -892,7 +866,7 @@ export function registerProjectCommands(
     .description("Grant one principal a membership with one or more roles")
     .argument("<reference>", "project, by id, identifier, or name")
     .argument("<principal>", "user or group, by name, id, or me")
-    .argument("<role...>", "role or roles, by title or id")
+    .argument("<role...>", "role or roles, by name or id")
     .option("--json", "emit a flat JSON record")
     .option("--fields <list>", "comma-separated fields to show")
     .option("--profile <name>", "use this profile for this command only")
@@ -910,8 +884,8 @@ export function registerProjectCommands(
         project: parseProjectOverride(options.project),
       });
       const hit = await resolveProjectRef(getPage, reference);
-      const principalId = await resolvePrincipalId(profile, principal);
-      const roleIds = await resolveRoleIds(profile, roles);
+      const principalId = await resolvePrincipalId(getPage, principal);
+      const roleIds = await resolveRoleIds(getPage, roles);
       const payload = {
         _links: {
           project: { href: `${PROJECTS_COLLECTION}/${String(hit.id)}` },
@@ -950,51 +924,8 @@ export function registerProjectCommands(
         project: parseProjectOverride(options.project),
       });
       const hit = await resolveProjectRef(getPage, reference);
-      const principalId = await resolvePrincipalId(profile, principal);
-      // One membership per (project, principal): filter both ends and
-      // expect exactly one record back.
-      const filters: Array<WpFilter> = [
-        { name: "project", operator: "=", values: [String(hit.id)] },
-        { name: "principal", operator: "=", values: [String(principalId)] },
-      ];
-      const page = await apiGet(
-        profile.instanceUrl,
-        profile.apiKey,
-        withPageSize(
-          `${MEMBERSHIPS_COLLECTION}?filters=${filtersQuery(filters)}`,
-          DEFAULT_PAGE_SIZE,
-        ),
-      ) as { _embedded?: { elements?: readonly unknown[] } };
-      const ids: Array<number> = [];
-      for (const element of page._embedded?.elements ?? []) {
-        if (
-          typeof element === "object"
-          && element !== null
-          && typeof (element as Record<string, unknown>).id === "number"
-        ) {
-          ids.push((element as Record<string, unknown>).id as number);
-        }
-      }
-      if (ids.length === 0) {
-        throw new OpCliError(
-          "NOT_FOUND",
-          `"${principal}" is not a member of project ${hit.name} `
-            + `(${String(hit.id)}).`,
-          "run op-cli meta members to see the current members.",
-        );
-      }
-      if (ids.length > 1) {
-        throw new OpCliError(
-          "API_ERROR",
-          `the instance reports ${String(ids.length)} memberships for `
-            + `"${principal}" in this project; refusing to guess.`,
-          "report this to the instance administrator.",
-        );
-      }
-      const membershipId = ids[0];
-      if (membershipId === undefined) {
-        throw new OpCliError("INTERNAL_ERROR");
-      }
+      const principalId = await resolvePrincipalId(getPage, principal);
+      const membershipId = await findMembershipId(getPage, hit, principalId, principal);
       // The reads above find the one membership; nothing is written
       // without --yes, terminal or not.
       requireConfirmation(options, {
@@ -1013,6 +944,9 @@ export function registerProjectCommands(
           + `${hit.name} (${String(hit.id)}).\n`,
       );
     });
+
+  // #100 adds project member get|update|available-projects in members.ts.
+  registerMemberCommands(member, runtime, MEMBER_HELPERS);
 
   // ---------------------------------------------------------------------------
   // project delete
