@@ -1,14 +1,13 @@
-import { Command } from "commander";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Agent, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, expect, test } from "vitest";
 
-import { OpCliError } from "../src/core/errors.js";
-import { registerUserGroup } from "../src/commands/users.js";
-import { wpHelpers, type GroupRuntime } from "../src/commands/wp.js";
+import { run, type RunIo } from "../src/run.js";
 
-// `user create --password-stdin` at the user-group seam: run() does not
-// yet hand stdin to top-level groups (W3 seam gap, reported), so this
-// drives the registrar with a runtime that carries readStdin.
+// `user create --password-stdin` through run(): the stdin run() is handed
+// reaches the top-level `user` group, not only `wp`.
 
 const INSTANCE = "https://openproject.example";
 const cleanups: Array<() => Promise<void>> = [];
@@ -18,6 +17,27 @@ afterEach(async () => {
     await cleanups.pop()?.();
   }
 });
+
+async function makeProfile(): Promise<Record<string, string>> {
+  const root = await mkdtemp(join(tmpdir(), "users-stdin-"));
+  cleanups.push(() => rm(root, { recursive: true, force: true }));
+  const configDir = join(root, "config");
+  await mkdir(configDir, { recursive: true });
+  await writeFile(
+    join(configDir, "config.json"),
+    JSON.stringify({
+      default_profile: "default",
+      active_profile: "default",
+      profiles: { default: { url: INSTANCE } },
+    }),
+  );
+  await writeFile(
+    join(configDir, "credentials.json"),
+    JSON.stringify({ default: { api_key: "secret-key" } }),
+    { mode: 0o600 },
+  );
+  return { OP_CLI_CONFIG_DIR: configDir, OP_CLI_CACHE_DIR: join(root, "cache") };
+}
 
 function installCreate(): Array<string> {
   const agent = new MockAgent();
@@ -44,51 +64,55 @@ function installCreate(): Array<string> {
   return bodies;
 }
 
-async function create(args: ReadonlyArray<string>, stdin: string): Promise<string> {
-  let stdout = "";
-  const runtime: GroupRuntime & { readStdin: () => Promise<string> } = {
-    env: {},
-    resolve: () => Promise.resolve({ name: "default", instanceUrl: INSTANCE, apiKey: "secret-key", project: undefined }),
-    write: (text) => {
-      stdout += text;
-    },
-    writeErr: () => undefined,
-    writeBytes: () => undefined,
-    setJsonMode: () => undefined,
-    readStdin: () => Promise.resolve(stdin),
-  };
-  const program = new Command().exitOverride();
-  registerUserGroup(program, runtime, wpHelpers(runtime));
-  await program.parseAsync(["user", "create", ...args], { from: "user" });
-  return stdout;
+async function create(
+  args: ReadonlyArray<string>,
+  io: RunIo,
+): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  return run(["user", "create", ...args], await makeProfile(), io);
 }
 
-const ACCOUNT = ["--email", "erin@example.test", "--login", "erin", "--first-name", "Erin", "--last-name", "Example"];
+const NEW_USER = ["--email", "erin@example.test", "--login", "erin", "--first-name", "Erin", "--last-name", "Example"];
 
-test("creates an active account with the password read from stdin", async () => {
+test("creates an active user with the password read from stdin", async () => {
   const bodies = installCreate();
 
-  const stdout = await create([...ACCOUNT, "--password-stdin", "--fields", "id,status"], "s3cret-pass\n");
+  const result = await create(
+    [...NEW_USER, "--password-stdin", "--fields", "id,status"],
+    { readStdin: () => Promise.resolve("s3cret-pass\n") },
+  );
 
+  expect(result.stderr).toBe("");
+  expect(result.exitCode).toBe(0);
   expect(JSON.parse(bodies[0] ?? "")).toEqual({
     email: "erin@example.test", login: "erin", firstName: "Erin", lastName: "Example",
-    status: "active", password: "s3cret-pass",
+    admin: false, status: "active", password: "s3cret-pass",
   });
-  expect(stdout).toMatch(/^status\s+active$/m);
+  expect(result.stdout).toMatch(/^status\s+active$/m);
 });
 
 test("refuses an empty password before any traffic", async () => {
   const bodies = installCreate();
 
-  await expect(create([...ACCOUNT, "--password-stdin"], "\n")).rejects.toThrow(OpCliError);
+  const result = await create([...NEW_USER, "--password-stdin"], { readStdin: () => Promise.resolve("\n") });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("--password-stdin read an empty password.");
   expect(bodies).toEqual([]);
 });
 
-test("an active account needs login and names before stdin is read", async () => {
+test("an active user needs login and names before stdin is read", async () => {
   const bodies = installCreate();
+  let read = false;
 
-  await expect(create(["--email", "erin@example.test", "--password-stdin"], "pw")).rejects.toThrow(
-    "an active account needs --login, --first-name, and --last-name.",
-  );
+  const result = await create(["--email", "erin@example.test", "--password-stdin"], {
+    readStdin: () => {
+      read = true;
+      return Promise.resolve("pw");
+    },
+  });
+
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain("an active user needs --login, --first-name, and --last-name.");
+  expect(read).toBe(false);
   expect(bodies).toEqual([]);
 });

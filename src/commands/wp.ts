@@ -97,12 +97,11 @@ export interface GroupRuntime {
   /** Raw bytes for stdout: a downloaded file is not text. */
   readonly writeBytes: (bytes: Uint8Array) => void;
   readonly setJsonMode: (on: boolean) => void;
-}
-
-export interface WpRuntime extends GroupRuntime {
   /** Present only when the host can hand over stdin (bin.ts can). */
   readonly readStdin?: () => Promise<string>;
 }
+
+export type WpRuntime = GroupRuntime;
 
 /**
  * The shared tails of a record or list command, lent to every module that

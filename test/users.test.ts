@@ -273,7 +273,7 @@ describe("user create", () => {
     expect(result.stderr).toBe("");
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(recorded[0]?.body ?? "")).toEqual({
-      email: "dana@example.test", firstName: "Dana", lastName: "Example", status: "invited",
+      email: "dana@example.test", firstName: "Dana", lastName: "Example", admin: false, status: "invited",
     });
     expect(result.stdout).toMatch(/^status\s+invited$/m);
   });

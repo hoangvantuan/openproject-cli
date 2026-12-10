@@ -270,11 +270,9 @@ export async function run(
     setJsonMode: (on) => {
       jsonOutput = on;
     },
-  };
-  registerWpCommands(wp, {
-    ...groupRuntime,
     ...(io.readStdin === undefined ? {} : { readStdin: io.readStdin }),
-  });
+  };
+  registerWpCommands(wp, groupRuntime);
 
   // "workspace" is the same group under OpenProject 17's name for a
   // project (#57): one registration per name, so the two cannot drift.

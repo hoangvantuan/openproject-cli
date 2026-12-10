@@ -57,9 +57,6 @@ const PREFERENCE_FIELDS: ReadonlyArray<string> = [
   "notifications", "user",
 ];
 
-/** The runtime, plus stdin where the host hands it over. */
-type StdinRuntime = GroupRuntime & { readonly readStdin?: () => Promise<string> };
-
 interface OutputOptions {
   readonly json?: boolean;
   readonly fields?: string;
@@ -206,7 +203,7 @@ function membershipSentence(count: number | undefined, verb: string): string {
 }
 
 /** Strips the one line break a pipe or `echo` adds after a password. */
-async function readPassword(runtime: StdinRuntime): Promise<string> {
+async function readPassword(runtime: GroupRuntime): Promise<string> {
   const readStdin = runtime.readStdin;
   if (readStdin === undefined) {
     throw new OpCliError(
@@ -228,14 +225,12 @@ async function readPassword(runtime: StdinRuntime): Promise<string> {
 
 /**
  * #98 Users and preferences: `user list|get|create|update|lock|unlock|
- * delete|preferences|preferences-update`. Instance-wide account writes
+ * delete|preferences|preferences-update`. Instance-wide user writes
  * are gated per ADR-0007 (ledger tiers); `create` invites by email unless
  * a password arrives on stdin, and never grants admin (maintainer
  * decision Q4, 2026-12-10).
  */
-export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, helpers) => {
-  const runtime = baseRuntime as StdinRuntime;
-
+export const registerUserAccountCommands: UserRegistrar = (user, runtime, helpers) => {
   const open = async (options: OutputOptions): Promise<{ profile: ActiveProfile; getPage: GetPage }> => {
     const profile = await helpers.openProfile(runtime, options);
     return { profile, getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path) };
@@ -298,13 +293,13 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
   withOutput(
     user
       .command("create")
-      .description("Invite a new user by email, or create an active account with --password-stdin")
+      .description("Invite a new user by email, or create an active user with --password-stdin")
       .option("--email <address>", "email address (required)")
       .option("--login <login>", "login name (an invitation defaults it to the email)")
       .option("--first-name <name>", "first name")
       .option("--last-name <name>", "last name")
       .option("--language <code>", "language code, e.g. en (instance default if omitted)")
-      .option("--password-stdin", "read a password from stdin and create an active account instead of inviting"),
+      .option("--password-stdin", "read a password from stdin and create an active user instead of inviting"),
   ).action(async (options: OutputOptions & AccountFlags & { passwordStdin?: boolean }) => {
     runtime.setJsonMode(options.json === true);
     const attributes = accountAttributes(options);
@@ -319,12 +314,14 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
     if (active && (attributes.login === undefined || attributes.firstName === undefined || attributes.lastName === undefined)) {
       throw new OpCliError(
         "USAGE_ERROR",
-        "an active account needs --login, --first-name, and --last-name.",
+        "an active user needs --login, --first-name, and --last-name.",
         "pass all three, or leave out --password-stdin to invite by email.",
       );
     }
     const payload: Record<string, unknown> = {
       ...attributes,
+      // Required by UserCreateModel; admin rights go through user update only.
+      admin: false,
       status: active ? "active" : "invited",
       ...(active ? { password: await readPassword(runtime) } : {}),
     };
@@ -352,7 +349,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
     confirmationOptions(
       user
         .command("update")
-        .description("Change another person's account: login, email, names, language, or admin rights")
+        .description("Change a user: login, email, names, language, or admin rights")
         .argument("<user>", "me, id, exact login, or exact name")
         .option("--login <login>", "new login name")
         .option("--email <address>", "new email address")
@@ -430,7 +427,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
         target.flat.status === "locked"
           ? `${targetOf(target)} is already locked.`
           : `${targetOf(target)} cannot be locked by you (status ${String(target.flat.status)}).`,
-        `run op-cli user get ${String(target.id)} to see the account's status.`,
+        `run op-cli user get ${String(target.id)} to see the user's status.`,
       );
     }
     const count = await membershipCount(getPage, target);
@@ -447,7 +444,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       {
         action: "lock",
         unknown: UNKNOWN,
-        check: `run op-cli user get ${String(target.id)} to see the account's status.`,
+        check: `run op-cli user get ${String(target.id)} to see the user's status.`,
       },
     );
     runtime.write(`Locked ${targetOf(target)}.\n`);
@@ -482,7 +479,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       {
         action: "unlock",
         unknown: UNKNOWN,
-        check: `run op-cli user get ${String(target.id)} to see the account's status.`,
+        check: `run op-cli user get ${String(target.id)} to see the user's status.`,
       },
     );
     runtime.write(`Unlocked ${targetOf(target)}.\n`);
@@ -502,7 +499,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
     if (target.links.delete === undefined) {
       throw new OpCliError(
         "PERMISSION_DENIED",
-        `${targetOf(target)} cannot be deleted by you; the instance offers no delete for this account.`,
+        `${targetOf(target)} cannot be deleted by you; the instance offers no delete for this user.`,
         "an administrator may need to allow user deletion in the instance's user settings, or lock the user instead.",
       );
     }
@@ -522,7 +519,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
         check: `run op-cli user get ${String(target.id)} to see whether the user still exists.`,
       },
     );
-    // 202: OpenProject deletes the account in a background job.
+    // 202: OpenProject deletes the user in a background job.
     runtime.write(
       `Deletion of ${targetOf(target)} was accepted; OpenProject removes it in the background.\n`,
     );
