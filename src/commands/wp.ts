@@ -36,7 +36,6 @@ import {
   apiDelete,
   apiDeleteRaw,
   apiGet,
-  apiPost,
   apiPatchRaw,
   apiPostRaw,
   authenticate,
@@ -81,6 +80,7 @@ import {
 import type { RunEnvironment } from "../run.js";
 import { formatCell, renderTable } from "../output/table.js";
 import { registerAttachmentCommands } from "./attachments.js";
+import { registerRelationCommands } from "./relations.js";
 import { registerActivityCommands } from "./activities.js";
 import { registerFileLinkCommands } from "./file-links.js";
 import { registerWpReminderCommands } from "./reminders.js";
@@ -2769,7 +2769,7 @@ async function resolveNamedValues(
 }
 
 // ---------------------------------------------------------------------------
-// Activities, relations, schemas
+// Activities, schemas
 
 // The activity's text is called `comment` by the API, by these columns,
 // and by --fields on every command that renders one. It had two names
@@ -2791,15 +2791,6 @@ export const HISTORY_COLUMNS = [
   { title: "CREATED", field: "createdAt" },
 ] as const;
 
-export const RELATION_COLUMNS = [
-  { title: "ID", field: "id" },
-  { title: "TYPE", field: "type" },
-  { title: "FROM", field: "from" },
-  { title: "TO", field: "to" },
-  { title: "LAG", field: "lag" },
-  { title: "DESCRIPTION", field: "description" },
-] as const;
-
 export const WATCHER_COLUMNS = [
   { title: "ID", field: "id" },
   { title: "NAME", field: "name" },
@@ -2812,43 +2803,6 @@ export const SCHEMA_COLUMNS = [
   { title: "REQUIRED", field: "required" },
   { title: "WRITABLE", field: "writable" },
 ] as const;
-
-// Relations are named by type ("follows"), never by id.
-const DEFAULT_RELATION_TYPE = "relates";
-
-// The API speaks relation type names ("follows"), never ids.
-const RELATION_TYPES: ReadonlyArray<string> = [
-  "relates",
-  "duplicates",
-  "duplicated",
-  "blocks",
-  "blocked",
-  "precedes",
-  "follows",
-  "includes",
-  "partof",
-  "requires",
-  "required",
-];
-
-function normalizeRelationType(raw: string): string {
-  const type = raw.trim().toLowerCase();
-  if (!RELATION_TYPES.includes(type)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `relation type "${raw}" is not valid.`,
-      `valid types: ${RELATION_TYPES.join(", ")}.`,
-    );
-  }
-  return type;
-}
-
-/** The relations endpoint filters by involvement, not by work package path. */
-function involvedRelationsPath(id: string): string {
-  return `/api/v3/relations?filters=${encodeURIComponent(JSON.stringify([
-    { involved: { operator: "=", values: [Number(id)] } },
-  ]))}`;
-}
 
 function linkIdOf(link: unknown): number | null {
   return isFlatLink(link) ? link.id : null;
@@ -2986,20 +2940,6 @@ export function watcherRow(element: unknown): Record<string, unknown> {
   return flattenHalRecord(element);
 }
 
-/** Only the typed fields and both ends; the action links carry no data. */
-export function relationRow(element: unknown): Record<string, unknown> {
-  const record = flattenHalRecord(element);
-  return {
-    id: record.id,
-    type: record.type,
-    reverseType: record.reverseType,
-    lag: record.lag,
-    description: record.description,
-    from: record.from,
-    to: record.to,
-  };
-}
-
 /** One row per available field of the project-and-type schema. */
 export function schemaRows(schema: unknown): Array<Record<string, unknown>> {
   return Object.entries(schema as Record<string, unknown>)
@@ -3019,20 +2959,6 @@ export function schemaRows(schema: unknown): Array<Record<string, unknown>> {
       };
     });
 }
-
-/**
- * The exact key set of a relationRow output; `wp unrelate` validates
- * --fields against it before deleting anything.
- */
-const RELATION_ROW_SHAPE: Record<string, unknown> = {
-  id: 0,
-  type: "",
-  reverseType: "",
-  lag: null,
-  description: null,
-  from: { id: 0, name: "" },
-  to: { id: 0, name: "" },
-};
 
 export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
   wp.description("Inspect and manage work packages");
@@ -3609,7 +3535,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     });
 
   // ---------------------------------------------------------------------------
-  // Discussion, history, relations, schema
+  // Discussion, history, schema (relations: ./relations.ts)
 
   const helpers = wpHelpers(runtime);
   const collectionRuntime = helpers.collectionRuntime;
@@ -3639,17 +3565,7 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
   ));
 
   registerAttachmentCommands(wp, runtime, helpers);
-
-  wp.addCommand(defineCollectionCommand(
-    {
-      name: "relations",
-      description: "List the relations of one work package",
-      path: involvedRelationsPath,
-      row: relationRow,
-      columns: RELATION_COLUMNS,
-    },
-    collectionRuntime,
-  ));
+  registerRelationCommands(wp, runtime, helpers);
 
   wp.addCommand(defineCollectionCommand(
     {
@@ -3964,114 +3880,6 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       }
       await deleteWatcher(profile, reference, userId);
       reportWatch(reference, options, userId, name, false, present === null ? null : true);
-    });
-
-  wp.command("relate")
-    .description("Relate one work package to another")
-    .argument("<id>")
-    .argument("<to>", "work package id this one relates to")
-    .option("--type <name>", `relation type: ${RELATION_TYPES.join(", ")}`, DEFAULT_RELATION_TYPE)
-    .option(recordOptions.json, "emit a flat JSON record")
-    .option(recordOptions.fields, "comma-separated columns to show")
-    .option(recordOptions.profile, "use this profile for this command only")
-    .option(recordOptions.project, "override the profile default project")
-    .action(async (reference: string, toReference: string, options: {
-      type?: string;
-      json?: boolean;
-      fields?: string;
-      profile?: string;
-      project?: string;
-    }) => {
-      requireWpId(reference);
-      requireWpId(toReference);
-      const type = normalizeRelationType(options.type ?? DEFAULT_RELATION_TYPE);
-      const profile = await openProfile(runtime, options);
-      const created = flattenHalRecord(await apiPost(
-        profile.instanceUrl,
-        profile.apiKey,
-        `/api/v3/work_packages/${reference}/relations`,
-        { type, _links: { to: { href: `/api/v3/work_packages/${toReference}` } } },
-      ));
-      renderRecord(runtime, options, created);
-    });
-
-  confirmationOptions(wp.command("unrelate")
-    .description("Remove every relation between two work packages after explicit confirmation")
-    .argument("<id>")
-    .argument("<other>", "work package id to unlink from"), "yes")
-    .option(recordOptions.json, "emit a flat JSON array")
-    .option(recordOptions.fields, "comma-separated columns to show")
-    .option(recordOptions.profile, "use this profile for this command only")
-    .option(recordOptions.project, "override the profile default project")
-    .action(async (reference: string, other: string, options: ConfirmationFlags & {
-      json?: boolean;
-      fields?: string;
-      profile?: string;
-      project?: string;
-    }) => {
-      requireWpId(reference);
-      requireWpId(other);
-      // Destructive: --fields misuse is refused before any traffic, so a
-      // typo can never delete relations and then exit 1.
-      selectedFields(options.fields, RELATION_ROW_SHAPE);
-      const profile = await openProfile(runtime, options);
-      const pair = [Number(reference), Number(other)];
-      const removed: Array<Record<string, unknown>> = [];
-      const getPage = (path: string): Promise<unknown> =>
-        apiGet(profile.instanceUrl, profile.apiKey, path);
-      // Every matching relation is found before the first DELETE: the
-      // gate previews them, and no page shifts under a delete.
-      for await (const element of halElements(
-        getPage,
-        withPageSize(involvedRelationsPath(reference), DEFAULT_PAGE_SIZE),
-      )) {
-        const relation = relationRow(element);
-        const from = linkIdOf(relation.from);
-        const to = linkIdOf(relation.to);
-        if (
-          (from === pair[0] && to === pair[1]) || (from === pair[1] && to === pair[0])
-        ) {
-          removed.push(relation);
-        }
-      }
-      if (removed.length === 0) {
-        throw new OpCliError(
-          "NOT_FOUND",
-          `no relation links work package ${reference} with ${other}.`,
-          "run wp relations <id> to see what is related.",
-        );
-      }
-      const listed = removed
-        .map((relation) => `${String(relation.id)} (${String(relation.type)})`)
-        .join(", ");
-      requireConfirmation(options, {
-        command: "wp unrelate",
-        tier: "yes",
-        target: `every relation between work packages ${reference} and ${other}`,
-        preview: `Found ${plural(removed.length, "relation", "relations")}: ${listed}.`,
-      });
-      for (const relation of removed) {
-        await apiDelete(
-          profile.instanceUrl,
-          profile.apiKey,
-          `/api/v3/relations/${String(relation.id)}`,
-        );
-      }
-      if (options.json === true) {
-        const picked = removed.map((relation) =>
-          Object.fromEntries(
-            selectedFields(options.fields, relation).map((field) => [
-              field,
-              relation[field],
-            ]),
-          ),
-        );
-        runtime.write(`${JSON.stringify(picked)}\n`);
-        return;
-      }
-      for (const relation of removed) {
-        renderRecord(runtime, options, relation);
-      }
     });
 
   wp.command("schema")

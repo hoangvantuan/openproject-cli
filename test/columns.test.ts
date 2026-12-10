@@ -11,13 +11,12 @@ import {
   COMMENT_COLUMNS,
   HISTORY_COLUMNS,
   LIST_COLUMNS as WP_LIST_COLUMNS,
-  RELATION_COLUMNS,
   SCHEMA_COLUMNS,
   activityRow,
   commentRow,
-  relationRow,
   schemaRows,
 } from "../src/commands/wp.js";
+import { RELATION_COLUMNS, relationRow } from "../src/commands/relations.js";
 import { flattenHalRecord } from "../src/core/hal.js";
 
 // Issue #32, gap 5: nothing forced a declared column's `field` to exist on
