@@ -614,14 +614,14 @@ operations:
     path: "/api/v3/meetings/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 93
     tier: none
   - operationId: add_attachment_to_meeting
     method: POST
     path: "/api/v3/meetings/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 93
     tier: none
   - operationId: prepare_meeting_attachment_upload
     method: POST
@@ -967,14 +967,14 @@ operations:
     path: "/api/v3/posts/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 97
     tier: none
   - operationId: add_attachment_to_post
     method: POST
     path: "/api/v3/posts/{id}/attachments"
     tag: "Attachments"
     state: planned
-    issue: 85
+    issue: 97
     tier: none
   - operationId: prepare_post_attachment_upload
     method: POST
@@ -2235,14 +2235,14 @@ operations:
     path: "/api/v3/work_packages/{id}/file_links"
     tag: "Work packages"
     state: planned
-    issue: 82
+    issue: 106
     tier: none
   - operationId: list_work_package_file_links
     method: GET
     path: "/api/v3/work_packages/{id}/file_links"
     tag: "Work packages"
     state: planned
-    issue: 82
+    issue: 86
     tier: none
   - operationId: validate_work_package_update_form
     method: POST
@@ -2305,14 +2305,14 @@ operations:
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
     state: planned
-    issue: 82
+    issue: 87
     tier: none
   - operationId: create_work_package_reminder
     method: POST
     path: "/api/v3/work_packages/{id}/reminders"
     tag: "Work packages"
     state: planned
-    issue: 82
+    issue: 87
     tier: none
   - operationId: list_watchers
     method: GET
@@ -2396,8 +2396,8 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/categories"
     tag: "Categories"
-    state: planned
-    issue: 88
+    state: command
+    command: "project categories"
     tier: none
   - operationId: unfavorite_workspace
     method: DELETE
@@ -2438,15 +2438,15 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/types"
     tag: "Types"
-    state: planned
-    issue: 101
+    state: command
+    command: "project types"
     tier: none
   - operationId: get_workspace_work_package_collection
     method: GET
     path: "/api/v3/workspaces/{id}/work_packages"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: internal
+    used_by: "wp list (own project collection when subprojects are excluded; the project's workPackages link)"
     tier: none
   - operationId: create_workspace_work_package
     method: POST
@@ -2459,15 +2459,15 @@ operations:
     method: POST
     path: "/api/v3/workspaces/{id}/work_packages/form"
     tag: "Work packages"
-    state: planned
-    issue: 82
+    state: internal
+    used_by: "metadata custom fields (work package form per type; the project's createWorkPackage link)"
     tier: none
   - operationId: list_versions_available_in_a_workspace
     method: GET
     path: "/api/v3/workspaces/{id}/versions"
     tag: "Versions"
-    state: planned
-    issue: 88
+    state: command
+    command: "project versions"
     tier: none
   - operationId: list_labels_by_workspace
     method: GET
