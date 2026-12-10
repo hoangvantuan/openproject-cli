@@ -11,6 +11,11 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Fixed
+
+- The skill and README list `version delete` among the commands that need
+  `--yes`; a test now ties both lists to the ledger.
+
 ## [0.8.0] - 2026-12-10
 
 Wave W1 of the full API coverage plan (#77): the work-package core. Work

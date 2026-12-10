@@ -112,7 +112,8 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   output is never truncated.
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
   `time delete`, `query delete`, `wp unrelate`, `attachment delete`,
-  `project member remove`, `reminder delete`, `wp file-link-delete`, and `wp unwatch --user` naming
+  `project member remove`, `reminder delete`, `version delete`,
+  `wp file-link-delete`, and `wp unwatch --user` naming
   another user need `--yes`; `project delete`
   needs `--confirm` followed by the project's exact id, identifier, or name,
   so a wrong id fails instead of deleting the wrong project. Without the flag the command prints what it would remove

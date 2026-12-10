@@ -20,9 +20,17 @@ numeric; use each command's help to distinguish them. Run any command below with
 - Dangerous commands write nothing until confirmed. Without their flag they
   read only what describes the blast radius, print that preview, and exit
   `CONFIRMATION_REQUIRED`. Each takes one of two tiers:
-  - `--yes`: `wp delete`, `time delete`, `query delete`, `wp unrelate`,
-    `attachment delete`, `project member remove`, `reminder delete`,
-    `wp file-link-delete`, and `wp unwatch --user` naming another user.
+  - `--yes`:
+    - `attachment delete`
+    - `project member remove`
+    - `query delete`
+    - `reminder delete`
+    - `time delete`
+    - `version delete`
+    - `wp delete`
+    - `wp file-link-delete`
+    - `wp unrelate`
+    - `wp unwatch --user` naming another user
   - `--confirm <target>`: `project delete`. The refusal names the project
     it resolved, as `project <name> (<id>)`; copy that name or id into
     `--confirm`, never the reference you typed: confirming what the

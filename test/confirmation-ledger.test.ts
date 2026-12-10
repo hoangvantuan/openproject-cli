@@ -154,3 +154,44 @@ test("wp unwatch gates only another user's watch, and the ledger says so", async
   expect(removeWatcher?.tier).toBe("none");
   expect(removeWatcher?.exempt).toMatch(/another user.*--yes/);
 });
+
+/** The code spans of `text` between `start` and `end`, minus the flags. */
+function commandSpans(text: string, start: string, end: string): Array<string> {
+  const from = text.indexOf(start);
+  const to = text.indexOf(end, from + start.length);
+  expect(from, `"${start}" not found`).toBeGreaterThanOrEqual(0);
+  expect(to, `"${end}" not found after "${start}"`).toBeGreaterThan(from);
+  return [...text.slice(from + start.length, to).matchAll(/`([^`]+)`/g)]
+    .map((match) => match[1] ?? "")
+    .filter((span) => !span.startsWith("--"))
+    .sort();
+}
+
+/**
+ * The prose lists of dangerous commands, per tier, as the ledger implies
+ * them. `wp unwatch --user` is the self-only exemption tested above.
+ */
+async function proseTiers(): Promise<{ yes: Array<string>; confirm: Array<string> }> {
+  const tiers = [...await ledgerTiers()];
+  return {
+    yes: [...tiers.filter(([, tier]) => tier === "yes").map(([command]) => command), "wp unwatch --user"].sort(),
+    confirm: tiers.filter(([, tier]) => tier === "confirm").map(([command]) => command).sort(),
+  };
+}
+
+test("SKILL.md lists exactly the ledger's dangerous commands per tier", async () => {
+  const skill = await readFile("skills/op-cli/SKILL.md", "utf8");
+  const expected = await proseTiers();
+
+  expect(commandSpans(skill, "- `--yes`:", "- `--confirm <target>`:")).toEqual(expected.yes);
+  expect(commandSpans(skill, "- `--confirm <target>`:", ".")).toEqual(expected.confirm);
+});
+
+test("README lists exactly the ledger's dangerous commands per tier", async () => {
+  const readme = await readFile("README.md", "utf8");
+  const expected = await proseTiers();
+  const start = "**Dangerous commands write nothing without confirmation.**";
+
+  expect(commandSpans(readme, start, "need `--yes`")).toEqual(expected.yes);
+  expect(commandSpans(readme, "need `--yes`;", "needs `--confirm`")).toEqual(expected.confirm);
+});
