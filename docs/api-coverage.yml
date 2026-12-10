@@ -156,8 +156,8 @@ operations:
     method: GET
     path: "/api/v3/budgets/{id}"
     tag: "Budgets"
-    state: planned
-    issue: 108
+    state: excluded
+    reason: "not used; budgets dropped by maintainer decision on 2026-12-10 (#108)"
     tier: none
   - operationId: list_capabilities
     method: GET
@@ -291,29 +291,29 @@ operations:
     method: GET
     path: "/api/v3/documents"
     tag: "Documents"
-    state: planned
-    issue: 95
+    state: excluded
+    reason: "not used; documents dropped by maintainer decision on 2026-12-10 (#95)"
     tier: none
   - operationId: get_document
     method: GET
     path: "/api/v3/documents/{id}"
     tag: "Documents"
-    state: planned
-    issue: 95
+    state: excluded
+    reason: "not used; documents dropped by maintainer decision on 2026-12-10 (#95)"
     tier: none
   - operationId: update_document
     method: PATCH
     path: "/api/v3/documents/{id}"
     tag: "Documents"
-    state: planned
-    issue: 95
+    state: excluded
+    reason: "not used; documents dropped by maintainer decision on 2026-12-10 (#95)"
     tier: none
   - operationId: create_document_collaboration_token
     method: POST
     path: "/api/v3/documents/{id}/collaboration_token"
     tag: "Documents"
-    state: planned
-    issue: 95
+    state: excluded
+    reason: "not used; documents dropped by maintainer decision on 2026-12-10 (#95)"
     tier: none
   - operationId: get_file_link
     method: GET
@@ -459,169 +459,169 @@ operations:
     method: GET
     path: "/api/v3/meetings"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: create_meeting
     method: POST
     path: "/api/v3/meetings"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting
     method: GET
     path: "/api/v3/meetings/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: update_meeting
     method: PATCH
     path: "/api/v3/meetings/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: delete_meeting
     method: DELETE
     path: "/api/v3/meetings/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: yes
   - operationId: list_meeting_agenda_items
     method: GET
     path: "/api/v3/meetings/{id}/agenda_items"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting_agenda_item_by_meeting
     method: GET
     path: "/api/v3/meetings/{meeting_id}/agenda_items/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: create_meeting_agenda_item
     method: POST
     path: "/api/v3/meeting_agenda_items"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting_agenda_item
     method: GET
     path: "/api/v3/meeting_agenda_items/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: update_meeting_agenda_item
     method: PATCH
     path: "/api/v3/meeting_agenda_items/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: delete_meeting_agenda_item
     method: DELETE
     path: "/api/v3/meeting_agenda_items/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: yes
   - operationId: move_meeting_agenda_item_to_next_meeting
     method: POST
     path: "/api/v3/meeting_agenda_items/{id}/move_to_next_meeting"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: upvote_meeting_agenda_item
     method: POST
     path: "/api/v3/meeting_agenda_items/{id}/upvote"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: downvote_meeting_agenda_item
     method: POST
     path: "/api/v3/meeting_agenda_items/{id}/downvote"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: upvote_meeting_agenda_item_by_meeting
     method: POST
     path: "/api/v3/meetings/{meeting_id}/agenda_items/{id}/upvote"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: downvote_meeting_agenda_item_by_meeting
     method: POST
     path: "/api/v3/meetings/{meeting_id}/agenda_items/{id}/downvote"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: list_meeting_outcomes
     method: GET
     path: "/api/v3/meetings/{meeting_id}/agenda_items/{agenda_item_id}/outcomes"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting_outcome_by_agenda_item
     method: GET
     path: "/api/v3/meetings/{meeting_id}/agenda_items/{agenda_item_id}/outcomes/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: create_meeting_outcome
     method: POST
     path: "/api/v3/meeting_outcomes"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting_outcome
     method: GET
     path: "/api/v3/meeting_outcomes/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: update_meeting_outcome
     method: PATCH
     path: "/api/v3/meeting_outcomes/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: delete_meeting_outcome
     method: DELETE
     path: "/api/v3/meeting_outcomes/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: yes
   - operationId: list_attachments_by_meeting
     method: GET
     path: "/api/v3/meetings/{id}/attachments"
     tag: "Attachments"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: add_attachment_to_meeting
     method: POST
     path: "/api/v3/meetings/{id}/attachments"
     tag: "Attachments"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: prepare_meeting_attachment_upload
     method: POST
@@ -634,64 +634,64 @@ operations:
     method: POST
     path: "/api/v3/meetings/{id}/form"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: list_meeting_sections
     method: GET
     path: "/api/v3/meetings/{id}/sections"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting_section_by_meeting
     method: GET
     path: "/api/v3/meetings/{meeting_id}/sections/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: create_meeting_section
     method: POST
     path: "/api/v3/meeting_sections"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting_section
     method: GET
     path: "/api/v3/meeting_sections/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: update_meeting_section
     method: PATCH
     path: "/api/v3/meeting_sections/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: delete_meeting_section
     method: DELETE
     path: "/api/v3/meeting_sections/{id}"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: yes
   - operationId: validate_meeting_create_form
     method: POST
     path: "/api/v3/meetings/form"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: get_meeting_schema
     method: GET
     path: "/api/v3/meetings/schema"
     tag: "Meetings"
-    state: planned
-    issue: 93
+    state: excluded
+    reason: "not used; meetings dropped by maintainer decision on 2026-12-10 (#93)"
     tier: none
   - operationId: list_memberships
     method: GET
@@ -774,36 +774,36 @@ operations:
     method: GET
     path: "/api/v3/news"
     tag: "News"
-    state: planned
-    issue: 96
+    state: excluded
+    reason: "not used; news dropped by maintainer decision on 2026-12-10 (#96)"
     tier: none
   - operationId: create_news
     method: POST
     path: "/api/v3/news"
     tag: "News"
-    state: planned
-    issue: 96
+    state: excluded
+    reason: "not used; news dropped by maintainer decision on 2026-12-10 (#96)"
     tier: none
   - operationId: get_news
     method: GET
     path: "/api/v3/news/{id}"
     tag: "News"
-    state: planned
-    issue: 96
+    state: excluded
+    reason: "not used; news dropped by maintainer decision on 2026-12-10 (#96)"
     tier: none
   - operationId: update_news
     method: PATCH
     path: "/api/v3/news/{id}"
     tag: "News"
-    state: planned
-    issue: 96
+    state: excluded
+    reason: "not used; news dropped by maintainer decision on 2026-12-10 (#96)"
     tier: none
   - operationId: delete_news
     method: DELETE
     path: "/api/v3/news/{id}"
     tag: "News"
-    state: planned
-    issue: 96
+    state: excluded
+    reason: "not used; news dropped by maintainer decision on 2026-12-10 (#96)"
     tier: yes
   - operationId: list_notifications
     method: GET
@@ -858,15 +858,15 @@ operations:
     method: GET
     path: "/api/v3/oauth_applications/{id}"
     tag: "OAuth 2"
-    state: planned
-    issue: 109
+    state: excluded
+    reason: "not used; OAuth 2 dropped by maintainer decision on 2026-12-10 (#109)"
     tier: none
   - operationId: get_oauth_client_credentials
     method: GET
     path: "/api/v3/oauth_client_credentials/{id}"
     tag: "OAuth 2"
-    state: planned
-    issue: 109
+    state: excluded
+    reason: "not used; OAuth 2 dropped by maintainer decision on 2026-12-10 (#109)"
     tier: none
   - operationId: get_openapi
     method: GET
@@ -959,22 +959,22 @@ operations:
     method: GET
     path: "/api/v3/posts/{id}"
     tag: "Posts"
-    state: planned
-    issue: 97
+    state: excluded
+    reason: "not used; wiki pages and forums dropped by maintainer decision on 2026-12-10 (#97)"
     tier: none
   - operationId: list_attachments_by_post
     method: GET
     path: "/api/v3/posts/{id}/attachments"
     tag: "Attachments"
-    state: planned
-    issue: 97
+    state: excluded
+    reason: "not used; wiki pages and forums dropped by maintainer decision on 2026-12-10 (#97)"
     tier: none
   - operationId: add_attachment_to_post
     method: POST
     path: "/api/v3/posts/{id}/attachments"
     tag: "Attachments"
-    state: planned
-    issue: 97
+    state: excluded
+    reason: "not used; wiki pages and forums dropped by maintainer decision on 2026-12-10 (#97)"
     tier: none
   - operationId: prepare_post_attachment_upload
     method: POST
@@ -1104,22 +1104,22 @@ operations:
     method: GET
     path: "/api/v3/project_storages"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: get_project_storage
     method: GET
     path: "/api/v3/project_storages/{id}"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: open_project_storage
     method: GET
     path: "/api/v3/project_storages/{id}/open"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: list_projects
     method: GET
@@ -1209,8 +1209,8 @@ operations:
     method: GET
     path: "/api/v3/projects/{id}/budgets"
     tag: "Budgets"
-    state: planned
-    issue: 108
+    state: excluded
+    reason: "not used; budgets dropped by maintainer decision on 2026-12-10 (#108)"
     tier: none
   - operationId: get_default_query_for_project
     method: GET
@@ -1449,92 +1449,92 @@ operations:
     method: GET
     path: "/api/v3/recurring_meetings"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: create_recurring_meeting
     method: POST
     path: "/api/v3/recurring_meetings"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: get_recurring_meeting
     method: GET
     path: "/api/v3/recurring_meetings/{id}"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: update_recurring_meeting
     method: PATCH
     path: "/api/v3/recurring_meetings/{id}"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: delete_recurring_meeting
     method: DELETE
     path: "/api/v3/recurring_meetings/{id}"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: yes
   - operationId: end_recurring_meeting
     method: POST
     path: "/api/v3/recurring_meetings/{id}/end"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: complete_recurring_meeting_template
     method: POST
     path: "/api/v3/recurring_meetings/{id}/template_completed"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: list_recurring_meeting_occurrences_upcoming
     method: GET
     path: "/api/v3/recurring_meetings/{id}/occurrences/upcoming"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: list_recurring_meeting_occurrences_past
     method: GET
     path: "/api/v3/recurring_meetings/{id}/occurrences/past"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: list_recurring_meeting_occurrences_cancelled
     method: GET
     path: "/api/v3/recurring_meetings/{id}/occurrences/cancelled"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: list_recurring_meeting_occurrences_open
     method: GET
     path: "/api/v3/recurring_meetings/{id}/occurrences/open"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: cancel_recurring_meeting_occurrence
     method: DELETE
     path: "/api/v3/recurring_meetings/{id}/occurrences/{start_time}"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: yes
   - operationId: create_recurring_meeting_occurrence
     method: POST
     path: "/api/v3/recurring_meetings/{id}/occurrences/{start_time}/init"
     tag: "Recurring meetings"
-    state: planned
-    issue: 94
+    state: excluded
+    reason: "not used; recurring meetings dropped by maintainer decision on 2026-12-10 (#94)"
     tier: none
   - operationId: list_relations
     method: GET
@@ -1568,50 +1568,50 @@ operations:
     method: GET
     path: "/api/v3/repository_branches/{id}"
     tag: "Repositories"
-    state: planned
-    issue: 107
+    state: excluded
+    reason: "not used; repositories and revisions dropped by maintainer decision on 2026-12-10 (#107)"
     tier: none
   - operationId: get_repository_commit
     method: GET
     path: "/api/v3/repository_commits/{id}"
     tag: "Repositories"
-    state: planned
-    issue: 107
+    state: excluded
+    reason: "not used; repositories and revisions dropped by maintainer decision on 2026-12-10 (#107)"
     tier: none
   - operationId: get_repository_issue
     method: GET
     path: "/api/v3/repository_issues/{id}"
     tag: "Repositories"
-    state: planned
-    issue: 107
+    state: excluded
+    reason: "not used; repositories and revisions dropped by maintainer decision on 2026-12-10 (#107)"
     tier: none
   - operationId: get_repository_merge_request
     method: GET
     path: "/api/v3/repository_merge_requests/{id}"
     tag: "Repositories"
-    state: planned
-    issue: 107
+    state: excluded
+    reason: "not used; repositories and revisions dropped by maintainer decision on 2026-12-10 (#107)"
     tier: none
   - operationId: list_repository_merge_request_pipelines
     method: GET
     path: "/api/v3/repository_merge_requests/{id}/repository_pipelines"
     tag: "Repositories"
-    state: planned
-    issue: 107
+    state: excluded
+    reason: "not used; repositories and revisions dropped by maintainer decision on 2026-12-10 (#107)"
     tier: none
   - operationId: get_repository_pipeline
     method: GET
     path: "/api/v3/repository_pipelines/{id}"
     tag: "Repositories"
-    state: planned
-    issue: 107
+    state: excluded
+    reason: "not used; repositories and revisions dropped by maintainer decision on 2026-12-10 (#107)"
     tier: none
   - operationId: get_revision
     method: GET
     path: "/api/v3/revisions/{id}"
     tag: "Revisions"
-    state: planned
-    issue: 107
+    state: excluded
+    reason: "not used; repositories and revisions dropped by maintainer decision on 2026-12-10 (#107)"
     tier: none
   - operationId: list_reminders
     method: GET
@@ -1701,71 +1701,71 @@ operations:
     method: POST
     path: "/api/v3/storages"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: get_storage
     method: GET
     path: "/api/v3/storages/{id}"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: update_storage
     method: PATCH
     path: "/api/v3/storages/{id}"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: delete_storage
     method: DELETE
     path: "/api/v3/storages/{id}"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: confirm
   - operationId: get_storage_files
     method: GET
     path: "/api/v3/storages/{id}/files"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: get_storage_file
     method: GET
     path: "/api/v3/storages/{storage_id}/files/{file_id}"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: prepare_storage_file_upload
     method: POST
     path: "/api/v3/storages/{id}/files/prepare_upload"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: create_storage_folder
     method: POST
     path: "/api/v3/storages/{id}/folders"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: create_storage_oauth_credentials
     method: POST
     path: "/api/v3/storages/{id}/oauth_client_credentials"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: open_storage
     method: GET
     path: "/api/v3/storages/{id}/open"
     tag: "Storages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: list_time_entries
     method: GET
@@ -2093,22 +2093,22 @@ operations:
     method: GET
     path: "/api/v3/wiki_pages/{id}"
     tag: "Wiki pages"
-    state: planned
-    issue: 97
+    state: excluded
+    reason: "not used; wiki pages and forums dropped by maintainer decision on 2026-12-10 (#97)"
     tier: none
   - operationId: list_attachments_by_wiki_page
     method: GET
     path: "/api/v3/wiki_pages/{id}/attachments"
     tag: "Wiki pages"
-    state: planned
-    issue: 97
+    state: excluded
+    reason: "not used; wiki pages and forums dropped by maintainer decision on 2026-12-10 (#97)"
     tier: none
   - operationId: add_attachment_to_wiki_page
     method: POST
     path: "/api/v3/wiki_pages/{id}/attachments"
     tag: "Wiki pages"
-    state: planned
-    issue: 97
+    state: excluded
+    reason: "not used; wiki pages and forums dropped by maintainer decision on 2026-12-10 (#97)"
     tier: none
   - operationId: prepare_wiki_page_attachment_upload
     method: POST
@@ -2234,8 +2234,8 @@ operations:
     method: POST
     path: "/api/v3/work_packages/{id}/file_links"
     tag: "Work packages"
-    state: planned
-    issue: 106
+    state: excluded
+    reason: "not used; file storages dropped by maintainer decision on 2026-12-10 (#106)"
     tier: none
   - operationId: list_work_package_file_links
     method: GET

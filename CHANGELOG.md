@@ -11,6 +11,13 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Changed
+
+- Meetings, recurring meetings, documents, news, wiki pages, forums, file
+  storages, repositories and revisions, budgets, and OAuth 2 are now explicitly
+  out of scope: the coverage ledger marks their 86 operations `excluded`
+  (#93–#97, #106–#109).
+
 ## [0.8.1] - 2026-12-10
 
 ### Changed
