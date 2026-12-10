@@ -339,6 +339,19 @@ op-cli project update <reference> --status at_risk --status-explanation Waiting
 # <!-- #103 -->
 # <!-- #104 -->
 # <!-- #105 -->
+# views: list (only an explicit --project scopes it; --global; --type
+# table|team-planner|calendar|gantt|bim), get by id or exact name, create
+# from a saved query (--type table|team-planner|calendar; team-planner is
+# Enterprise only). No view update or delete: deleting the query removes
+# its views.
+op-cli view list --project <reference>
+op-cli view get <view>
+op-cli view create <query> --type calendar
+# grids: the widget layouts of My page, project overviews and boards
+# (read-only; addressed by id)
+op-cli grid list --project <reference> --boards
+op-cli grid list --my-page
+op-cli grid get <grid-id>
 # versions: list (the ones a project may use, or with no project in
 # context every visible version; --sharing narrows), get, create, update by
 # id. Status open|locked|closed (create defaults to open); sharing

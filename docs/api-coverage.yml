@@ -350,43 +350,43 @@ operations:
     method: GET
     path: "/api/v3/grids"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: command
+    command: "grid list"
     tier: none
   - operationId: create_grid
     method: POST
     path: "/api/v3/grids"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "grids are web-UI page layouts (widget coordinates and per-widget options for My page, project overviews and boards); a CLI write resolves nothing and a PATCH replaces a page others use. Grids are read-only by maintainer decision on 2026-12-10 (#105)"
     tier: none
   - operationId: validate_grid_create_form
     method: POST
     path: "/api/v3/grids/form"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_grid
     method: GET
     path: "/api/v3/grids/{id}"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: command
+    command: "grid get"
     tier: none
   - operationId: update_grid
     method: PATCH
     path: "/api/v3/grids/{id}"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "grids are web-UI page layouts (widget coordinates and per-widget options for My page, project overviews and boards); a CLI write resolves nothing and a PATCH replaces a page others use. Grids are read-only by maintainer decision on 2026-12-10 (#105)"
     tier: none
   - operationId: validate_grid_update_form
     method: POST
     path: "/api/v3/grids/{id}/form"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_groups
     method: GET
@@ -2075,22 +2075,22 @@ operations:
     method: GET
     path: "/api/v3/views"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view list"
     tier: none
   - operationId: get_view
     method: GET
     path: "/api/v3/views/{id}"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view get"
     tier: none
   - operationId: create_views
     method: POST
     path: "/api/v3/views/{id}"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view create"
     tier: none
   - operationId: get_wiki_page
     method: GET
