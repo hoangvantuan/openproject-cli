@@ -62,6 +62,9 @@ op-cli time log 42 --hours 1h30m --activity Development
 op-cli time report --from 2026-08-01 --to 2026-08-31   # closed period
 op-cli time available-projects         # projects you may log time in; `time activity-get <id>` shows one activity
 op-cli project member add web alice Manager   # join members so assignment works
+op-cli project member update web alice Manager Reader --yes   # replace the role set; also `project member get`, `available-projects`
+op-cli role list --grantable           # roles a membership may grant; `role get <name-or-id>`
+op-cli capability list --user me --project web   # who may do what where; also --global, --action; `action list|get`
 op-cli project list --search web
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
@@ -134,9 +137,9 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   output is never truncated.
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
   `time delete`, `query delete`, `wp unrelate`, `attachment delete`,
-  `project member remove`, `reminder delete`, `version delete`,
-  `user unlock`, `wp file-link-delete`, `group update`, and
-  `wp unwatch --user` naming another user need `--yes`; `group delete`,
+  `project member remove`, `project member update`, `reminder delete`,
+  `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
+  and `wp unwatch --user` naming another user need `--yes`; `group delete`,
   `project delete`, `user delete`, `user lock`, and `user update`
   needs `--confirm` followed by the target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the

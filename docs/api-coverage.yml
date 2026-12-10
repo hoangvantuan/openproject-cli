@@ -26,15 +26,15 @@ operations:
     method: GET
     path: "/api/v3/actions"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "action list"
     tier: none
   - operationId: get_action
     method: GET
     path: "/api/v3/actions/{id}"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "action get"
     tier: none
   - operationId: get_activity
     method: GET
@@ -163,22 +163,22 @@ operations:
     method: GET
     path: "/api/v3/capabilities"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "capability list"
     tier: none
   - operationId: get_global_context
     method: GET
     path: "/api/v3/capabilities/contexts/global"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "returns the constant global context (id `global`) and nothing else; capability list --global filters by it"
     tier: none
   - operationId: get_capabilities
     method: GET
     path: "/api/v3/capabilities/{id}"
     tag: "Actions & capabilities"
-    state: planned
-    issue: 100
+    state: command
+    command: "capability get"
     tier: none
   - operationId: get_category
     method: GET
@@ -714,22 +714,22 @@ operations:
     method: GET
     path: "/api/v3/memberships/available_projects"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: command
+    command: "project member available-projects"
     tier: none
   - operationId: validate_membership_create_form
     method: POST
     path: "/api/v3/memberships/form"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_membership_schema
     method: GET
     path: "/api/v3/memberships/schema"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_membership
     method: DELETE
@@ -742,22 +742,22 @@ operations:
     method: GET
     path: "/api/v3/memberships/{id}"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: command
+    command: "project member get"
     tier: none
   - operationId: update_membership
     method: PATCH
     path: "/api/v3/memberships/{id}"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: command
+    command: "project member update"
     tier: yes
   - operationId: validate_membership_update_form
     method: POST
     path: "/api/v3/memberships/{id}/form"
     tag: "Memberships"
-    state: planned
-    issue: 100
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_my_preferences
     method: GET
@@ -1641,15 +1641,15 @@ operations:
     method: GET
     path: "/api/v3/roles"
     tag: "Roles"
-    state: internal
-    used_by: "resolution of role names for project member add"
+    state: command
+    command: "role list"
     tier: none
   - operationId: get_role
     method: GET
     path: "/api/v3/roles/{id}"
     tag: "Roles"
-    state: planned
-    issue: 100
+    state: command
+    command: "role get"
     tier: none
   - operationId: get_spec_json
     method: GET
