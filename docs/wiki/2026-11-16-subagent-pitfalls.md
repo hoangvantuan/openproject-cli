@@ -16,6 +16,14 @@ Recorded on 2026-11-16 during Wave-1 execution across `hoangvantuan/openproject-
    - *Observed*: A Paseo server restart stopped running/idle subagent callbacks before parent delivery on 2026-11-16.
    - *Mitigation*: Pair parallel Paseo subagent waves with a bounded `paseo heartbeat create` (with `--max-runs` and `--expires-in`) so the coordinator wakes up to inspect `paseo ls --json` and git branches even if a restart drops `notifyOnFinish`.
 
+4. **The agent-worktree guard refuses heredocs and compound `git` commands** (added 2026-12-10)
+   - *Observed*: During the W1 review-fix and #83 sessions on 2026-12-10, the command guard in agent worktrees under `.claude/worktrees/` refused heredocs and compound commands such as `git add … && git commit …`; implementers lost about 6–8 calls each to retries.
+   - *Mitigation*: Run one `git` command per call; write multi-line scripts or messages to a file with the editor tool, then run that file; call the CLI as `node <worktree>/dist/bin.js` rather than through `npx` or a global install. State these rules in the implementer brief.
+
+5. **Agent worktrees may start from `main`, not the wave branch** (added 2026-12-10)
+   - *Observed*: On 2026-12-10, agent worktrees were created from `main` rather than from the branch the work belonged to (the `chore/w1-retro` worktree started at `main@258bcb4`), so an implementer that does not reset first builds on the wrong base.
+   - *Mitigation*: Every brief names the base to reset to, as an exact command (for example `git fetch -q origin` then `git checkout -B <branch> origin/<base>`), and asks the implementer to report the base SHA it started from.
+
 ## Related Pages
 
 - [2026-11-16 Session Decisions](2026-11-16-session-decisions.md)
