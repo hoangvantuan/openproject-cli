@@ -67,6 +67,7 @@ op-cli query update Roadmap --name Plan --clear-filters   # change only the flag
 op-cli wp move 42 archive              # move a work package to another project
 op-cli version list --project web     # versions; also get, create, update, delete <id> --yes
 op-cli category list --project web    # read-only; `category get <id>`
+op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working   # instance-wide work schedule, read-only; also week, non-working --year 2026
 op-cli doctor            # diagnose connectivity, credentials, versions
 op-cli update            # self-update; prints the right command for Volta/Homebrew
 ```

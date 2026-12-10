@@ -125,7 +125,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`/`comment-attach`, `wp history`/`comments`/
     `attachments`/`comment-attachments`/`comment-reactions`/`reactions`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`/`activity-get`/`available-projects`, `project get`/`create`/
-    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
+    `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `schedule day`/`days`/`week`/`week-day`/`non-working`/`non-working-day`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
     `--fields` the JSON output carries the whole record.
@@ -324,6 +324,18 @@ op-cli version available-projects
 # the project settings). `project categories <reference>` is an alias
 op-cli category list --project <reference>
 op-cli category get <id>
+# work schedule (instance-wide, read-only: an administrator sets it in the
+# UI): days with their working status, the seven week days, holidays.
+# --from and --to go together (neither: the instance default window, this
+# month and the next for days, this year for non-working); dates YYYY-MM-DD;
+# week-day takes 1 (Monday) to 7 or an English name. non-working-day on a
+# date that is no holiday is NOT_FOUND
+op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working
+op-cli schedule day 2026-12-25
+op-cli schedule week
+op-cli schedule week-day friday
+op-cli schedule non-working --year 2026
+op-cli schedule non-working-day 2026-12-25
 # add or remove project members; without membership, assignment is refused
 op-cli project member add <project> <user> <role>
 op-cli project member remove <project> <user> --yes
