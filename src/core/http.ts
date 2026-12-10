@@ -64,6 +64,7 @@ async function attempt(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   body?: unknown,
   accept = "application/hal+json",
+  redirect: RequestRedirect = "follow",
 ): Promise<Response> {
   // A multipart upload carries its own boundary-bearing content type;
   // fetch only writes it when the caller leaves the header alone.
@@ -85,6 +86,7 @@ async function attempt(
           : {}),
       },
       signal,
+      redirect,
       ...(method === "POST" || method === "PATCH"
         ? { method, body: multipart ? body : JSON.stringify(body) }
         : { method }),
@@ -109,12 +111,13 @@ async function request(
   method: "GET" | "POST" | "PATCH" | "DELETE",
   body?: unknown,
   accept?: string,
+  redirect?: RequestRedirect,
 ): Promise<Response> {
-  let response = await attempt(instanceUrl, apiKey, path, method, body, accept);
+  let response = await attempt(instanceUrl, apiKey, path, method, body, accept, redirect);
   if (method === "GET" && (response.status === 429 || response.status >= 500)) {
     // Promise.withResolvers needs ES2024 lib; the executor form stays.
     await new Promise<void>((resolve) => setTimeout(resolve, READ_RETRY_DELAY_MS));
-    response = await attempt(instanceUrl, apiKey, path, method, body, accept);
+    response = await attempt(instanceUrl, apiKey, path, method, body, accept, redirect);
   }
 
   if (response.status === 401) {
@@ -275,6 +278,96 @@ export async function apiGetBytes(
   } catch {
     throw new OpCliError("NETWORK_ERROR");
   }
+}
+
+/** A downloaded file with what the server said about it. */
+export interface DownloadedFile {
+  readonly bytes: Uint8Array;
+  /** From Content-Disposition; untrusted, never use it as a path as is. */
+  readonly fileName?: string;
+  readonly contentType?: string;
+}
+
+/**
+ * The file name a Content-Disposition header gives: the RFC 5987
+ * `filename*` form when present and decodable, else the plain one.
+ */
+function dispositionFileName(header: string | null): string | undefined {
+  if (header === null) {
+    return undefined;
+  }
+  const encoded = /filename\*\s*=\s*([^']*)'[^']*'([^;]+)/i.exec(header);
+  if (encoded?.[2] !== undefined) {
+    try {
+      return decodeURIComponent(encoded[2].trim());
+    } catch {
+      // A malformed encoding falls back to the plain form.
+    }
+  }
+  const plain = /filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]+))/i.exec(header);
+  const name = plain?.[1]?.replace(/\\(.)/g, "$1") ?? plain?.[2]?.trim();
+  return name === undefined || name === "" ? undefined : name;
+}
+
+/**
+ * A generated download that names itself (a work package PDF): the
+ * bytes plus the server's file name and content type. 404 is NOT_FOUND;
+ * another client error quotes OpenProject and keeps its status in the
+ * details so the command can map it (a 400 for a bad option).
+ */
+export async function apiGetFile(
+  instanceUrl: string,
+  apiKey: string,
+  path: string,
+): Promise<DownloadedFile> {
+  const response = await request(instanceUrl, apiKey, path, "GET", undefined, "*/*");
+  if (response.status === 404) {
+    throw new OpCliError("NOT_FOUND");
+  }
+  if (response.status < 500 && !response.ok) {
+    const refusal = writeRefusal("request", response.status, await bodyOf(response));
+    throw new OpCliError(refusal.code, refusal.message, refusal.hint, { status: response.status });
+  }
+  if (!response.ok) {
+    throw new OpCliError("API_ERROR");
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    throw new OpCliError("NETWORK_ERROR");
+  }
+  const fileName = dispositionFileName(response.headers.get("content-disposition"));
+  const contentType = response.headers.get("content-type") ?? undefined;
+  return {
+    bytes,
+    ...(fileName === undefined ? {} : { fileName }),
+    ...(contentType === undefined ? {} : { contentType }),
+  };
+}
+
+/**
+ * The target of an endpoint that answers with a redirect (a file link's
+ * open or download URL), as an absolute URL. The redirect is never
+ * followed: the target is another system that needs its own login.
+ */
+export async function apiGetLocation(
+  instanceUrl: string,
+  apiKey: string,
+  path: string,
+): Promise<string> {
+  const response = await request(instanceUrl, apiKey, path, "GET", undefined, undefined, "manual");
+  if (response.status === 404) {
+    throw new OpCliError("NOT_FOUND");
+  }
+  const location = response.headers.get("location");
+  if (response.status < 300 || response.status >= 400 || location === null) {
+    throw new OpCliError(
+      "API_ERROR",
+      `${path.split("?")[0] ?? path} answered ${String(response.status)} instead of a redirect.`,
+    );
+  }
+  return new URL(location, `${instanceUrl}${path}`).toString();
 }
 
 /** A multipart/form-data POST; like every write it is never retried. */
