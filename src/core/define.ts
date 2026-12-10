@@ -1,8 +1,8 @@
 import { Command } from "commander";
 
-import { OpCliError } from "./errors.js";
+import { OpCliError, rewordNotFound } from "./errors.js";
 import { formatCell, renderTable } from "../output/table.js";
-import { allPageSize, halElements, parsePageSize, withPageSize } from "./paginate.js";
+import { allPageSize, embeddedElements, halElements, parsePageSize, withPageSize } from "./paginate.js";
 import { isIdForm, rankByCloseness } from "../context/resolve.js";
 import { requireFeature, requireFeatureBelow, type Feature } from "./feature.js";
 import { filtersQuery, type WpFilter } from "./filters.js";
@@ -389,7 +389,7 @@ export function defineCollectionCommand(
       : `${base}${base.includes("?") ? "&" : "?"}filters=${filtersQuery(filters)}`;
     const listGet = featureGuard(spec.feature, id, getPage);
     if (!paged) {
-      const rows = rowsOf(await listGet(root));
+      const rows = embeddedElements(await listGet(root));
       const resolved: Array<Record<string, unknown>> = [];
       for (const element of rows) {
         const row = spec.row(element);
@@ -452,10 +452,17 @@ export function defineCollectionCommand(
   return command;
 }
 
-/** The elements of one unpaged HAL collection response. */
-function rowsOf(body: unknown): ReadonlyArray<unknown> {
-  const embedded = (body as { _embedded?: { elements?: readonly unknown[] } } | null)?._embedded;
-  return embedded?.elements ?? [];
+/**
+ * One record read by path; a 404 becomes NOT_FOUND with `message`, which
+ * names the record, and `hint`, which says where to find what exists.
+ */
+export function readRecord(
+  getPage: (path: string) => Promise<unknown>,
+  path: string,
+  message: string,
+  hint: string,
+): Promise<unknown> {
+  return rewordNotFound(() => getPage(path), () => new OpCliError("NOT_FOUND", message, hint));
 }
 
 /**

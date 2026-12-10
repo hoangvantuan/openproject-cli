@@ -1,21 +1,20 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, requireKnownFields, type CollectionColumn } from "../core/define.js";
 import {
-  OpCliError,
-  unknownIfUnfinished,
-  writeFailure,
-  type WriteWording,
-} from "../core/errors.js";
+  defineCollectionCommand,
+  readRecord,
+  requireKnownFields,
+  type CollectionColumn,
+} from "../core/define.js";
+import { OpCliError, UNKNOWN_OUTCOME, writeOnce, type WriteWording } from "../core/errors.js";
 import { featureUnavailable, type Feature } from "../core/feature.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiDeleteRaw, apiGet, apiPatchRaw, apiPostRaw, type RawWriteResponse } from "../core/http.js";
 import { isCalendarDate } from "../core/scalars.js";
-import { parseProjectOverride, type ActiveProfile } from "../context/profile.js";
+import { parseProjectOverride } from "../context/profile.js";
 import { resolveUserRef, type GetPage, type PrincipalHit } from "../context/principals.js";
 import { isIdForm } from "../context/resolve.js";
-import type { GroupRuntime, WpHelpers } from "./wp.js";
 import type { UserRegistrar } from "./users.js";
 
 /**
@@ -43,24 +42,8 @@ export interface UserOutputOptions {
   readonly project?: string;
 }
 
-/** The connection one user sub-resource command works with. */
-export interface UserConnection {
-  readonly profile: ActiveProfile;
-  readonly getPage: GetPage;
-}
-
-/** Opens the profile behind the flags; `--project` is resolved but does not scope. */
-export async function openUserConnection(
-  runtime: GroupRuntime,
-  helpers: WpHelpers,
-  options: UserOutputOptions,
-): Promise<UserConnection> {
-  const profile = await helpers.openProfile(runtime, options);
-  return { profile, getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path) };
-}
-
 /** "user Alice Example (7)": how messages and previews name the owner. */
-export function userLabel(user: PrincipalHit): string {
+export function userLabel(user: { readonly id: number; readonly name: string }): string {
   return `user ${user.name} (${String(user.id)})`;
 }
 
@@ -98,33 +81,17 @@ export async function userRecordWrite(
   wording: WriteWording,
   collection?: { readonly feature: Feature; readonly path: string },
 ): Promise<unknown> {
-  const response = await unknownIfUnfinished(attempt, wording);
-  if (response.status < 400) {
-    return response.body;
+  if (collection === undefined) {
+    return writeOnce(attempt, wording);
   }
-  if (response.status === 404 && collection !== undefined) {
-    throw featureUnavailable(collection.feature, collection.path);
-  }
-  throw writeFailure(response.status, response.body, wording);
-}
-
-/** Reads one record below a user, with a NOT_FOUND that names it. */
-export async function readUserRecord(
-  getPage: GetPage,
-  path: string,
-  missing: () => OpCliError,
-): Promise<Record<string, unknown>> {
-  try {
-    return (await getPage(path)) as Record<string, unknown>;
-  } catch (error) {
-    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-      throw missing();
+  return writeOnce(async () => {
+    const response = await attempt();
+    if (response.status === 404) {
+      throw featureUnavailable(collection.feature, collection.path);
     }
-    throw error;
-  }
+    return response;
+  }, wording);
 }
-
-export const UNKNOWN_OUTCOME = "whether it was applied is unknown";
 
 /** A positive amount: digits with an optional decimal part. */
 function parseRate(raw: string): number {
@@ -186,14 +153,11 @@ export const registerUserRateCommands: UserRegistrar = (user, runtime, helpers) 
     rateId: string,
   ): Promise<{ owner: PrincipalHit; rate: Record<string, unknown> }> => {
     const owner = await resolveUserRef(getPage, reference);
-    const body = await readUserRecord(
+    const body = await readRecord(
       getPage,
       `${ratesPath(owner.id)}/${rateId}`,
-      () => new OpCliError(
-        "NOT_FOUND",
-        `hourly rate ${rateId} of ${userLabel(owner)} was not found.`,
-        `run op-cli user rates ${String(owner.id)} to list the rates.`,
-      ),
+      `hourly rate ${rateId} of ${userLabel(owner)} was not found.`,
+      `run op-cli user rates ${String(owner.id)} to list the rates.`,
     );
     return { owner, rate: flattenHalRecord(body) };
   };
@@ -222,7 +186,7 @@ export const registerUserRateCommands: UserRegistrar = (user, runtime, helpers) 
   ).action(async (reference: string, rateId: string, options: UserOutputOptions) => {
     runtime.setJsonMode(options.json === true);
     requireRecordId(rateId, "hourly rate", "op-cli user rates <user>");
-    const { getPage } = await openUserConnection(runtime, helpers, options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     helpers.renderRecord(runtime, options, (await readRateRecord(getPage, reference, rateId)).rate);
   });
 
@@ -314,7 +278,7 @@ export const registerUserRateCommands: UserRegistrar = (user, runtime, helpers) 
       );
     }
     requireKnownFields(options.fields, RATE_FIELDS);
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const { owner, rate } = await readRateRecord(getPage, reference, rateId);
     const changes = Object.entries(wanted).filter(([key, value]) => rate[key] !== value);
     const target = `hourly rate ${rateId} of ${userLabel(owner)}`;
@@ -363,7 +327,7 @@ export const registerUserRateCommands: UserRegistrar = (user, runtime, helpers) 
     options: UserOutputOptions & ConfirmationFlags,
   ) => {
     requireRecordId(rateId, "hourly rate", "op-cli user rates <user>");
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const { owner, rate } = await readRateRecord(getPage, reference, rateId);
     const target = `hourly rate ${rateId} of ${userLabel(owner)}`;
     requireConfirmation(options, {

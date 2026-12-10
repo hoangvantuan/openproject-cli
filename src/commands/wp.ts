@@ -110,6 +110,7 @@ export type WpRuntime = GroupRuntime;
  */
 export interface WpHelpers {
   readonly openProfile: typeof openProfile;
+  readonly openConnection: typeof openConnection;
   readonly requireWpId: typeof requireWpId;
   readonly wpNotFound: typeof wpNotFound;
   readonly renderRecord: typeof renderRecord;
@@ -139,6 +140,7 @@ export type GroupRegistrar = (program: Command, runtime: GroupRuntime, helpers: 
 export function wpHelpers(runtime: GroupRuntime): WpHelpers {
   return {
     openProfile,
+    openConnection,
     requireWpId,
     wpNotFound,
     renderRecord,
@@ -303,6 +305,21 @@ async function openProfile(
     profile: options.profile,
     project: parseProjectOverride(options.project),
   });
+}
+
+/** An opened profile and the getter that reads with it. */
+export interface Connection {
+  readonly profile: ActiveProfile;
+  readonly getPage: (path: string) => Promise<unknown>;
+}
+
+/** openProfile, plus the getter every read of the command goes through. */
+async function openConnection(
+  runtime: Pick<WpRuntime, "write" | "setJsonMode" | "resolve">,
+  options: { json?: boolean; fields?: string; profile?: string; project?: string },
+): Promise<Connection> {
+  const profile = await openProfile(runtime, options);
+  return { profile, getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path) };
 }
 
 export function collectValue(value: string, previous: Array<string>): Array<string> {

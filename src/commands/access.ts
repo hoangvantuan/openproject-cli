@@ -2,6 +2,7 @@ import type { Command } from "commander";
 
 import {
   defineCollectionCommand,
+  readRecord,
   withRecordOptions,
   type CollectionColumn,
   type ParsedOptions,
@@ -9,7 +10,6 @@ import {
 } from "../core/define.js";
 import { OpCliError } from "../core/errors.js";
 import { flattenHalRecord } from "../core/hal.js";
-import { apiGet } from "../core/http.js";
 import type { WpFilter } from "../core/filters.js";
 import { isIdForm } from "../context/resolve.js";
 import { resolvePrincipalId, resolveRoleRef, ROLES_COLLECTION } from "../context/principals.js";
@@ -69,36 +69,6 @@ function capabilityRecord(element: unknown): Record<string, unknown> {
   return { id, action, ...rest };
 }
 
-/**
- * One record read by id; a 404 becomes NOT_FOUND worded with the noun and
- * the listing that shows what exists.
- */
-async function readRecord(
-  getPage: (path: string) => Promise<unknown>,
-  path: string,
-  missing: string,
-  list: string,
-): Promise<unknown> {
-  try {
-    return await getPage(path);
-  } catch (error) {
-    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-      throw new OpCliError("NOT_FOUND", `${missing} was not found.`, `run op-cli ${list} to see what exists.`);
-    }
-    throw error;
-  }
-}
-
-/** Opens the profile behind the flags and hands back the getter. */
-async function getterFor(
-  runtime: GroupRuntime,
-  helpers: WpHelpers,
-  options: RecordOptions,
-): Promise<(path: string) => Promise<unknown>> {
-  const profile = await helpers.openProfile(runtime, options);
-  return (path) => apiGet(profile.instanceUrl, profile.apiKey, path);
-}
-
 function registerRoleGroup(program: Command, runtime: GroupRuntime, helpers: WpHelpers): void {
   const role = program
     .command("role")
@@ -127,9 +97,14 @@ function registerRoleGroup(program: Command, runtime: GroupRuntime, helpers: WpH
       .argument("<role>", "role, by id or exact name"),
     "emit a flat JSON record",
   ).action(async (reference: string, options: RecordOptions) => {
-    const getPage = await getterFor(runtime, helpers, options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     const id = isIdForm(reference) ? reference : String((await resolveRoleRef(getPage, reference)).id);
-    const record = await readRecord(getPage, `${ROLES_COLLECTION}/${id}`, `role ${id}`, "role list");
+    const record = await readRecord(
+      getPage,
+      `${ROLES_COLLECTION}/${id}`,
+      `role ${id} was not found.`,
+      "run op-cli role list to see what exists.",
+    );
     helpers.renderRecord(runtime, options, flattenHalRecord(record));
   });
 }
@@ -156,12 +131,12 @@ function registerActionGroup(program: Command, runtime: GroupRuntime, helpers: W
     "emit a flat JSON record",
   ).action(async (reference: string, options: RecordOptions) => {
     requireActionId(reference);
-    const getPage = await getterFor(runtime, helpers, options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     const record = await readRecord(
       getPage,
       `${ACTIONS_COLLECTION}/${reference}`,
-      `action "${reference}"`,
-      "action list",
+      `action "${reference}" was not found.`,
+      "run op-cli action list to see what exists.",
     );
     helpers.renderRecord(runtime, options, flattenHalRecord(record));
   });
@@ -240,12 +215,12 @@ function registerCapabilityGroup(program: Command, runtime: GroupRuntime, helper
         "capability ids look like work_packages/create/w12-5; run op-cli capability list to see them.",
       );
     }
-    const getPage = await getterFor(runtime, helpers, options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     const record = await readRecord(
       getPage,
       `${CAPABILITIES_COLLECTION}/${reference}`,
-      `capability "${reference}"`,
-      "capability list --user me",
+      `capability "${reference}" was not found.`,
+      "run op-cli capability list --user me to see what exists.",
     );
     helpers.renderRecord(runtime, options, capabilityRecord(record));
   });

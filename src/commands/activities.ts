@@ -15,6 +15,7 @@ import {
 } from "../core/errors.js";
 import { requireFeatureBelow, type Feature } from "../core/feature.js";
 import { flattenHalRecord } from "../core/hal.js";
+import { embeddedElements } from "../core/paginate.js";
 import { apiGet, apiPatchRaw, authenticate } from "../core/http.js";
 import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
@@ -76,11 +77,6 @@ function reactionRow(element: unknown): Record<string, unknown> {
   };
 }
 
-function elementsOf(collection: unknown): ReadonlyArray<unknown> {
-  const embedded = (collection as { _embedded?: { elements?: unknown } } | null)?._embedded;
-  return Array.isArray(embedded?.elements) ? embedded.elements : [];
-}
-
 function requireActivityId(reference: string): void {
   requireIdForm(reference, "activity", "comments are addressed by the numeric id `wp comments` lists.");
 }
@@ -109,7 +105,7 @@ async function activityReactions(
     () => apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/activities/${activityId}`),
     () => apiGet(profile.instanceUrl, profile.apiKey, path),
   );
-  return elementsOf(collection).map(reactionRow);
+  return embeddedElements(collection).map(reactionRow);
 }
 
 /** What a reaction toggle says when its outcome cannot be known. */
@@ -178,7 +174,7 @@ function registerCommentAttachments(wp: Command, runtime: WpRuntime, helpers: Wp
     const collection = await getPage(`/api/v3/activities/${activityId}/attachments`);
     const named = helpers.authorResolver(getPage, "author");
     const rows: Array<Record<string, unknown>> = [];
-    for (const element of elementsOf(collection)) {
+    for (const element of embeddedElements(collection)) {
       rows.push(await named(attachmentRow(element)));
     }
     emitRows(runtime, ATTACHMENT_COLUMNS, rows, options);
@@ -232,7 +228,7 @@ function registerReactions(wp: Command, runtime: WpRuntime, helpers: WpHelpers):
       () => apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/work_packages/${reference}`),
       () => apiGet(profile.instanceUrl, profile.apiKey, path),
     );
-    emitRows(runtime, WP_REACTION_COLUMNS, elementsOf(collection).map(reactionRow), options);
+    emitRows(runtime, WP_REACTION_COLUMNS, embeddedElements(collection).map(reactionRow), options);
   });
 
   // The API toggles: the same PATCH adds a reaction and takes it away, so

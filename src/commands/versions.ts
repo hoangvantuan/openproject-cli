@@ -2,18 +2,15 @@ import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from
 import { emitRows, rowViewOf, withRecordOptions, type CollectionColumn } from "../core/define.js";
 import {
   OpCliError,
-  unknownIfUnfinished,
-  writeFailure,
-  type WriteWording,
+  UNKNOWN_OUTCOME,
+  writeOnce,
 } from "../core/errors.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord, toFormattable } from "../core/hal.js";
 import {
   apiDeleteRaw,
-  apiGet,
   apiPatchRaw,
   apiPostRaw,
-  type RawWriteResponse,
 } from "../core/http.js";
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
@@ -153,20 +150,6 @@ function requireVersionId(reference: string): void {
   requireIdForm(reference, "version", "versions are addressed by their numeric id; run op-cli version list to see them.");
 }
 
-/** A write that never retries: a 5xx or an unfinished request is an unknown outcome. */
-async function versionWrite(
-  attempt: () => Promise<RawWriteResponse>,
-  wording: WriteWording,
-): Promise<unknown> {
-  const response = await unknownIfUnfinished(attempt, wording);
-  if (response.status < 400) {
-    return response.body;
-  }
-  throw writeFailure(response.status, response.body, wording);
-}
-
-const UNKNOWN = "whether it was applied is unknown";
-
 /**
  * POST one version and return the created record: the shared tail of
  * `version create` and its alias `project version create`. `check` names
@@ -178,12 +161,12 @@ export async function postVersion(
   payload: Record<string, unknown>,
   check: string,
 ): Promise<Record<string, unknown>> {
-  const body = await versionWrite(
+  const body = await writeOnce(
     () => apiPostRaw(profile.instanceUrl, profile.apiKey, VERSIONS_COLLECTION, {
       ...payload,
       _links: { definingProject: { href: `${PROJECTS_COLLECTION}/${String(projectId)}` } },
     }),
-    { action: "create", unknown: UNKNOWN, check },
+    { action: "create", unknown: UNKNOWN_OUTCOME, check },
   );
   return flattenHalRecord(body);
 }
@@ -229,17 +212,6 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     .command("version")
     .description("Inspect and manage the versions work packages are planned for");
 
-  const open = async (options: ListOptions): Promise<{
-    profile: ActiveProfile;
-    getPage: (path: string) => Promise<unknown>;
-  }> => {
-    const profile = await helpers.openProfile(runtime, options);
-    return {
-      profile,
-      getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path),
-    };
-  };
-
   withRecordOptions(
     version
       .command("list")
@@ -252,7 +224,7 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     // Misuse is refused before any traffic.
     rowViewOf(VERSION_COLUMNS, options);
     const sharing = readChoice(options.sharing, "--sharing", VERSION_SHARINGS);
-    const { profile, getPage } = await open(options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     let path = VERSIONS_COLLECTION;
     if (profile.project !== undefined) {
       path = projectVersionsPath(await resolveProjectRef(getPage, String(profile.project)));
@@ -277,7 +249,7 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     .action(async (reference: string, options: ListOptions) => {
       runtime.setJsonMode(options.json === true);
       requireVersionId(reference);
-      const { getPage } = await open(options);
+      const { getPage } = await helpers.openConnection(runtime, options);
       const record = flattenHalRecord(await getPage(`${VERSIONS_COLLECTION}/${reference}`));
       helpers.renderRecord(runtime, options, record);
     });
@@ -298,7 +270,7 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     .action(async (name: string, options: AttributeOptions) => {
       runtime.setJsonMode(options.json === true);
       const payload = versionCreatePayload(name, options);
-      const { profile } = await open(options);
+      const { profile } = await helpers.openConnection(runtime, options);
       if (profile.project === undefined) {
         throw new OpCliError(
           "USAGE_ERROR",
@@ -344,9 +316,9 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
           "pass --name, --description, --status, --sharing, --start, or --end.",
         );
       }
-      const { profile } = await open(options);
+      const { profile } = await helpers.openConnection(runtime, options);
       // Versions carry no lockVersion: a plain PATCH of the given fields.
-      const body = await versionWrite(
+      const body = await writeOnce(
         () => apiPatchRaw(
           profile.instanceUrl,
           profile.apiKey,
@@ -355,7 +327,7 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
         ),
         {
           action: "update",
-          unknown: UNKNOWN,
+          unknown: UNKNOWN_OUTCOME,
           check: `run op-cli version get ${reference} to see the stored values before repeating the command.`,
         },
       );
@@ -378,7 +350,7 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     .option("--project <name-or-id>", "override the profile default project")
     .action(async (reference: string, options: ConfirmationFlags & ListOptions) => {
       requireVersionId(reference);
-      const { profile, getPage } = await open(options);
+      const { profile, getPage } = await helpers.openConnection(runtime, options);
       // Without --yes the only traffic is the version read and the count
       // of work packages using it (the instance refuses to delete a version
       // in use, whatever the spec says); nothing is written.
@@ -398,11 +370,11 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
           : {}),
       });
       try {
-        await versionWrite(
+        await writeOnce(
           () => apiDeleteRaw(profile.instanceUrl, profile.apiKey, `${VERSIONS_COLLECTION}/${reference}`),
           {
             action: "delete",
-            unknown: UNKNOWN,
+            unknown: UNKNOWN_OUTCOME,
             check: `run op-cli version get ${reference} to see whether the version still exists.`,
           },
         );
@@ -426,7 +398,7 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
     options: ListOptions,
     read: (getPage: (path: string) => Promise<unknown>) => Promise<Array<Record<string, unknown>>>,
   ): Promise<void> => {
-    const { getPage } = await open(options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     emitRows(helpers.collectionRuntime, VERSION_PROJECT_COLUMNS, await read(getPage), options);
   };
 
