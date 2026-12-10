@@ -84,10 +84,10 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   bounded to its width and long cells are cut with an ellipsis; `--json`
   output is never truncated.
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
-  `time delete`, `query delete`, `wp unrelate`, and `project member remove`
-  need `--yes`; `project delete` needs `--confirm` followed by the project's
-  exact id, identifier, or name, so a wrong id fails instead of deleting the
-  wrong project. Without the flag the command prints what it would remove
+  `time delete`, `query delete`, `wp unrelate`, `project member remove`, and
+  `wp unwatch --user` naming another user need `--yes`; `project delete`
+  needs `--confirm` followed by the project's exact id, identifier, or name,
+  so a wrong id fails instead of deleting the wrong project. Without the flag the command prints what it would remove
   and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.
 - **JSON records follow the API, `--fields` narrows them.** `--json` emits
   the flattened OpenProject record, so an instance's own custom fields show
