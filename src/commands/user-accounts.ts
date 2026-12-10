@@ -25,7 +25,7 @@ import {
 import { isIdForm } from "../context/resolve.js";
 import type { GroupRuntime } from "./wp.js";
 import type { UserRegistrar } from "./users.js";
-import { userLabel } from "./user-rates.js";
+import { USER_ARGUMENT_HELP, userLabel } from "./user-rates.js";
 
 const MY_PREFERENCES = "/api/v3/my_preferences";
 const USER_STATUSES = ["active", "locked", "invited", "registered"] as const;
@@ -228,7 +228,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, runtime, helper
     user
       .command("get")
       .description("Show one user")
-      .argument("<user>", "me, id, exact login, or exact name"),
+      .argument("<user>", USER_ARGUMENT_HELP),
   ).action(async (reference: string, options: OutputOptions) => {
     const { getPage } = await helpers.openConnection(runtime, options);
     helpers.renderRecord(runtime, options, (await readUser(getPage, reference)).flat);
@@ -294,7 +294,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, runtime, helper
       user
         .command("update")
         .description("Change a user: login, email, names, language, or admin rights")
-        .argument("<user>", "me, id, exact login, or exact name")
+        .argument("<user>", USER_ARGUMENT_HELP)
         .option("--login <login>", "new login name")
         .option("--email <address>", "new email address")
         .option("--first-name <name>", "new first name")
@@ -359,7 +359,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, runtime, helper
       user
         .command("lock")
         .description("Lock a user out of the instance, after explicit confirmation")
-        .argument("<user>", "me, id, exact login, or exact name"),
+        .argument("<user>", USER_ARGUMENT_HELP),
       "confirm",
     ),
   ).action(async (reference: string, options: OutputOptions & ConfirmationFlags) => {
@@ -399,7 +399,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, runtime, helper
       user
         .command("unlock")
         .description("Unlock a locked user, after explicit confirmation")
-        .argument("<user>", "id, exact login, or exact name"),
+        .argument("<user>", USER_ARGUMENT_HELP),
       "yes",
     ),
   ).action(async (reference: string, options: OutputOptions & ConfirmationFlags) => {
@@ -434,7 +434,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, runtime, helper
       user
         .command("delete")
         .description("Delete a user permanently, after explicit confirmation")
-        .argument("<user>", "id, exact login, or exact name"),
+        .argument("<user>", USER_ARGUMENT_HELP),
       "confirm",
     ),
   ).action(async (reference: string, options: OutputOptions & ConfirmationFlags) => {
