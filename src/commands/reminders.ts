@@ -12,6 +12,7 @@ import { requireFeature, requireFeatureBelow, type Feature } from "../core/featu
 import { flattenHalRecord, isFlatLink } from "../core/hal.js";
 import { apiDeleteRaw, apiGet, apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { halNextPath } from "../core/paginate.js";
+import { isCalendarDay } from "../core/scalars.js";
 import { isIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import type { GroupRegistrar, GroupRuntime, WpRegistrar, WpHelpers } from "./wp.js";
@@ -67,13 +68,6 @@ function requireReminderId(reference: string): void {
   }
 }
 
-function isRealDate(year: number, month: number, day: number): boolean {
-  const probe = new Date(Date.UTC(year, month - 1, day));
-  return probe.getUTCFullYear() === year
-    && probe.getUTCMonth() === month - 1
-    && probe.getUTCDate() === day;
-}
-
 /**
  * The instant a `--at` value names, as the UTC ISO date-time the API
  * takes. A bare date is the YYYY-MM-DD form every other date flag
@@ -99,7 +93,7 @@ export function parseRemindAt(raw: string, flag = "--at"): string {
   const minute = match[5] === undefined ? 0 : Number(match[5]);
   const second = match[6] === undefined ? 0 : Number(match[6]);
   const zone = match[7];
-  if (!isRealDate(year, month, day) || hour > 23 || minute > 59 || second > 59) {
+  if (!isCalendarDay(year, month, day) || hour > 23 || minute > 59 || second > 59) {
     return refuse();
   }
   let instant: Date;

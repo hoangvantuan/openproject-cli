@@ -32,6 +32,7 @@ import {
   parsePageSize,
   withPageSize,
 } from "../core/paginate.js";
+import { isCalendarDate } from "../core/scalars.js";
 import {
   isIdForm,
   rankByCloseness,
@@ -512,7 +513,7 @@ async function deleteEntry(profile: ActiveProfile, id: string): Promise<void> {
 
 /** Strict calendar date for --spent-on: the wire form is YYYY-MM-DD. */
 function requireIsoDate(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  if (!isCalendarDate(value)) {
     throw new OpCliError(
       "USAGE_ERROR",
       `--spent-on "${value}" is not a calendar date.`,
