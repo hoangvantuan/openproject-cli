@@ -235,7 +235,8 @@ echo '[{"subject":"First"},{"subject":"Second"}]' | op-cli wp create --stdin
 # discuss and audit a work package; use @{<name|id|me>} for real mentions (bare @Name stays plain text)
 op-cli wp comment <id> <text>
 op-cli wp comment <id> @{me}
-# an internal comment, visible only to users who may see internal comments (Enterprise only)
+# an internal comment, visible only to users who may see internal comments (Enterprise only);
+# an instance that does not offer them refuses with FEATURE_UNAVAILABLE before anything is posted
 op-cli wp comment <id> <text> --internal
 # edit a comment by the activity id `wp comments` lists (no delete: API v3 has none);
 # the edit keeps a comment's internal flag as it is and resolves @{...} mentions
@@ -427,6 +428,14 @@ op-cli ai run Summarize --wp <id> --json
 op-cli ai run-get <run> --after 3
 op-cli ai run-cancel <run>
 # <!-- #113 -->
+# baselines: compare work packages with an earlier moment (yesterday,
+# last-working-day, last-week, last-month, YYYY-MM-DD, or a date-time with
+# a zone); a BASELINE column says new, left, or changed: <attributes>, and
+# --json adds baseline {state, existed, matched, changed}. Older than
+# yesterday is Enterprise only: FEATURE_UNAVAILABLE (exit 9) where refused.
+op-cli wp list --project <reference> --baseline last-week
+op-cli wp list --baseline 2026-11-01 --json
+op-cli query run <query> --baseline yesterday
 # <!-- #114 -->
 # versions: list (the ones a project may use, or with no project in
 # context every visible version; --sharing narrows), get, create, update by

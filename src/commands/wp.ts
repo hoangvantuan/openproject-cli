@@ -30,6 +30,15 @@ import {
   PAGED_JSON_HELP,
   type CollectionRuntime,
 } from "../core/define.js";
+import {
+  BASELINE_HELP,
+  baselineCell,
+  baselineReader,
+  baselineRecord,
+  parseBaseline,
+  withBaseline,
+} from "../core/baseline.js";
+import { offeredFeatures, type Feature } from "../core/feature.js";
 import { flattenHalRecord, isFlatLink, toFormattable } from "../core/hal.js";
 import { resolveMentions, validateMentionSyntax } from "../core/mentions.js";
 import {
@@ -2236,10 +2245,12 @@ function workPackagesPath(
   filters: ReadonlyArray<WpFilter>,
   sort: ReadonlyArray<[string, string]> = [],
   ownCollection?: string,
+  baseline?: string,
 ): string {
   const sortBy = sort.length > 0 ? `&sortBy=${sortByQuery(sort)}` : "";
   const collection = ownCollection ?? "/api/v3/work_packages";
-  return `${collection}?filters=${filtersQuery(filters)}${sortBy}`;
+  const path = `${collection}?filters=${filtersQuery(filters)}${sortBy}`;
+  return baseline === undefined ? path : withBaseline(path, baseline);
 }
 
 /** The project's own work package collection: where to read, and where to fall back. */
@@ -2296,12 +2307,18 @@ function readOwnPages(
       : getPage(path);
 }
 
-function renderWorkPackages(records: ReadonlyArray<Record<string, unknown>>): string {
+/** The list table; a baseline listing adds a BASELINE column (#114). */
+function renderWorkPackages(
+  records: ReadonlyArray<Record<string, unknown>>,
+  withBaselineColumn = false,
+): string {
+  const baseline = withBaselineColumn ? ["BASELINE"] : [];
   return renderTable(
-    LIST_COLUMNS.map((column) => column.title),
-    records.map((record) =>
-      LIST_COLUMNS.map((column) => formatCell(record[column.field])),
-    ),
+    [...LIST_COLUMNS.map((column) => column.title), ...baseline],
+    records.map((record) => [
+      ...LIST_COLUMNS.map((column) => formatCell(record[column.field])),
+      ...(withBaselineColumn ? [baselineCell(record)] : []),
+    ]),
   );
 }
 
@@ -2995,6 +3012,35 @@ export function schemaRows(schema: unknown): Array<Record<string, unknown>> {
     });
 }
 
+const INTERNAL_COMMENTS: Feature = { name: "Internal comments", edition: "enterprise" };
+
+/**
+ * Refuses `wp comment --internal` before anything is written when the
+ * instance's `availableFeatures` lacks `internal_comments` (#114): such an
+ * instance ignores the key and stores a public comment. A configuration
+ * that cannot be read cannot tell, so the comment goes out as before and
+ * the after-write warning still catches a public one (ADR-0008: the list
+ * words an error, it never hides a command).
+ */
+async function requireInternalComments(
+  getPage: (path: string) => Promise<unknown>,
+): Promise<void> {
+  const offered = await offeredFeatures(getPage);
+  if (offered === undefined || offered.has("internal_comments")) {
+    return;
+  }
+  throw new OpCliError(
+    "FEATURE_UNAVAILABLE",
+    `The instance does not offer ${INTERNAL_COMMENTS.name}; nothing was posted.`,
+    `${INTERNAL_COMMENTS.name} is Enterprise only; it needs an active OpenProject Enterprise token.`,
+    {
+      feature: INTERNAL_COMMENTS.name,
+      edition: INTERNAL_COMMENTS.edition,
+      path: "/api/v3/configuration",
+    },
+  );
+}
+
 export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
   wp.description("Inspect and manage work packages");
   addFilterFlags(
@@ -3009,14 +3055,23 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         [],
       )
       .option("--limit <n>", "maximum number of results to show")
-      .option("--all", "fetch every page instead of one limited page"),
+      .option("--all", "fetch every page instead of one limited page")
+      .option("--baseline <when>", BASELINE_HELP),
   ).action(async (
-    options: FilterFlagOptions & { json?: boolean; limit?: string; all?: boolean; sort?: Array<string> },
+    options: FilterFlagOptions & {
+      json?: boolean;
+      limit?: string;
+      all?: boolean;
+      sort?: Array<string>;
+      baseline?: string;
+    },
   ) => {
     runtime.setJsonMode(options.json === true);
     // Refuse impossible flag combinations before any traffic or resolution.
     buildWpFilters(rawListFlags(options), new Date());
     const sort = parseSort(options.sort ?? []);
+    const baseline = parseBaseline(options.baseline, new Date());
+    const toRecord = baseline === undefined ? flattenHalRecord : baselineRecord;
     const profile = await runtime.resolve({
       profile: options.profile,
       project: parseProjectOverride(options.project),
@@ -3031,19 +3086,23 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     // only ever sizes the single non-all page.
     const own = await ownCollectionOf(runtime, profile, resolved);
     const pageSize = options.all === true ? await allPageSize(getPage) : limit;
-    const startPath = withPageSize(workPackagesPath(filters, sort, own?.path), pageSize);
-    const readPage = readOwnPages(
+    const startPath = withPageSize(workPackagesPath(filters, sort, own?.path, baseline), pageSize);
+    const ownPages = readOwnPages(
       getPage,
       startPath,
       own?.fallback === undefined
         ? undefined
-        : withPageSize(workPackagesPath(filters, sort, own.fallback), pageSize),
+        : withPageSize(workPackagesPath(filters, sort, own.fallback, baseline), pageSize),
     );
+    // Outermost, so a stale stored link still falls back before a refusal
+    // is worded as a missing feature.
+    const readPage = baseline === undefined ? ownPages : baselineReader(ownPages, getPage);
+    const baselineColumn = baseline !== undefined;
 
     if (options.all === true) {
       const rows: Array<Record<string, unknown>> = [];
       for await (const element of halElements<unknown>(readPage, startPath)) {
-        const record = flattenHalRecord(element);
+        const record = toRecord(element);
         if (options.json === true) {
           runtime.write(`${JSON.stringify(record)}\n`);
         } else {
@@ -3051,19 +3110,17 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         }
       }
       if (options.json !== true) {
-        runtime.write(renderWorkPackages(rows));
+        runtime.write(renderWorkPackages(rows, baselineColumn));
       }
       return;
     }
 
     const page = (await readPage(startPath)) as WorkPackagePage;
-    const records = (page._embedded?.elements ?? []).map((element) =>
-      flattenHalRecord(element),
-    );
+    const records = (page._embedded?.elements ?? []).map((element) => toRecord(element));
     if (options.json === true) {
       runtime.write(`${JSON.stringify(records)}\n`);
     } else {
-      runtime.write(renderWorkPackages(records));
+      runtime.write(renderWorkPackages(records, baselineColumn));
     }
     const total = typeof page.total === "number" ? page.total : records.length;
     if (total > records.length) {
@@ -3645,6 +3702,11 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       // a caller who fixes the flag and retries cannot post it twice.
       selectedFields(options.fields, ACTIVITY_ROW_SHAPE);
       const profile = await openProfile(runtime, options);
+      if (options.internal === true) {
+        await requireInternalComments(
+          (path) => apiGet(profile.instanceUrl, profile.apiKey, path),
+        );
+      }
       const resolvedText = await resolveWpMentions(runtime, profile, text, {
         inferProject: () => projectIdOfWorkPackage(profile, reference),
       });

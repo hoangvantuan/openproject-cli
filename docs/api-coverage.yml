@@ -14,6 +14,20 @@
 # tag is the first tag the spec gives the operation.
 #
 # Check against the latest stable spec: npm run coverage:check
+#
+# #114 (Enterprise options inside Community endpoints) has no operations of
+# its own; its options are marked as comments on the host entries:
+# baselines (`timestamps`; older than one day is Enterprise only) on
+# list_work_packages, get_project_work_package_collection and
+# get_workspace_work_package_collection (`wp list --baseline`, `query run
+# --baseline` through the query's results link); internal comments on
+# create_work_package_activity and get_configuration (`wp comment
+# --internal` pre-check). OneDrive/SharePoint storages stay excluded with
+# the W5 storages (#106); get_project_configuration (per-project
+# enabledInternalComments) stays excluded: the pre-check reads only the
+# instance's availableFeatures. Work package sharing has no stable-spec
+# operation; attribute highlighting and hierarchy values were not built
+# (maintainer decision Q4, 2026-12-10).
 operations:
   - operationId: get_root
     method: GET
@@ -194,6 +208,8 @@ operations:
     tag: "Configuration"
     state: internal
     used_by: "doctor (instance reachability), wp attach (maximum attachment size), and the wording of Enterprise feature errors (availableFeatures, rewordIfNotOffered)"
+    # #114: also `wp comment --internal`, which refuses before posting when
+    # availableFeatures lacks internal_comments (Enterprise only).
     tier: none
   - operationId: get_custom_action
     method: GET
@@ -1243,6 +1259,8 @@ operations:
     tag: "Work packages"
     state: internal
     used_by: "wp list (own project collection when subprojects are excluded); project delete, portfolio delete and program delete (work package count of the preview)"
+    # #114: `wp list --baseline` and `query run --baseline` send timestamps
+    # here too; a baseline older than yesterday is Enterprise only.
     tier: none
   - operationId: create_project_work_package
     method: POST
@@ -2127,6 +2145,9 @@ operations:
     tag: "Work packages"
     state: command
     command: "wp list"
+    # #114: `wp list --baseline` (and `query run --baseline`, through the
+    # query's results link) send timestamps; a baseline older than yesterday
+    # is Enterprise only.
     tier: none
   - operationId: create_work_package
     method: POST
@@ -2169,6 +2190,8 @@ operations:
     tag: "Work packages"
     state: command
     command: "wp comment"
+    # #114: `--internal` is Enterprise only; it is refused before posting
+    # when availableFeatures (get_configuration) lacks internal_comments.
     tier: none
   - operationId: list_work_package_activities_emoji_reactions
     method: GET
@@ -2455,6 +2478,8 @@ operations:
     tag: "Work packages"
     state: internal
     used_by: "wp list (own project collection when subprojects are excluded; the project's workPackages link)"
+    # #114: `wp list --baseline` and `query run --baseline` send timestamps
+    # here too; a baseline older than yesterday is Enterprise only.
     tier: none
   - operationId: create_workspace_work_package
     method: POST
