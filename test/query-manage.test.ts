@@ -181,15 +181,24 @@ describe("query star / unstar", () => {
 });
 
 describe("query delete", () => {
-  test("without --yes nothing is sent", async () => {
+  test("without --yes exits 10 with CONFIRMATION_REQUIRED and sends nothing", async () => {
     const room = await makeRoom();
     const seen = installApi([]);
     const result = await runQuery(room, ["delete", "7"]);
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain(
-      'query delete refuses to remove "7" without confirmation; deleting a query is irreversible.',
+    expect(result.exitCode).toBe(10);
+    expect(result.stderr).toBe(
+      '[CONFIRMATION_REQUIRED] query delete refuses to remove query "7" without confirmation.'
+        + " Hint: repeat the command with --yes to confirm.\n",
     );
-    expect(result.stderr).toContain("repeat the command with --yes to confirm the deletion.");
+    expect(seen).toEqual([]);
+  });
+
+  test("the literal default is refused as a usage error even without --yes", async () => {
+    const room = await makeRoom();
+    const seen = installApi([]);
+    const result = await runQuery(room, ["delete", "default"]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("[USAGE_ERROR]");
     expect(seen).toEqual([]);
   });
 
