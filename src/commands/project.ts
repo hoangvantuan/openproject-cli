@@ -1000,14 +1000,14 @@ export function registerProjectCommands(
       renderRecord(runtime, options, flattenHalRecord(body));
     });
 
-  member
+  confirmationOptions(member
     .command("remove")
-    .description("Remove one principal's membership from the project")
+    .description("Remove one principal's membership from the project after explicit confirmation")
     .argument("<reference>", "project, by id, identifier, or name")
-    .argument("<principal>", "user or group, by name, id, or me")
+    .argument("<principal>", "user or group, by name, id, or me"), "yes")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, principal: string, options: {
+    .action(async (reference: string, principal: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
@@ -1062,6 +1062,14 @@ export function registerProjectCommands(
       if (membershipId === undefined) {
         throw new OpCliError("INTERNAL_ERROR");
       }
+      // The reads above find the one membership; nothing is written
+      // without --yes, terminal or not.
+      requireConfirmation(options, {
+        command: "project member remove",
+        tier: "yes",
+        target: `membership ${String(membershipId)} of ${JSON.stringify(principal)} `
+          + `in project ${hit.name} (${String(hit.id)})`,
+      });
       await apiDelete(
         profile.instanceUrl,
         profile.apiKey,

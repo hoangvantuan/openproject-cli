@@ -428,7 +428,32 @@ describe("project member add", () => {
 });
 
 describe("project member remove", () => {
-  test("finds the membership and deletes it", async () => {
+  test("without --yes exits 10, names the membership, and deletes nothing", async () => {
+    const root = await makeTempRoom("member-remove-guard-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const { writes } = installMemberApi({
+      gets: {
+        ...baseGets(),
+        [membershipsPath(21, 7)]: halCollection(1, [membershipElement(77)]),
+      },
+      deletes: [{ path: "/api/v3/memberships/77" }],
+    });
+    const result = await runProject(configDir, cacheDir, [
+      "member",
+      "remove",
+      "demo-site",
+      "Linh Nguyen",
+    ]);
+    expect(result.exitCode).toBe(10);
+    expect(result.stderr).toBe(
+      "[CONFIRMATION_REQUIRED] project member remove refuses to remove membership 77 of"
+        + ' "Linh Nguyen" in project Demo Site (21) without confirmation.'
+        + " Hint: repeat the command with --yes to confirm.\n",
+    );
+    expect(writes).toEqual([]);
+  });
+
+  test("with --yes finds the membership and deletes it", async () => {
     const root = await makeTempRoom("member-remove-ok-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const { writes } = installMemberApi({
@@ -443,6 +468,7 @@ describe("project member remove", () => {
       "remove",
       "demo-site",
       "Linh Nguyen",
+      "--yes",
     ]);
     expect(result.exitCode).toBe(0);
     expect(writes).toHaveLength(1);
