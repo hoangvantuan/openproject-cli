@@ -12,6 +12,11 @@ After upgrading, refresh any separately installed copy of the companion skill
 ## [Unreleased]
 
 ### Added
+- `attachment get|download|delete <attachment-id>`: one attachment by id,
+  whatever container holds it. `attachment delete` needs `--yes`; without it
+  the command exits 10 with `CONFIRMATION_REQUIRED` and previews the file
+  name, size, and container. `wp attachment-download` stays as an alias of
+  `attachment download` (#85).
 - Reminders: `wp remind <id> --at <datetime> [--note]` sets a personal
   reminder on a work package, `wp reminders <id>` and `reminder list` list
   yours, `reminder update <reminder-id>` changes its time or note, and

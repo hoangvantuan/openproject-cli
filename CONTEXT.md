@@ -55,7 +55,7 @@ A reference to a project member (user or group) written inline as `@{<name|id|me
 _Avoid_: tag, ping
 
 **Attachment**:
-A file stored on a work package, addressed by its own attachment id (not the work package id), as listed by `wp attachments` and fetched with `wp attachment-download`. Deleting one is a dangerous command.
+A file stored on a container (a work package, comment, meeting, post, or wiki page), addressed by its own attachment id (not the container's id), as listed by `wp attachments`. The `attachment` group reads, fetches, and deletes one by that id alone (`wp attachment-download` is an alias of `attachment download`). Deleting one is a dangerous command.
 _Avoid_: upload, file (for the stored record)
 
 **Reminder**:
