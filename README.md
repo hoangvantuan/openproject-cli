@@ -66,6 +66,9 @@ op-cli project member update web alice Manager Reader --yes   # replace the role
 op-cli role list --grantable           # roles a membership may grant; `role get <name-or-id>`
 op-cli capability list --user me --project web   # who may do what where; also --global, --action; `action list|get`
 op-cli project list --search web
+op-cli project copy web Web2 --identifier web-2 --only members,versions   # OpenProject's copy, in the background
+op-cli project assignees web           # who a work package may be assigned to; also `available-parents`
+op-cli phase-definition list           # life cycle phases; `phase-definition get <id-or-name>`, `phase get <id>`
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
 op-cli query update Roadmap --name Plan --clear-filters   # change only the flags you pass
@@ -146,6 +149,45 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   (both may name the same project; different projects are refused), and
   `op-cli workspace <subcommand>` is `op-cli project <subcommand>`. Output
   keeps saying project.
+- **Portfolios and programs are not projects.** OpenProject lists them
+  among the projects; `project list` leaves them out and says on stderr how
+  many, and naming one where a project is expected exits 1 with
+  `[USAGE_ERROR]`. `project update --status` sets the project status
+  (`on_track`, `at_risk`, `off_track`, `not_started`, `finished`,
+  `discontinued`, or `none`), `--status-explanation` its explanation.
+<!-- #103 -->
+- **Copying a project uses OpenProject's copy.** `project copy <project>
+  <name> --identifier <id>` copies members, versions, work packages, wiki
+  and the rest in the background: it prints that the copy was accepted, and
+  `project get <id>` finds the copy once it is done. `--only
+  members,versions` copies only those parts (the names come from the
+  instance; a wrong one is refused with the list), and nobody is emailed
+  unless you pass `--notify`. `project archive` (needs `--confirm`) takes a
+  project's members' access away until `project unarchive` restores it;
+  nothing is deleted. Only administrators see archived projects. `project
+  assignees` lists who a work package in the project may be assigned to,
+  `project available-parents [--project <p>]` the projects that may become
+  its parent (portfolios and programs included, marked by `TYPE`). `phase
+  get <id>` shows one project phase (no endpoint lists a project's phases)
+  and `phase-definition list|get` the instance's phase definitions.
+<!-- #104 -->
+- **What a query can use.** `query filters` lists the filters of the
+  project in context (or `--global`) with the operators each takes;
+  `query filter-get <filter>` adds its name and the value type of each
+  operator. `query column-get`, `query operator-get` (`=`, `!*`, `~` …),
+  and `query sort-by-get status:desc` show one column, operator, or sort
+  order by id, and `query available-projects` lists the projects and
+  portfolios a query can belong to.
+<!-- #105 -->
+- **Views and grids.** `view list` shows the views you can see (`--project`
+  as typed, never the default project; `--global`; `--type table`,
+  `team-planner`, `calendar`, `gantt`, or `bim`), `view get <id-or-name>`
+  one of them, and `view create <query>` publishes a saved query as a view
+  (`--type table`, `team-planner` (Enterprise only), or `calendar`). API v3
+  has no view update or delete; deleting the query removes its views.
+  `grid list` (`--my-page`, or `--project <p>` with `--boards`) and
+  `grid get <id>` show the widget layouts of My page, project overviews and
+  boards; grids are read-only.
 - **Finding things needs no id.** `wp list --search <text>` matches
   subjects server-side, `--created-after` / `--updated-after` bound by
   date, `--due-before` / `--due-after` / `--overdue` bound by due date
@@ -160,8 +202,8 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
   `user rate-update`, `user rate-delete`, `user working-hours-delete`,
   `user non-working-delete`, and `wp unwatch --user` naming another user
-  need `--yes`; `group delete`, `project delete`, `user delete`,
-  `user lock`, and `user update` need `--confirm` followed by the
+  need `--yes`; `group delete`, `project archive`, `project delete`,
+  `user delete`, `user lock`, and `user update` need `--confirm` followed by the
   target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the
   wrong record. Without the flag the command prints what it would remove

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 
 import { validateLedger } from "../scripts/coverage-ledger.mjs";
-import { run } from "../src/run.js";
+import { allCommands, helpOf } from "./support/command-tree.js";
 
 // ADR-0007 + ADR-0008: the ledger records each operation's confirmation
 // tier, and the commands enforce it. Offline: everything is read from
@@ -17,12 +17,6 @@ interface LedgerEntry {
   readonly state: string;
   readonly command?: string;
   readonly tier: Tier;
-}
-
-async function helpOf(path: ReadonlyArray<string>): Promise<string> {
-  const result = await run([...path, "--help"], {}, {});
-  expect(result.exitCode, `${path.join(" ")} --help`).toBe(0);
-  return result.stdout;
 }
 
 /** Each option entry of a help text, its wrapped lines joined. */
@@ -47,29 +41,6 @@ function declaredTier(help: string): Tier | "both" {
     return "both";
   }
   return yes ? "yes" : confirm ? "confirm" : "none";
-}
-
-/**
- * Every leaf command path, walked from the root help. `workspace` is an
- * alias of `project` (ADR-0005), so the ledger names only `project`.
- */
-async function allCommands(path: ReadonlyArray<string> = []): Promise<Array<string>> {
-  const help = await helpOf(path);
-  const usage = help.split("\n").find((line) => line.startsWith("Usage:")) ?? "";
-  expect(usage, path.join(" ")).toContain(["op-cli", ...path].join(" "));
-  // The Commands block ends at the first blank line; examples follow it.
-  const section = help.split(/^Commands:$/m)[1]?.split(/\n\s*\n/)[0];
-  if (section === undefined) {
-    return [path.join(" ")];
-  }
-  const names = [...section.matchAll(/^ {2}([a-z][a-z-]*)/gm)]
-    .map((match) => match[1] ?? "")
-    .filter((name) => name !== "help" && !(path.length === 0 && name === "workspace"));
-  const leaves: Array<string> = [];
-  for (const name of names) {
-    leaves.push(...await allCommands([...path, name]));
-  }
-  return leaves;
 }
 
 async function commandEntries(): Promise<Array<LedgerEntry>> {
@@ -129,6 +100,7 @@ test("the gated commands are the ones ADR-0007 names", async () => {
     "attachment delete: yes",
     "group delete: confirm",
     "group update: yes",
+    "project archive: confirm",
     "project delete: confirm",
     "project member remove: yes",
     "project member update: yes",

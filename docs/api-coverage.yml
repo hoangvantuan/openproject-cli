@@ -350,43 +350,43 @@ operations:
     method: GET
     path: "/api/v3/grids"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: command
+    command: "grid list"
     tier: none
   - operationId: create_grid
     method: POST
     path: "/api/v3/grids"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "grids are web-UI page layouts (widget coordinates and per-widget options for My page, project overviews and boards); a CLI write resolves nothing and a PATCH replaces a page others use. Grids are read-only by maintainer decision on 2026-12-10 (#105)"
     tier: none
   - operationId: validate_grid_create_form
     method: POST
     path: "/api/v3/grids/form"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_grid
     method: GET
     path: "/api/v3/grids/{id}"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: command
+    command: "grid get"
     tier: none
   - operationId: update_grid
     method: PATCH
     path: "/api/v3/grids/{id}"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "grids are web-UI page layouts (widget coordinates and per-widget options for My page, project overviews and boards); a CLI write resolves nothing and a PATCH replaces a page others use. Grids are read-only by maintainer decision on 2026-12-10 (#105)"
     tier: none
   - operationId: validate_grid_update_form
     method: POST
     path: "/api/v3/grids/{id}/form"
     tag: "Grids"
-    state: planned
-    issue: 105
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: list_groups
     method: GET
@@ -1086,22 +1086,22 @@ operations:
     method: GET
     path: "/api/v3/project_phases/{id}"
     tag: "Project phases"
-    state: planned
-    issue: 103
+    state: command
+    command: "phase get"
     tier: none
   - operationId: list_project_phase_definitions
     method: GET
     path: "/api/v3/project_phase_definitions"
     tag: "Project phase definitions"
-    state: planned
-    issue: 103
+    state: command
+    command: "phase-definition list"
     tier: none
   - operationId: get_project_phase_definition
     method: GET
     path: "/api/v3/project_phase_definitions/{id}"
     tag: "Project phase definitions"
-    state: planned
-    issue: 103
+    state: command
+    command: "phase-definition get"
     tier: none
   - operationId: list_project_storages
     method: GET
@@ -1142,15 +1142,15 @@ operations:
     method: POST
     path: "/api/v3/projects/form"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: get_project_schema
     method: GET
     path: "/api/v3/projects/schema"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_project
     method: DELETE
@@ -1177,36 +1177,36 @@ operations:
     method: POST
     path: "/api/v3/projects/{id}/form"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: create_project_copy
     method: POST
     path: "/api/v3/projects/{id}/copy"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: command
+    command: "project copy"
     tier: none
   - operationId: validate_project_copy_form
     method: POST
     path: "/api/v3/projects/{id}/copy/form"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: internal
+    used_by: "project copy --only (reads which parts the instance copies; stores nothing)"
     tier: none
   - operationId: get_project_status
     method: GET
     path: "/api/v3/project_statuses/{id}"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "returns the display name of one of six fixed status ids; project get embeds the project's status, project update --status validates the ids locally"
     tier: none
   - operationId: list_available_parent_project_candidates
     method: GET
     path: "/api/v3/projects/available_parent_projects"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: command
+    command: "project available-parents"
     tier: none
   - operationId: get_budgets_of_a_project
     method: GET
@@ -1226,15 +1226,15 @@ operations:
     method: GET
     path: "/api/v3/projects/{id}/queries/filter_instance_schemas"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: internal
+    used_by: "query filters and query filter-get (fallback when the workspaces route is missing)"
     tier: none
   - operationId: get_schema_for_project_queries
     method: GET
     path: "/api/v3/projects/{id}/queries/schema"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Its embedded filters are what query filters lists; its columns and sort orders carry no allowed values (live 18.0.2)"
     tier: none
   - operationId: get_project_work_package_collection
     method: GET
@@ -1261,8 +1261,8 @@ operations:
     method: GET
     path: "/api/v3/projects/{id}/available_assignees"
     tag: "Projects"
-    state: planned
-    issue: 103
+    state: internal
+    used_by: "project assignees (fallback when the workspaces route is missing; deprecated by the spec)"
     tier: none
   - operationId: list_categories_of_a_project
     method: GET
@@ -1340,15 +1340,15 @@ operations:
     method: GET
     path: "/api/v3/queries/available_projects"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: command
+    command: "query available-projects"
     tier: none
   - operationId: get_query_column
     method: GET
     path: "/api/v3/queries/columns/{id}"
     tag: "Query columns"
-    state: planned
-    issue: 104
+    state: command
+    command: "query column-get"
     tier: none
   - operationId: get_default_query
     method: GET
@@ -1361,50 +1361,50 @@ operations:
     method: GET
     path: "/api/v3/queries/filter_instance_schemas"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: command
+    command: "query filters"
     tier: none
   - operationId: get_query_filter_instance_schema
     method: GET
     path: "/api/v3/queries/filter_instance_schemas/{id}"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: command
+    command: "query filter-get"
     tier: none
   - operationId: get_query_filter
     method: GET
     path: "/api/v3/queries/filters/{id}"
     tag: "Query filters"
-    state: planned
-    issue: 104
+    state: internal
+    used_by: "query filter-get (the filter's display name: filter instance schemas carry none, live 18.0.2)"
     tier: none
   - operationId: validate_query_create_form
     method: POST
     path: "/api/v3/queries/form"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422). Not probed for allowed columns and sort orders (no form POST approved), so there is no query columns listing"
     tier: none
   - operationId: get_query_operator
     method: GET
     path: "/api/v3/queries/operators/{id}"
     tag: "Query operators"
-    state: planned
-    issue: 104
+    state: command
+    command: "query operator-get"
     tier: none
   - operationId: get_schema_for_global_queries
     method: GET
     path: "/api/v3/queries/schema"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Its embedded filters are what query filters lists; its columns and sort orders carry no allowed values (live 18.0.2)"
     tier: none
   - operationId: get_query_sort_by
     method: GET
     path: "/api/v3/queries/sort_bys/{id}"
     tag: "Query sort bys"
-    state: planned
-    issue: 104
+    state: command
+    command: "query sort-by-get"
     tier: none
   - operationId: delete_query
     method: DELETE
@@ -1431,8 +1431,8 @@ operations:
     method: POST
     path: "/api/v3/queries/{id}/form"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: star_query
     method: PATCH
@@ -2075,22 +2075,22 @@ operations:
     method: GET
     path: "/api/v3/views"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view list"
     tier: none
   - operationId: get_view
     method: GET
     path: "/api/v3/views/{id}"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view get"
     tier: none
   - operationId: create_views
     method: POST
     path: "/api/v3/views/{id}"
     tag: "Views"
-    state: planned
-    issue: 105
+    state: command
+    command: "view create"
     tier: none
   - operationId: get_wiki_page
     method: GET
@@ -2364,36 +2364,39 @@ operations:
     method: GET
     path: "/api/v3/workspaces"
     tag: "Workspaces"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "same collection as list_projects (live 2026-12-10: identical records, portfolios included); project list covers projects, portfolio/program list (#112) the rest; workspace is an input alias (ADR-0005)"
     tier: none
   - operationId: get_workspace
     method: GET
     path: "/api/v3/workspaces/{id}"
     tag: "Workspaces"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "same record as get_project (live 2026-12-10: identical keys); project get reads it"
     tier: none
+  # project unarchive calls this operation too (PATCH active: true, tier
+  # none: restoring access is not dangerous under ADR-0007); the ledger
+  # names one command per operation.
   - operationId: update_workspace
     method: PATCH
     path: "/api/v3/workspaces/{id}"
     tag: "Workspaces"
-    state: planned
-    issue: 103
-    tier: none
+    state: command
+    command: "project archive"
+    tier: confirm
   - operationId: delete_workspace
     method: DELETE
     path: "/api/v3/workspaces/{id}"
     tag: "Workspaces"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "same deletion as delete_project (project delete, tier confirm); portfolio/program delete in #112"
     tier: confirm
   - operationId: list_available_assignees_for_workspace
     method: GET
     path: "/api/v3/workspaces/{id}/available_assignees"
     tag: "Workspaces"
-    state: planned
-    issue: 103
+    state: command
+    command: "project assignees"
     tier: none
   - operationId: list_categories_of_a_workspace
     method: GET
@@ -2406,15 +2409,16 @@ operations:
     method: DELETE
     path: "/api/v3/workspaces/{id}/favorite"
     tag: "Workspaces"
-    state: planned
-    issue: 103
-    tier: yes
+    state: excluded
+    reason: "same as unfavorite_project (project unstar)"
+    tier: none
+    exempt: "undoes only the caller's own star; project star restores it"
   - operationId: favorite_workspace
     method: POST
     path: "/api/v3/workspaces/{id}/favorite"
     tag: "Workspaces"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "same favourite as favorite_project (project star)"
     tier: none
   - operationId: get_default_query_for_workspace
     method: GET
@@ -2427,15 +2431,15 @@ operations:
     method: GET
     path: "/api/v3/workspaces/{id}/queries/filter_instance_schemas"
     tag: "Query filter instance schema"
-    state: planned
-    issue: 104
+    state: command
+    command: "query filters"
     tier: none
   - operationId: get_schema_for_workspace_queries
     method: GET
     path: "/api/v3/workspaces/{id}/queries/schema"
     tag: "Queries"
-    state: planned
-    issue: 104
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Its embedded filters are what query filters lists; its columns and sort orders carry no allowed values (live 18.0.2)"
     tier: none
   - operationId: list_types_available_in_a_workspace
     method: GET
@@ -2483,6 +2487,6 @@ operations:
     method: GET
     path: "/api/v3/workspaces/schema"
     tag: "Workspaces"
-    state: planned
-    issue: 103
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none

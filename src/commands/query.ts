@@ -13,7 +13,7 @@ import {
   rowViewOf,
   type CollectionColumn,
 } from "../core/define.js";
-import { flattenHalLink, flattenHalRecord, halRefId } from "../core/hal.js";
+import { flattenHalLink, flattenHalRecord, halRefId, lastSegment } from "../core/hal.js";
 import { apiGet } from "../core/http.js";
 import {
   DEFAULT_PAGE_SIZE,
@@ -29,6 +29,7 @@ import {
   type ContextOverrides,
 } from "../context/profile.js";
 import { registerQueryWrite } from "./query-write.js";
+import { registerQueryCatalog } from "./query-catalog.js";
 import {
   PROJECTS_COLLECTION,
   withMovedRetry,
@@ -179,15 +180,6 @@ export function refuseDefault(reference: string): void {
   if (reference.trim() === "default") {
     refuseDefaultQuery();
   }
-}
-
-/** The last path segment of an href, decoded; undefined when there is none. */
-export function lastSegment(href: unknown): string | undefined {
-  if (typeof href !== "string") {
-    return undefined;
-  }
-  const tail = href.split("/").filter((part) => part !== "").pop();
-  return tail === undefined ? undefined : decodeURIComponent(tail);
 }
 
 interface QueryCandidate {
@@ -514,11 +506,26 @@ function registerGet(query: Command, runtime: QueryRuntime): void {
   );
 }
 
+/**
+ * A module that adds verbs under `op-cli query`. The scope flags, the
+ * connection and query resolution it needs are this file's exports
+ * (addQueryScopeOptions, connectQuery, resolveQueryRef, …).
+ */
+export type QueryRegistrar = (query: Command, runtime: QueryRuntime) => void;
+
 export function registerQueryCommands(query: Command, runtime: QueryRuntime): void {
   query.description("Inspect and manage saved work package queries");
   registerList(query, runtime);
   registerGet(query, runtime);
-  registerQueryRun(query, runtime);
-  registerQueryManage(query, runtime);
-  registerQueryWrite(query, runtime);
+  // Listed here, not at module level: these modules import this one, so
+  // their exports may not exist yet while it loads.
+  const registrars: ReadonlyArray<QueryRegistrar> = [
+    registerQueryRun,
+    registerQueryManage,
+    registerQueryWrite,
+    registerQueryCatalog, // #104 filters, filter-get, column-get, operator-get, sort-by-get, available-projects
+  ];
+  for (const register of registrars) {
+    register(query, runtime);
+  }
 }

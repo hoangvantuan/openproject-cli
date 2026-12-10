@@ -24,7 +24,7 @@ Danh sách `operationId` từng endpoint sẽ nằm trong sổ coverage (W0), kh
 - **Notifications: phần còn thiếu** — 7 endpoint (Notifications)
 - **Work schedule (ngày làm việc, ngày nghỉ)** — 6 endpoint (Work schedule)
 
-## W2 · Cộng tác (0.9.0) — 57 endpoint
+## W2 · Cộng tác (0.8.2, rút gọn) — 57 endpoint
 
 Ngày 2026-12-10 maintainer bỏ cả năm mục dưới đây (#93–#97 đóng, not planned). W2 chỉ còn ghi các endpoint này là `excluded` trong sổ coverage và sửa #117.
 
@@ -34,7 +34,7 @@ Ngày 2026-12-10 maintainer bỏ cả năm mục dưới đây (#93–#97 đóng
 - **News** — 5 endpoint (News)
 - **Wiki pages + Posts (forum)** — 4 endpoint (Wiki pages, Posts)
 
-## W3 · Quản trị (0.10.0) — 67 endpoint
+## W3 · Quản trị (0.9.0) — 67 endpoint
 
 - **Users + preferences** — 11 endpoint (Users, User preferences)
 - **Groups + Principals** — 6 endpoint (Groups, Principals)
@@ -42,7 +42,7 @@ Ngày 2026-12-10 maintainer bỏ cả năm mục dưới đây (#93–#97 đóng
 - **Từ vựng instance: types, statuses, priorities, custom fields/options, help texts, labels** — 19 endpoint (Types, Statuses, Priorities, Custom fields, Custom options, Help texts, Labels)
 - **Hourly rates + User working times** — 15 endpoint (Hourly rates, User working times)
 
-## W4 · Project và view (0.11.0) — 59 endpoint
+## W4 · Project và view (0.10.0) — 59 endpoint
 
 - **Projects + Workspaces + Project phases** — 26 endpoint (Projects, Workspaces, Project phases, Project phase definitions)
 - **Queries: phần còn thiếu + columns/filters/operators/sort bys** — 24 endpoint (Queries, Query columns, Query filters, Query operators, Query sort bys, Query filter instance schema)
@@ -57,7 +57,7 @@ Ngày 2026-12-10 maintainer bỏ cả W5 (#106–#109 đóng, not planned); các
 - **Budgets** — 2 endpoint (Budgets)
 - **OAuth 2 (đọc)** — 2 endpoint (OAuth 2)
 
-## W6 · Enterprise (0.13.0) — 23 endpoint, chỉ áp dụng cho instance có Enterprise token
+## W6 · Enterprise (0.11.0) — 23 endpoint, chỉ áp dụng cho instance có Enterprise token
 
 - **Custom actions** — 2 endpoint (Custom actions)
 - **Placeholder users** — 5 endpoint (Placeholder users)

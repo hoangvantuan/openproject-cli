@@ -555,51 +555,103 @@ describe("project update", () => {
     const result = await runProject(configDir, cacheDir, ["update", "21"]);
     expect(result.exitCode).toBe(1);
   });
-});
 
-describe("project copy", () => {
-  test("reads the source and creates a new project carrying its attributes", async () => {
-    const root = await makeTempRoom("project-copy-");
+  // W4 preparation slice: the project status is set through update.
+  test("--status and --status-explanation travel as a status link and a Formattable", async () => {
+    const root = await makeTempRoom("project-update-status-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
-    const api = installMockApi({
-      gets: {
-        [PROJECTS_PAGE]: halCollection(2, ALL_PROJECTS),
-        "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site"),
+    // fixture: live-capture 2026-12-10 (get_project) shape, a status linked
+    const stored = {
+      ...projectElement(21, "demo-site", "Demo Site"),
+      statusExplanation: { format: "markdown", raw: "Waiting for the vendor", html: "" },
+      _links: {
+        self: { href: "/api/v3/projects/21" },
+        status: { href: "/api/v3/project_statuses/at_risk", title: "At risk" },
       },
-      writes: [
-        {
-          path: "/api/v3/projects",
-          method: "POST",
-          status: 201,
-          body: projectElement(41, "demo-copy", "Demo Copy"),
-        },
-      ],
+    };
+    const api = installMockApi({
+      gets: { "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site") },
+      writes: [{ path: "/api/v3/projects/21", method: "PATCH", status: 200, body: stored }],
     });
     const result = await runProject(configDir, cacheDir, [
-      "copy",
-      "Demo Site",
-      "Demo Copy",
-      "--identifier",
-      "demo-copy",
+      "update", "21", "--status", "at_risk",
+      "--status-explanation", "Waiting for the vendor",
+      "--fields", "status,statusExplanation", "--json",
     ]);
     expect(result.exitCode).toBe(0);
-    expect(result.stdout).toContain("Demo Copy");
-    expect(api.writes).toHaveLength(1);
-    const sent = JSON.parse(api.writes[0]?.body ?? "{}") as Record<string, unknown>;
-    expect(sent["name"]).toBe("Demo Copy");
-    expect(sent["identifier"]).toBe("demo-copy");
-    const links = sent["_links"] as Record<string, { href: string }>;
-    expect(links["parent"]?.href).toBe("/api/v3/projects/13");
+    expect(JSON.parse(api.writes[0]?.body ?? "{}")).toEqual({
+      statusExplanation: { raw: "Waiting for the vendor" },
+      _links: { status: { href: "/api/v3/project_statuses/at_risk" } },
+    });
+    expect(JSON.parse(result.stdout)).toEqual({
+      // A project status is named by a string id, kept from the href.
+      status: { id: "at_risk", name: "At risk" },
+      statusExplanation: { format: "markdown", raw: "Waiting for the vendor", html: "" },
+    });
   });
 
-  test("without --identifier exits 1 before any request", async () => {
-    const root = await makeTempRoom("project-copy-noid-");
+  test("--status none clears the status", async () => {
+    const root = await makeTempRoom("project-update-status-none-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const api = installMockApi({
+      gets: { "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site") },
+      writes: [{
+        path: "/api/v3/projects/21", method: "PATCH", status: 200,
+        body: projectElement(21, "demo-site", "Demo Site"),
+      }],
+    });
+    const result = await runProject(configDir, cacheDir, ["update", "21", "--status", "none"]);
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(api.writes[0]?.body ?? "{}")).toEqual({
+      _links: { status: { href: null } },
+    });
+  });
+
+  test("an unknown --status is refused before any request, naming the six codes", async () => {
+    const root = await makeTempRoom("project-update-status-bad-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     installNoTrafficApi();
-    const result = await runProject(configDir, cacheDir, ["copy", "21", "Another Name"]);
+    const result = await runProject(configDir, cacheDir, ["update", "21", "--status", "green"]);
     expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('[USAGE_ERROR] --status "green" is not a project status.');
+    expect(result.stderr).toContain(
+      "on_track, at_risk, off_track, not_started, finished, discontinued, or none",
+    );
+  });
+
+  test("an unknown --fields name is refused before any request", async () => {
+    const root = await makeTempRoom("project-update-fields-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installNoTrafficApi();
+    const result = await runProject(configDir, cacheDir, [
+      "update", "demo-site", "--name", "Renamed", "--fields", "id,nmae",
+    ]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('field "nmae" is not a column');
+  });
+
+  test("a custom field --fields name is checked against the updated record", async () => {
+    const root = await makeTempRoom("project-update-custom-field-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    const api = installMockApi({
+      gets: { "/api/v3/projects/21": projectElement(21, "demo-site", "Demo Site") },
+      writes: [{
+        path: "/api/v3/projects/21", method: "PATCH", status: 200,
+        body: projectElement(21, "demo-site", "Renamed"),
+      }],
+    });
+    const result = await runProject(configDir, cacheDir, [
+      "update", "21", "--name", "Renamed", "--fields", "customField3",
+    ]);
+    expect(api.writes).toHaveLength(1);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      'project Demo Site (21) was updated; field "customField3" is not a column',
+    );
   });
 });
+
+// project copy (#103: OpenProject's copy endpoint): test/project-lifecycle.test.ts.
 
 describe("project star and unstar", () => {
   test("star resolves the project then POSTs favorite", async () => {

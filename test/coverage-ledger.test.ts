@@ -162,14 +162,14 @@ test("a DELETE with tier none passes when it states why it is exempt", async () 
   expect(result.problems).toEqual([]);
 });
 
-test("the committed ledger exempts the caller's own unstar and unwatch, and nothing else", async () => {
+test("the committed ledger exempts the caller's own unstar (both routes) and unwatch, and nothing else", async () => {
   const { entries } = validateLedger(await readFile("docs/api-coverage.yml", "utf8"));
 
   const exempt = entries
     .filter((entry) => entry.exempt !== undefined)
     .map((entry) => `${String(entry.operationId)}: ${String(entry.tier)}`);
 
-  expect(exempt).toEqual(["unfavorite_project: none", "remove_watcher: none"]);
+  expect(exempt).toEqual(["unfavorite_project: none", "remove_watcher: none", "unfavorite_workspace: none"]);
 });
 
 test("the check rejects an operationId listed twice", async () => {

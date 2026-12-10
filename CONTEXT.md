@@ -25,6 +25,22 @@ _Avoid_: project (for a portfolio), folder
 A kind of workspace that groups related projects toward a shared goal, managed with `op-cli program`. An Enterprise feature, and not a project, for the same reason as a portfolio.
 _Avoid_: project (for a program), initiative
 
+**Project status**:
+How a project is doing, one of six fixed codes: `on_track`, `at_risk`, `off_track`, `not_started`, `finished`, `discontinued`, with an optional explanation text. Set with `op-cli project update --status`; a project may have none.
+_Avoid_: health, state
+
+**Archived project**:
+A project made inactive: its members lose access until it is unarchived, and nothing in it is deleted. The API reports it as `active: false`.
+_Avoid_: closed, deleted
+
+**Project phase**:
+One stretch of a project's life cycle, made from a phase definition and active or not in that project. Read by id with `op-cli phase`; no endpoint lists a project's phases.
+_Avoid_: stage, milestone, gate (a gate is one end of a phase)
+
+**Phase definition**:
+The instance-wide template a project phase is made from: a name and its start and finish gates. Read with `op-cli phase-definition`.
+_Avoid_: stage, milestone, gate (a gate is one end of a phase)
+
 **Enterprise feature**:
 A capability OpenProject offers only with an active Enterprise token, on any paid plan. The CLI covers it and labels it "Enterprise only"; on a Community instance it is unavailable, not missing.
 _Avoid_: premium feature, paid feature, EE
@@ -127,8 +143,16 @@ The instance-wide working week days and non-working days (holidays) that schedul
 _Avoid_: calendar, working hours (one user's own working time)
 
 **Query**:
-A saved work package view stored on the instance: a name, filters, columns, sort order, and grouping, owned by a user, either public or private, and belonging to one project or to none (a global query). Addressed by id, by exact name, or as `default` (the unsaved default view of a project or of the instance); listed with `op-cli query list` and shown with `op-cli query get`. It describes a view; it does not hold work packages.
-_Avoid_: filter (one clause inside a query), report, view, saved search
+A saved definition of a work package list stored on the instance: a name, filters, columns, sort order, and grouping, owned by a user, either public or private, and belonging to one project or to none (a global query). Addressed by id, by exact name, or as `default` (the unsaved default list of a project or of the instance); listed with `op-cli query list` and shown with `op-cli query get`. It describes a list; it does not hold work packages.
+_Avoid_: filter (one clause inside a query), report, view (a published page built on a query, see View), saved search
+
+**View**:
+A saved query published as a work package page of one kind: a table, a team planner, or a calendar. Its name is the query's name, so several views may share one. Read with `op-cli view`; API v3 cannot delete one.
+_Avoid_: query (for the published page), perspective
+
+**Grid**:
+The widget layout of one web page: My page, a project overview, or a board. Read-only in this CLI (`op-cli grid`); addressed by id, since names are optional and not unique.
+_Avoid_: dashboard, board (for the grid record)
 
 **Dangerous command**:
 A command that deletes something, revokes access or changes another person's account, or changes many things at once. It writes nothing until the caller confirms it, either with `--yes` (narrow blast radius) or by naming the exact target with `--confirm` (wide blast radius).

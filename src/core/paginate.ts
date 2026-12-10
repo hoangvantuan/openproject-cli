@@ -86,7 +86,8 @@ function nextPath(collection: HalCollection, root: string | undefined): string |
       paging.set(key, value);
     }
   }
-  return `${root}?${paging.toString()}`;
+  // The root may carry its own query (`?of=12`, `?filters=…`).
+  return `${root}${root.includes("?") ? "&" : "?"}${paging.toString()}`;
 }
 
 /**

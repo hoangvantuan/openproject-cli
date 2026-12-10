@@ -81,6 +81,38 @@ function linksField(element: unknown): { links?: ProjectLinks } {
   return links === undefined ? {} : { links };
 }
 
+/**
+ * The kinds of workspace the projects collection also returns that are
+ * not projects (ADR-0005 amendment): `_type` "Portfolio" or "Program".
+ * An element without `_type` counts as a project.
+ */
+export const NON_PROJECT_TYPES: ReadonlyArray<string> = ["Portfolio", "Program"];
+
+/** "portfolio" or "program" for an element that is not a project; else undefined. */
+export function nonProjectKind(element: unknown): string | undefined {
+  const type = (element as { readonly _type?: unknown } | null | undefined)?._type;
+  return typeof type === "string" && NON_PROJECT_TYPES.includes(type)
+    ? type.toLowerCase()
+    : undefined;
+}
+
+/**
+ * The kind of any element of the projects collection, as list columns
+ * show it: "portfolio", "program", or "project" (also for no `_type`).
+ */
+export function workspaceKind(element: unknown): string {
+  return nonProjectKind(element) ?? "project";
+}
+
+/** "Demo (21)": how messages name a resolved project, after "project ". */
+export function projectLabel(hit: Pick<ProjectHit, "id" | "name">): string {
+  return `${hit.name} (${String(hit.id)})`;
+}
+
+/**
+ * A project-shaped element, or undefined when a field is missing. It does
+ * not check the kind: callers refuse portfolios and programs first.
+ */
 export function hitOf(element: unknown): ProjectHit | undefined {
   const candidate = element as {
     readonly id?: unknown;
@@ -132,17 +164,49 @@ export async function withMovedRetry<T>(
  * differs between instance versions; the collection endpoint does not.
  */
 export async function walkProjects(getPage: GetPage): Promise<Array<ProjectHit>> {
+  return (await walkWorkspaces(getPage)).hits;
+}
+
+/** A portfolio or program the projects collection returned. */
+interface OtherWorkspace {
+  readonly kind: string;
+  readonly id: unknown;
+  readonly identifier: unknown;
+  readonly name: unknown;
+}
+
+/** One walk of the projects collection: the projects, and what is not one. */
+async function walkWorkspaces(getPage: GetPage): Promise<{
+  hits: Array<ProjectHit>;
+  others: Array<OtherWorkspace>;
+}> {
   const hits: Array<ProjectHit> = [];
+  const others: Array<OtherWorkspace> = [];
   for await (const element of halElements<unknown>(
     getPage,
     withPageSize(PROJECTS_COLLECTION, DEFAULT_PAGE_SIZE),
   )) {
+    const kind = nonProjectKind(element);
+    if (kind !== undefined) {
+      const { id, identifier, name } = element as Record<string, unknown>;
+      others.push({ kind, id, identifier, name });
+      continue;
+    }
     const hit = hitOf(element);
     if (hit !== undefined) {
       hits.push(hit);
     }
   }
-  return hits;
+  return { hits, others };
+}
+
+/** The refusal of a reference that names a portfolio or program. */
+function notAProjectError(raw: string, kind: string): OpCliError {
+  return new OpCliError(
+    "USAGE_ERROR",
+    `"${raw}" is a ${kind}, not a project.`,
+    "portfolios and programs are not projects; name a project (op-cli project list shows them).",
+  );
 }
 
 function missingProjectError(raw: string, known: ReadonlyArray<string>): OpCliError {
@@ -167,7 +231,12 @@ export async function resolveProjectRef(
 ): Promise<ProjectHit> {
   if (isIdForm(raw)) {
     try {
-      const hit = hitOf(await getPage(`${PROJECTS_COLLECTION}/${raw}`));
+      const element = await getPage(`${PROJECTS_COLLECTION}/${raw}`);
+      const kind = nonProjectKind(element);
+      if (kind !== undefined) {
+        throw notAProjectError(raw, kind);
+      }
+      const hit = hitOf(element);
       if (hit !== undefined) {
         return hit;
       }
@@ -190,11 +259,15 @@ export async function resolveProjectRef(
       throw error;
     }
   }
-  const all = await walkProjects(getPage);
+  const { hits: all, others } = await walkWorkspaces(getPage);
   const matches = all.filter((hit) => hit.identifier === raw || hit.name === raw);
   const distinct = [...new Map(matches.map((hit) => [hit.id, hit])).values()];
   if (distinct.length === 1) {
     return distinct[0] as ProjectHit;
+  }
+  const other = others.find((entry) => entry.identifier === raw || entry.name === raw);
+  if (distinct.length === 0 && other !== undefined) {
+    throw notAProjectError(raw, other.kind);
   }
   if (distinct.length > 1) {
     const listed = distinct.map((hit) => `${String(hit.id)} (${hit.name})`).join(", ");

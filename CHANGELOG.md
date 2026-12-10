@@ -11,6 +11,64 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `project update` sets the project status: `--status` takes `on_track`,
+  `at_risk`, `off_track`, `not_started`, `finished`, or `discontinued`
+  (`none` clears it), and `--status-explanation` the text that explains it.
+
+<!-- #103 -->
+- `project archive <project> --confirm <project>` archives a project: its
+  members lose access until `project unarchive <project>` restores it, and
+  nothing is deleted. Archive is a dangerous command (`--confirm`); its
+  refusal says how many members and subprojects lose access (#103).
+- `project assignees <project>` lists who a work package in the project may
+  be assigned to; `project available-parents [--project <p>] [--search
+  <text>]` lists the projects that may become a project's parent,
+  portfolios and programs included, marked by TYPE (`project`,
+  `portfolio`, or `program`, as in `query available-projects`) (#103).
+- `phase get <id>` shows one project phase; `phase-definition list|get`
+  reads the instance's phase definitions (by id or exact name) (#103).
+<!-- #104 -->
+- `query filters` lists the filters a query can use in the project in
+  context (or `--global`), with the operators each takes; `query filter-get
+  <filter>` shows one with its name and the value type of each operator.
+- `query column-get`, `query operator-get`, and `query sort-by-get
+  <column[:asc|desc]>` show one column, operator, or sort order by id.
+- `query available-projects` lists the projects and portfolios a query can
+  belong to. There is no `query columns` listing: no read of the API
+  returns the allowed columns or sort orders.
+<!-- #105 -->
+- `view list|get|create`: list the views you can see (`--project`,
+  `--global`, `--type`), show one by id or exact name, and publish a saved
+  query as a table, team planner (Enterprise only), or calendar view.
+  API v3 has no view update or delete; deleting the query removes its views.
+- `grid list|get`: the widget layouts of My page (`--my-page`), project
+  overviews (`--project`) and boards (`--project --boards`), read-only.
+
+### Changed
+
+- **Breaking:** `project copy` now uses OpenProject's copy: it copies
+  members, versions, work packages, wiki and the other parts in the
+  background and prints that the copy was accepted (`project get
+  <identifier>` finds it once done), instead of creating an empty project
+  with the source's description, visibility, and parent. The copy keeps
+  the source's parent where you may add subprojects to it. `--only
+  <parts>` copies only the named parts; `--notify` emails the copied
+  members (default: no email) (#103).
+
+### Fixed
+
+- A portfolio or program no longer resolves as a project: `--project`,
+  `project get` and every other project reference refuse it with a usage
+  error, and `project list` leaves portfolios and programs out and says on
+  stderr how many it left out.
+- `project update`, `time update`, and `version update` refuse an unknown
+  `--fields` name before sending anything; before, the change was written
+  first and only the output failed.
+- The project `status` in JSON records carries its code as the id
+  (`{"id": "at_risk", "name": "At risk"}`); before, the id was `null`.
+
 ## [0.9.0] - 2026-12-10
 
 Wave W3 of the full API coverage plan (#77): users, groups, and access. New
