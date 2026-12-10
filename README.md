@@ -71,6 +71,8 @@ op-cli version list --project web     # versions; also get, create, update, dele
 op-cli category list --project web    # read-only; `category get <id>`
 op-cli group update Developers --add-member alice --yes   # groups (admin); also list, get, create, delete --confirm
 op-cli sprint list --project web      # sprints the project defines; `sprint get <id>` shows one
+op-cli user list --status locked       # admin: users; also get, create (invites), update, lock, unlock, delete
+op-cli user preferences-update --time-zone Europe/Paris   # your own settings; `user preferences` shows them
 op-cli schedule days --from 2026-12-01 --to 2026-12-31 --non-working   # instance-wide work schedule, read-only; also week, non-working --year 2026
 op-cli doctor            # diagnose connectivity, credentials, versions
 op-cli update            # self-update; prints the right command for Volta/Homebrew
@@ -111,6 +113,12 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   change someone else saves in between is lost. A change that is already
   true writes nothing. `group delete` is accepted by OpenProject and
   finished in the background.
+- **User accounts are admin territory.** `user create` invites by email
+  by default; `--password-stdin` instead creates an active account from a
+  password read on stdin, never from a flag. Create never grants admin:
+  `user update --admin` does, behind `--confirm`. A user is `me`, an id,
+  an exact login, or an exact name. `user delete` is answered as accepted:
+  OpenProject removes the account in the background.
 - **Workspace is another word for project.** OpenProject 17 renamed projects
   to workspaces in its API. `--workspace` is accepted wherever `--project` is
   (both may name the same project; different projects are refused), and
@@ -127,10 +135,12 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
 - **Dangerous commands write nothing without confirmation.** `wp delete`,
   `time delete`, `query delete`, `wp unrelate`, `attachment delete`,
   `project member remove`, `reminder delete`, `version delete`,
-  `wp file-link-delete`, `group update`, and `wp unwatch --user` naming
-  another user need `--yes`; `group delete`, like `project delete`,
-  needs `--confirm` followed by the target's exact id or name (a project's
-  identifier too), so a wrong id fails instead of deleting the wrong record. Without the flag the command prints what it would remove
+  `user unlock`, `wp file-link-delete`, `group update`, and
+  `wp unwatch --user` naming another user need `--yes`; `group delete`,
+  `project delete`, `user delete`, `user lock`, and `user update` need
+  `--confirm` followed by the target's exact id or name (a project's
+  identifier, a user's login), so a wrong id fails instead of changing the
+  wrong record. Without the flag the command prints what it would remove
   and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.
 - **JSON records follow the API, `--fields` narrows them.** `--json` emits
   the flattened OpenProject record, so an instance's own custom fields show

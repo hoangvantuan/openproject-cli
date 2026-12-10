@@ -763,15 +763,15 @@ operations:
     method: GET
     path: "/api/v3/my_preferences"
     tag: "User preferences"
-    state: planned
-    issue: 98
+    state: command
+    command: "user preferences"
     tier: none
   - operationId: update_my_preferences
     method: PATCH
     path: "/api/v3/my_preferences"
     tag: "User preferences"
-    state: planned
-    issue: 98
+    state: command
+    command: "user preferences-update"
     tier: none
   - operationId: list_news
     method: GET
@@ -1858,64 +1858,64 @@ operations:
     method: GET
     path: "/api/v3/users"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user list"
     tier: none
   - operationId: create_user
     method: POST
     path: "/api/v3/users"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user create"
     tier: none
   - operationId: get_user_schema
     method: GET
     path: "/api/v3/users/schema"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: excluded
+    reason: "schema resource; plumbing that resolves nothing. Writable fields are reported by the matching write's 422 and, for work packages, by wp schema"
     tier: none
   - operationId: delete_user
     method: DELETE
     path: "/api/v3/users/{id}"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user delete"
     tier: confirm
   - operationId: get_user
     method: GET
     path: "/api/v3/users/{id}"
     tag: "Users"
     state: command
-    command: "auth status"
+    command: "user get"
     tier: none
   - operationId: update_user
     method: PATCH
     path: "/api/v3/users/{id}"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user update"
     tier: confirm
   - operationId: validate_user_update_form
     method: POST
     path: "/api/v3/users/{id}/form"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. The CLI validates locally and lets the write itself report errors (422)"
     tier: none
   - operationId: unlock_user
     method: DELETE
     path: "/api/v3/users/{id}/lock"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user unlock"
     tier: yes
   - operationId: lock_user
     method: POST
     path: "/api/v3/users/{id}/lock"
     tag: "Users"
-    state: planned
-    issue: 98
+    state: command
+    command: "user lock"
     tier: confirm
   - operationId: list_user_non_working_times
     method: GET

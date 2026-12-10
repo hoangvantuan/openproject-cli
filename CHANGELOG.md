@@ -19,6 +19,16 @@ After upgrading, refresh any separately installed copy of the companion skill
   removed members and how many projects they lose the group's roles in.
   `group delete` needs `--confirm` with the group's id or name and reports
   the deletion as accepted, since OpenProject finishes it in the background.
+- `user list|get|create|update|lock|unlock|delete` manage the instance's
+  user accounts (admin or the manage users permission, #98). A user is `me`,
+  an id, an exact login, or an exact name. `user create` invites by email;
+  `--password-stdin` creates an active account instead, and create never
+  grants admin. `user update`, `user lock`, and `user delete` need
+  `--confirm` with the user's id, login, or name; `user unlock` needs
+  `--yes`.
+- `user preferences` shows your own preferences, and `user
+  preferences-update` changes your time zone, date and time formats, or
+  pop-up behaviour (#98).
 
 ### Fixed
 
