@@ -22,7 +22,7 @@ import {
   GROUPS_COLLECTION,
   USERS_COLLECTION,
   resolveGroupRef,
-  resolveUserRef,
+  resolveUserRefs,
   type GetPage,
   type PrincipalHit,
 } from "../context/principals.js";
@@ -203,8 +203,10 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
     const read = await readGroup(getPage, reference);
     const current = membersOf(flattenHalRecord(read.body));
     const currentIds = new Set(current.map((member) => member.id));
-    const adding = await resolveMembers(getPage, options.addMember);
-    const removing = await resolveMembers(getPage, options.removeMember);
+    // One walk resolves both lists.
+    const resolved = await resolveUserRefs(getPage, [...options.addMember, ...options.removeMember]);
+    const adding = distinctHits(resolved.slice(0, options.addMember.length));
+    const removing = distinctHits(resolved.slice(options.addMember.length));
     // Two spellings of one user ("bob", "24") are caught once resolved.
     refuseAddAndRemove(
       adding.map((hit) => String(hit.id)),
@@ -343,11 +345,18 @@ function readGroupName(raw: string, flag: string): string {
   return raw.trim();
 }
 
-/** Users by reference, resolved before any write; a user named twice counts once. */
+/**
+ * Users by reference, resolved before any write with one principals walk
+ * for every name; a user named twice counts once.
+ */
 async function resolveMembers(getPage: GetPage, raws: ReadonlyArray<string>): Promise<Array<PrincipalHit>> {
+  return distinctHits(await resolveUserRefs(getPage, raws));
+}
+
+/** The hits in order, each user once. */
+function distinctHits(resolved: ReadonlyArray<PrincipalHit>): Array<PrincipalHit> {
   const hits: Array<PrincipalHit> = [];
-  for (const raw of raws) {
-    const hit = await resolveUserRef(getPage, raw);
+  for (const hit of resolved) {
     if (!hits.some((known) => known.id === hit.id)) {
       hits.push(hit);
     }

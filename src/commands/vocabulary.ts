@@ -472,7 +472,7 @@ function registerHelpTextGroup(
         }
       }
       return entries;
-    });
+    }, "pass the exact attribute or caption (case counts), or the id; op-cli help-text list shows them.");
     const id = await resolveName(raw, source);
     helpers.renderRecord(runtime, options, flattenHalRecord(byId.get(id)));
   });
@@ -578,7 +578,7 @@ function registerLabelGroup(
         }
       }
       return entries;
-    });
+    }, "pass the exact name (case counts) or the id; op-cli label list shows them.");
     const id = await resolveName(raw, source);
     helpers.renderRecord(runtime, options, flattenHalRecord(byId.get(id)));
   });

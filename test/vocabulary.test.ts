@@ -609,6 +609,8 @@ describe("help-text", () => {
     const result = await op(["help-text", "get", "Verifer"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('help text "Verifer" not found. Valid values, closest first: Verifier');
+    expect(result.stderr).toContain("op-cli help-text list");
+    expect(result.stderr).not.toContain("meta refresh");
   });
 });
 
@@ -707,6 +709,8 @@ describe("label", () => {
     const result = await op(["label", "get", "bug"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('label "bug" not found. Valid values, closest first: Bug.');
+    expect(result.stderr).toContain("op-cli label list");
+    expect(result.stderr).not.toContain("meta refresh");
   });
 
   test("an unknown label id is NOT_FOUND naming the label", async () => {

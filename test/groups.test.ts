@@ -223,6 +223,9 @@ describe("group get", () => {
     const result = await op(["group", "get", "Alice Example"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('group "Alice Example" not found');
+    // Groups are read live, not stored metadata: no "meta refresh" advice.
+    expect(result.stderr).toContain("op-cli group list");
+    expect(result.stderr).not.toContain("meta refresh");
   });
 });
 
@@ -258,6 +261,21 @@ describe("group create", () => {
       _links: { members: [{ href: "/api/v3/users/15" }, { href: "/api/v3/users/24" }] },
     });
     expect((JSON.parse(result.stdout) as { id: number }).id).toBe(40);
+  });
+
+  test("several members by name or login cost one principals walk", async () => {
+    const calls = installApi([
+      { path: PRINCIPALS_PAGE, body: PRINCIPALS },
+      { method: "POST", path: "/api/v3/groups", status: 201, body: GROUP_40_CREATED },
+    ]);
+    const result = await op(["group", "create", "Reviewers", "--member", "alice", "--member", "Bob Example"]);
+    expect(result.exitCode).toBe(0);
+    expect(calls.filter((call) => call.path === PRINCIPALS_PAGE)).toHaveLength(1);
+    const post = calls.find((call) => call.method === "POST");
+    expect(JSON.parse(post?.body ?? "")).toEqual({
+      name: "Reviewers",
+      _links: { members: [{ href: "/api/v3/users/15" }, { href: "/api/v3/users/24" }] },
+    });
   });
 
   test("without members it sends only the name", async () => {

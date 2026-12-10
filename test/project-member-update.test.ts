@@ -245,6 +245,8 @@ describe("project member update", () => {
     const result = await op(["project", "member", "update", "12", "me", "Ghost", "--yes"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("Ghost");
+    expect(result.stderr).toContain("op-cli role list");
+    expect(result.stderr).not.toContain("meta refresh");
     expect(writes).toEqual([]);
   });
 
