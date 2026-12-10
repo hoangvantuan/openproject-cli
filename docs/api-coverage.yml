@@ -2408,7 +2408,8 @@ operations:
     tag: "Workspaces"
     state: planned
     issue: 103
-    tier: yes
+    tier: none
+    exempt: "undoes only the caller's own star; project star restores it"
   - operationId: favorite_workspace
     method: POST
     path: "/api/v3/workspaces/{id}/favorite"

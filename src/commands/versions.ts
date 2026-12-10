@@ -1,5 +1,12 @@
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { emitRows, rowViewOf, withRecordOptions, type CollectionColumn } from "../core/define.js";
+import {
+  CUSTOM_FIELD_NAME,
+  emitRows,
+  requireKnownFields,
+  rowViewOf,
+  withRecordOptions,
+  type CollectionColumn,
+} from "../core/define.js";
 import {
   OpCliError,
   UNKNOWN_OUTCOME,
@@ -28,6 +35,12 @@ import type { GroupRegistrar } from "./wp.js";
 export const VERSIONS_COLLECTION = "/api/v3/versions";
 const AVAILABLE_PROJECTS = `${VERSIONS_COLLECTION}/available_projects`;
 const VERSION_STATUSES = ["open", "locked", "closed"] as const;
+
+/** The fields of a flat version record (live get_version), besides custom fields. */
+const VERSION_FIELDS: ReadonlyArray<string> = [
+  "id", "name", "description", "startDate", "endDate", "status", "sharing",
+  "createdAt", "updatedAt", "definingProject",
+];
 const VERSION_SHARINGS = ["none", "descendants", "hierarchy", "tree", "system"] as const;
 
 /** One table for every version listing, `project versions` included. */
@@ -316,6 +329,9 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
           "pass --name, --description, --status, --sharing, --start, or --end.",
         );
       }
+      // Refused before the PATCH; a custom field name is checked against
+      // the returned record, with the done prefix.
+      requireKnownFields(options.fields, VERSION_FIELDS, CUSTOM_FIELD_NAME);
       const { profile } = await helpers.openConnection(runtime, options);
       // Versions carry no lockVersion: a plain PATCH of the given fields.
       const body = await writeOnce(

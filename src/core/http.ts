@@ -370,6 +370,35 @@ export async function apiGetLocation(
   return new URL(location, `${instanceUrl}${path}`).toString();
 }
 
+/** A write answered with a redirect: the raw response plus where it points. */
+export interface LocatedWriteResponse extends RawWriteResponse {
+  /** The absolute URL of a 3xx `Location`; absent on any other answer. */
+  readonly location?: string;
+}
+
+/**
+ * A POST whose success is a redirect to the started work (`project copy`
+ * answers 302 to a job status). The redirect is never followed, and like
+ * every write the POST is never retried. The response stays unmapped, as
+ * with apiPostRaw: the caller maps a status without `location` (writeOnce
+ * or its own wording), so a 2xx without a redirect is the caller's call.
+ */
+export async function apiPostLocation(
+  instanceUrl: string,
+  apiKey: string,
+  path: string,
+  body: unknown,
+): Promise<LocatedWriteResponse> {
+  const response = await request(instanceUrl, apiKey, path, "POST", body, undefined, "manual");
+  const location = response.headers.get("location");
+  const redirected = response.status >= 300 && response.status < 400 && location !== null;
+  return {
+    status: response.status,
+    body: await bodyOf(response),
+    ...(redirected ? { location: new URL(location, `${instanceUrl}${path}`).toString() } : {}),
+  };
+}
+
 /** A multipart/form-data POST; like every write it is never retried. */
 export async function apiPostMultipartRaw(
   instanceUrl: string,

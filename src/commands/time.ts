@@ -4,6 +4,7 @@ import {
   emitRows,
   PAGED_JSON_HELP,
   PROJECT_UNUSED_HELP,
+  requireKnownFields,
   rowViewOf,
   type CollectionColumn,
 } from "../core/define.js";
@@ -871,6 +872,9 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
           "pass --hours, --activity, --comment, or --spent-on.",
         );
       }
+      // The record shape is fixed, so a bad --fields name is refused
+      // before the PATCH, not after it landed.
+      requireKnownFields(options.fields, Object.keys(timeEntryRecord({})));
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),

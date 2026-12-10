@@ -146,6 +146,15 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   (both may name the same project; different projects are refused), and
   `op-cli workspace <subcommand>` is `op-cli project <subcommand>`. Output
   keeps saying project.
+- **Portfolios and programs are not projects.** OpenProject lists them
+  among the projects; `project list` leaves them out and says on stderr how
+  many, and naming one where a project is expected exits 1 with
+  `[USAGE_ERROR]`. `project update --status` sets the project status
+  (`on_track`, `at_risk`, `off_track`, `not_started`, `finished`,
+  `discontinued`, or `none`), `--status-explanation` its explanation.
+<!-- #103 -->
+<!-- #104 -->
+<!-- #105 -->
 - **Finding things needs no id.** `wp list --search <text>` matches
   subjects server-side, `--created-after` / `--updated-after` bound by
   date, `--due-before` / `--due-after` / `--overdue` bound by due date

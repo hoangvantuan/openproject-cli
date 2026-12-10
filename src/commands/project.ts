@@ -8,8 +8,10 @@ import { plural } from "../core/plural.js";
 import { BACKLOGS, requireFeature, type Feature } from "../core/feature.js";
 import { filtersQuery, type WpFilter } from "../core/filters.js";
 import {
+  CUSTOM_FIELD_NAME,
   emitRows,
   PAGED_JSON_HELP,
+  requireKnownFields,
   type CollectionColumn,
   type CollectionRuntime,
 } from "../core/define.js";
@@ -45,6 +47,8 @@ import { forgetProjectVocabulary, sprintStatusKey, type HalElement } from "../co
 import type { RunEnvironment } from "../run.js";
 import { CATEGORY_COLUMNS, projectCategoriesPath } from "./categories.js";
 import { registerMemberCommands } from "./members.js";
+import { registerProjectLifecycle } from "./project-lifecycle.js";
+import { registerProjectLookups } from "./project-lookups.js";
 import {
   postVersion,
   projectVersionsPath,
@@ -53,6 +57,7 @@ import {
   versionCreatePayload,
 } from "./versions.js";
 import {
+  nonProjectKind,
   PROJECTS_COLLECTION,
   resolveProjectRef,
   type ProjectHit,
@@ -352,6 +357,73 @@ const MEMBER_HELPERS: MemberHelpers = {
   connect, renderRecord, projectWrite, findMembershipId, membershipChanged,
 };
 
+/**
+ * What the W4 project modules (project-lifecycle.ts, project-lookups.ts)
+ * reuse from this file, so they add verbs without editing it.
+ */
+export interface ProjectHelpers {
+  /** JSON mode first, then the profile and page getter behind the flags. */
+  readonly connect: typeof connect;
+  /** FIELD/VALUE table or picked JSON, with --fields checked against the record. */
+  readonly renderRecord: typeof renderRecord;
+  /** A write whose unknown outcome exits 6 instead of inviting a repeat. */
+  readonly projectWrite: typeof projectWrite;
+  /** The --identifier a create or copy needs; USAGE_ERROR when missing. */
+  readonly requireIdentifier: typeof requireIdentifier;
+}
+
+const PROJECT_HELPERS: ProjectHelpers = {
+  connect, renderRecord, projectWrite, requireIdentifier,
+};
+
+/**
+ * A module that adds verbs under `op-cli project` (and its `workspace`
+ * alias). Registrars run after `member` and before `delete`, in order.
+ */
+export type ProjectRegistrar = (
+  project: Command,
+  runtime: ProjectRuntime,
+  helpers: ProjectHelpers,
+) => void;
+
+/** The six project status codes (`/api/v3/project_statuses/{code}`), plus "none" to clear. */
+const PROJECT_STATUSES = [
+  "on_track", "at_risk", "off_track", "not_started", "finished", "discontinued",
+] as const;
+
+/** --status of project update: a status code, or "none" to clear the status. */
+function projectStatusLink(raw: string): { href: string | null } {
+  if (raw === "none") {
+    return { href: null };
+  }
+  if (!(PROJECT_STATUSES as ReadonlyArray<string>).includes(raw)) {
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `--status "${raw}" is not a project status.`,
+      `pass one of ${PROJECT_STATUSES.join(", ")}, or none to clear the status.`,
+    );
+  }
+  return { href: `/api/v3/project_statuses/${raw}` };
+}
+
+/**
+ * The fields of a flat project record (live get_project 2026-12-10;
+ * spec ProjectModel), besides custom fields: --fields of project update
+ * is checked against them before any request.
+ */
+const PROJECT_FIELDS: ReadonlyArray<string> = [
+  "id", "identifier", "name", "active", "public", "description", "createdAt",
+  "updatedAt", "statusExplanation", "favorited", "status", "parent",
+  "ancestors", "storages",
+];
+
+/** "1 portfolio" / "2 portfolios and 1 program", for the list notice. */
+function describeDropped(dropped: ReadonlyMap<string, number>): string {
+  return [...dropped]
+    .map(([kind, count]) => plural(count, kind, `${kind}s`))
+    .join(" and ");
+}
+
 export function registerProjectCommands(
   project: Command,
   runtime: ProjectRuntime,
@@ -439,22 +511,46 @@ export function registerProjectCommands(
         options.all === true ? await allPageSize(getPage) : limit,
       );
 
+      // The collection also returns portfolios and programs, which are
+      // not projects (ADR-0005 amendment): they are dropped and counted.
+      const dropped = new Map<string, number>();
+      const isProject = (element: unknown): boolean => {
+        const kind = nonProjectKind(element);
+        if (kind !== undefined) {
+          dropped.set(kind, (dropped.get(kind) ?? 0) + 1);
+        }
+        return kind === undefined;
+      };
+      const noticeDropped = (): void => {
+        if (dropped.size > 0) {
+          runtime.writeErr(
+            `${describeDropped(dropped)} not listed: portfolios and programs are not projects.\n`,
+          );
+        }
+      };
+
       if (options.all === true) {
         if (options.json === true) {
           for await (const element of halElements<unknown>(getPage, startPath)) {
-            runtime.write(`${JSON.stringify(flattenHalRecord(element))}\n`);
+            if (isProject(element)) {
+              runtime.write(`${JSON.stringify(flattenHalRecord(element))}\n`);
+            }
           }
+          noticeDropped();
           return;
         }
         const rows: Array<Record<string, unknown>> = [];
         for await (const element of halElements<unknown>(getPage, startPath)) {
-          rows.push(flattenHalRecord(element));
+          if (isProject(element)) {
+            rows.push(flattenHalRecord(element));
+          }
         }
         runtime.write(renderTable(
           LIST_COLUMNS.map((column) => column.title),
           rows.map((row) =>
             LIST_COLUMNS.map((column) => formatCell(row[column.field]))),
         ));
+        noticeDropped();
         return;
       }
 
@@ -463,15 +559,19 @@ export function registerProjectCommands(
         _embedded?: { elements?: readonly unknown[] };
       };
       const elements = page._embedded?.elements ?? [];
-      const records = elements.map((element) => flattenHalRecord(element));
+      const records = elements.filter(isProject).map((element) => flattenHalRecord(element));
       emitRows(
         { write: runtime.write, writeErr: runtime.writeErr },
         LIST_COLUMNS,
         records,
         { json: options.json },
       );
-      const total = typeof page.total === "number" ? page.total : elements.length;
-      if (total > elements.length) {
+      noticeDropped();
+      // The server total counts portfolios too; only those this page
+      // showed can be subtracted without walking every page.
+      const total = (typeof page.total === "number" ? page.total : elements.length)
+        - (elements.length - records.length);
+      if (total > records.length) {
         runtime.writeErr(
           `Showing ${records.length} of ${String(total)} projects. `
             + "Pass --all to fetch every result.\n",
@@ -556,6 +656,11 @@ export function registerProjectCommands(
     .option("--name <text>", "new display name")
     .option("--description <text>", "new markdown description")
     .option("--public <bool>", "true or false: accessibility for everybody")
+    .option(
+      "--status <code>",
+      `project status: ${PROJECT_STATUSES.join(", ")}, or none to clear it`,
+    )
+    .option("--status-explanation <text>", 'markdown text explaining the status; "" clears it')
     .option("--json", "emit a flat JSON record")
     .option("--fields <list>", "comma-separated fields to show")
     .option("--profile <name>", "use this profile for this command only")
@@ -564,22 +669,31 @@ export function registerProjectCommands(
       name?: string;
       description?: string;
       public?: string;
+      status?: string;
+      statusExplanation?: string;
     } & ScopeOptions) => {
+      runtime.setJsonMode(options.json === true);
       const isPublic = optionalBooleanFlag(
         options.public !== undefined,
         options.public,
         "public",
       );
+      const status = options.status === undefined ? undefined : projectStatusLink(options.status);
       const touchesSomething = options.name !== undefined
         || options.description !== undefined
-        || isPublic !== undefined;
+        || isPublic !== undefined
+        || status !== undefined
+        || options.statusExplanation !== undefined;
       if (!touchesSomething) {
         throw new OpCliError(
           "USAGE_ERROR",
           "project update needs at least one value to change.",
-          "pass --name, --description, or --public true|false.",
+          "pass --name, --description, --public true|false, --status, or --status-explanation.",
         );
       }
+      // Refused before any traffic; a custom field name is checked
+      // against the returned record, with the done prefix.
+      requireKnownFields(options.fields, PROJECT_FIELDS, CUSTOM_FIELD_NAME);
       const { getPage } = await connect(runtime, options);
       const profile = await runtime.resolve({
         profile: options.profile,
@@ -596,6 +710,12 @@ export function registerProjectCommands(
       if (isPublic !== undefined) {
         payload.public = isPublic;
       }
+      if (options.statusExplanation !== undefined) {
+        payload.statusExplanation = toFormattable(options.statusExplanation);
+      }
+      if (status !== undefined) {
+        payload._links = { status };
+      }
       const body = await projectWrite(
         () => apiPatchRaw(
           profile.instanceUrl,
@@ -605,55 +725,12 @@ export function registerProjectCommands(
         ),
         "update",
       );
-      renderRecord(runtime, options, flattenHalRecord(body));
-    });
-
-  // ---------------------------------------------------------------------------
-  // project copy
-
-  project
-    .command("copy")
-    .description(
-      "Create a new project carrying the source's description, visibility, and parent",
-    )
-    .argument("<reference>", "source project, by id, identifier, or name")
-    .argument("<name>", "display name of the copy")
-    .option("--identifier <value>", "machine-readable identifier of the copy")
-    .option("--json", "emit a flat JSON record")
-    .option("--fields <list>", "comma-separated fields to show")
-    .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, name: string, options: {
-      identifier?: string;
-    } & ScopeOptions) => {
-      const identifier = requireIdentifier(options, "copy");
-      const { getPage } = await connect(runtime, options);
-      const profile = await runtime.resolve({
-        profile: options.profile,
-        project: parseProjectOverride(options.project),
-      });
-      const hit = await resolveProjectRef(getPage, reference);
-      const source = (await getPage(
-        `${PROJECTS_COLLECTION}/${String(hit.id)}`,
-      )) as Record<string, unknown>;
-      const payload: Record<string, unknown> = { name, identifier };
-      for (const attribute of ["description", "public", "active"] as const) {
-        if (source[attribute] !== undefined) {
-          payload[attribute] = source[attribute];
-        }
-      }
-      const sourceLinks = source._links as
-        | Record<string, { href?: string }>
-        | undefined;
-      const parentHref = sourceLinks?.parent?.href;
-      if (parentHref !== undefined) {
-        payload._links = { parent: { href: parentHref } };
-      }
-      const body = await projectWrite(
-        () => apiPostRaw(profile.instanceUrl, profile.apiKey, PROJECTS_COLLECTION, payload),
-        "copy",
+      renderRecord(
+        runtime,
+        options,
+        flattenHalRecord(body),
+        `project ${hit.name} (${String(hit.id)}) was updated`,
       );
-      renderRecord(runtime, options, flattenHalRecord(body));
     });
 
   // ---------------------------------------------------------------------------
@@ -959,6 +1036,17 @@ export function registerProjectCommands(
 
   // #100 adds project member get|update|available-projects in members.ts.
   registerMemberCommands(member, runtime, MEMBER_HELPERS);
+
+  // W4 (#103) adds its project verbs here, after member and before delete.
+  // Listed here, not at module level: the modules may import this one,
+  // so their exports may not exist yet while it loads.
+  const registrars: ReadonlyArray<ProjectRegistrar> = [
+    registerProjectLifecycle, // #103 project copy|archive|unarchive
+    registerProjectLookups, // #103 project assignees|available-parents
+  ];
+  for (const register of registrars) {
+    register(project, runtime, PROJECT_HELPERS);
+  }
 
   // ---------------------------------------------------------------------------
   // project delete

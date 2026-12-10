@@ -257,14 +257,25 @@ export interface CollectionRuntime {
 }
 
 /**
+ * The flat name of a custom field value on a record (`customField12`),
+ * the API's own pattern for them (spec `CustomFieldProperties`).
+ */
+export const CUSTOM_FIELD_NAME = /^customField\d+$/;
+
+/**
  * --fields checked against the fields a row or record is known to carry,
  * so a typo is refused before any traffic: the requested names in order,
  * each once, or undefined without --fields. An `update` whose record
  * shape is known up front calls it before its first request.
+ *
+ * `open` admits names the record may carry beyond `known`, such as the
+ * instance's custom fields (CUSTOM_FIELD_NAME): they pass here, and the
+ * caller checks them against the returned record with a `done` prefix.
  */
 export function requireKnownFields(
   fields: unknown,
   known: ReadonlyArray<string>,
+  open?: RegExp,
 ): ReadonlyArray<string> | undefined {
   if (typeof fields !== "string") {
     return undefined;
@@ -274,7 +285,7 @@ export function requireKnownFields(
       fields.split(",").map((name) => name.trim()).filter((name) => name !== ""),
     ),
   ];
-  const missing = requested.find((name) => !known.includes(name));
+  const missing = requested.find((name) => !known.includes(name) && open?.test(name) !== true);
   if (missing !== undefined) {
     throw new OpCliError(
       "USAGE_ERROR",
