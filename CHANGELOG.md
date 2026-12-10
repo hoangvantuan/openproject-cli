@@ -39,6 +39,12 @@ After upgrading, refresh any separately installed copy of the companion skill
   many work packages use the version; OpenProject refuses to delete one in
   use (#88).
 - `category list|get`: read-only, because API v3 has no category writes (#88).
+- File links: `wp file-links <id> [--storage <name-or-id>]` lists the files a
+  work package links in external file storages, `wp file-link-get <id>` shows
+  one, `wp file-link-url <id> [--location|--download]` prints the storage URL
+  without following it, and `wp file-link-delete <id>` removes the link (not
+  the file) with `--yes`. A project without the File storages module exits 9
+  with `FEATURE_UNAVAILABLE` (#86).
 
 ### Changed
 - `project versions`, `project categories`, and `project version create`
