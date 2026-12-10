@@ -137,8 +137,8 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `project member remove`, `reminder delete`, `version delete`,
   `user unlock`, `wp file-link-delete`, `group update`, and
   `wp unwatch --user` naming another user need `--yes`; `group delete`,
-  `project delete`, `user delete`, `user lock`, and `user update` need
-  `--confirm` followed by the target's exact id or name (a project's
+  `project delete`, `user delete`, `user lock`, and `user update`
+  needs `--confirm` followed by the target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the
   wrong record. Without the flag the command prints what it would remove
   and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.
