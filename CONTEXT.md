@@ -18,11 +18,11 @@ _Also accepted_: workspace
 _Avoid_: workspace in prose, docs, and error messages (it is an accepted input, not a second concept)
 
 **Portfolio**:
-A kind of workspace that groups projects and programs for oversight, managed with `op-cli portfolio`. An Enterprise feature. Not a project: `--project` never resolves to one, even though the API lists portfolios beside projects under workspaces.
+A kind of workspace that groups projects and programs for oversight, managed with `op-cli portfolio`. An Enterprise feature. Not a project: `--project` never resolves to one, even though the API lists portfolios beside projects under workspaces. API v3 cannot create one; it is created in the web UI.
 _Avoid_: project (for a portfolio), folder
 
 **Program**:
-A kind of workspace that groups related projects toward a shared goal, managed with `op-cli program`. An Enterprise feature, and not a project, for the same reason as a portfolio.
+A kind of workspace that groups related projects toward a shared goal, managed with `op-cli program`. An Enterprise feature, and not a project, for the same reason as a portfolio. API v3 cannot create one; it is created in the web UI.
 _Avoid_: project (for a program), initiative
 
 **Project status**:
@@ -83,8 +83,12 @@ A reference to a project member (user or group) written inline as `@{<name|id|me
 _Avoid_: tag, ping
 
 **Principal**:
-Anything that can hold a membership: a user, a group, or a placeholder user. Where an argument says "principal", any of the three is accepted, by exact name or id (`me` for the caller).
+Anything that can hold a membership: a user, a group, or a placeholder user. Where an argument says "principal", any of the three is accepted, by exact name or id (`me` for the caller). Placeholder users are managed with `op-cli placeholder-user`.
 _Avoid_: member (for someone who is not one), account
+
+**Placeholder user**:
+A named stand-in principal for a person not yet known: it holds memberships and work package assignments but has no login. Managed with `op-cli placeholder-user`. An Enterprise feature.
+_Avoid_: dummy user, virtual user, placeholder on its own in prose
 
 **User**:
 A person's login on the instance, with a login name, a status (active, locked, invited, registered), and an admin flag; addressed as `me`, by id, exact login, or exact name. Managed with `op-cli user`; changing, locking, or deleting another person's user is a dangerous command.
@@ -105,6 +109,10 @@ _Avoid_: permission (one right inside a role), title
 **Action**:
 One permission-checked operation the API names `<resource>/<verb>`, e.g. `work_packages/create`. Listed with `op-cli action`.
 _Avoid_: permission, verb
+
+**Custom action**:
+An admin-defined set of changes applied to one work package in one step (for example, set the status and the assignee), offered on the work packages that meet its conditions. Listed with `op-cli wp custom-actions` and run with `op-cli wp custom-action-run`. An Enterprise feature.
+_Avoid_: action on its own (see Action), macro, workflow
 
 **Capability**:
 That one principal may perform one action in one context (a project or the whole instance), as granted by its roles. Listed with `op-cli capability`.
@@ -150,9 +158,21 @@ _Avoid_: filter (one clause inside a query), report, view (a published page buil
 A saved query published as a work package page of one kind: a table, a team planner, or a calendar. Its name is the query's name, so several views may share one. Read with `op-cli view`; API v3 cannot delete one.
 _Avoid_: query (for the published page), perspective
 
+**Baseline**:
+The earlier moment `--baseline` compares work packages with: which work packages were new, which stopped matching, and which attributes changed since then. A baseline older than yesterday is an Enterprise feature.
+_Avoid_: snapshot, history
+
 **Grid**:
 The widget layout of one web page: My page, a project overview, or a board. Read-only in this CLI (`op-cli grid`); addressed by id, since names are optional and not unique.
 _Avoid_: dashboard, board (for the grid record)
+
+**AI text action**:
+An instruction the instance's AI assistant offers for a text, such as Proofread or Summarize, configured on the instance. Listed with `op-cli ai actions`. An Enterprise feature; running one sends the text to the instance's LLM provider.
+_Avoid_: prompt, AI action on its own
+
+**AI run**:
+One execution of an AI text action on one text, private to the user who started it; it is queued, runs, and ends as succeeded, failed, or cancelled. Started with `op-cli ai run`, read with `op-cli ai run-get`. It changes nothing in OpenProject.
+_Avoid_: job, completion, prompt
 
 **Dangerous command**:
 A command that deletes something, revokes access or changes another person's account, or changes many things at once. It writes nothing until the caller confirms it, either with `--yes` (narrow blast radius) or by naming the exact target with `--confirm` (wide blast radius).

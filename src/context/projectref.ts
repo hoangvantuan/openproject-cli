@@ -1,5 +1,6 @@
 import { apiGet } from "../core/http.js";
 import { OpCliError } from "../core/errors.js";
+import { requireFeature, type Feature } from "../core/feature.js";
 import {
   DEFAULT_PAGE_SIZE,
   halElements,
@@ -200,12 +201,16 @@ async function walkWorkspaces(getPage: GetPage): Promise<{
   return { hits, others };
 }
 
-/** The refusal of a reference that names a portfolio or program. */
-function notAProjectError(raw: string, kind: string): OpCliError {
+/**
+ * The refusal of a reference that names a portfolio or program; `id` is
+ * that workspace's id when known, so the hint is one runnable command.
+ */
+function notAProjectError(raw: string, kind: string, id: unknown): OpCliError {
+  const reference = typeof id === "number" ? String(id) : raw;
   return new OpCliError(
     "USAGE_ERROR",
     `"${raw}" is a ${kind}, not a project.`,
-    "portfolios and programs are not projects; name a project (op-cli project list shows them).",
+    `use op-cli ${kind} get ${reference} for it, or name a project (op-cli project list shows them).`,
   );
 }
 
@@ -234,7 +239,7 @@ export async function resolveProjectRef(
       const element = await getPage(`${PROJECTS_COLLECTION}/${raw}`);
       const kind = nonProjectKind(element);
       if (kind !== undefined) {
-        throw notAProjectError(raw, kind);
+        throw notAProjectError(raw, kind, (element as { readonly id?: unknown }).id);
       }
       const hit = hitOf(element);
       if (hit !== undefined) {
@@ -267,7 +272,7 @@ export async function resolveProjectRef(
   }
   const other = others.find((entry) => entry.identifier === raw || entry.name === raw);
   if (distinct.length === 0 && other !== undefined) {
-    throw notAProjectError(raw, other.kind);
+    throw notAProjectError(raw, other.kind, other.id);
   }
   if (distinct.length > 1) {
     const listed = distinct.map((hit) => `${String(hit.id)} (${hit.name})`).join(", ");
@@ -282,6 +287,181 @@ export async function resolveProjectRef(
     all.flatMap((hit) => [hit.identifier, hit.name]),
   );
 }
+
+// ---------------------------------------------------------------------------
+// Portfolios and programs (W6 #112): workspaces that are not projects,
+// each with its own collection. One resolver serves both kinds.
+
+/** A workspace kind with its own group: `op-cli portfolio`, `op-cli program`. */
+export type WorkspaceKind = "portfolio" | "program";
+
+export const PORTFOLIOS_COLLECTION = "/api/v3/portfolios";
+export const PROGRAMS_COLLECTION = "/api/v3/programs";
+
+/** Enterprise only (ADR-0008); no `availableFeatures` key names them. */
+export const PORTFOLIOS: Feature = { name: "Portfolios", edition: "enterprise" };
+export const PROGRAMS: Feature = { name: "Programs", edition: "enterprise" };
+
+/** The collection and feature of each kind. */
+export const WORKSPACE_KINDS: Readonly<Record<WorkspaceKind, {
+  readonly collection: string;
+  readonly feature: Feature;
+}>> = {
+  portfolio: { collection: PORTFOLIOS_COLLECTION, feature: PORTFOLIOS },
+  program: { collection: PROGRAMS_COLLECTION, feature: PROGRAMS },
+};
+
+/**
+ * One portfolio or program, by id, identifier, or exact name. An id reads
+ * `/api/v3/{portfolios|programs}/{id}`; when that answers 404, the id is
+ * read once more under `/api/v3/workspaces/{id}` to tell a workspace of
+ * another kind (USAGE_ERROR naming the command that reads it) from a
+ * missing one (NOT_FOUND). A name or identifier walks the kind's own
+ * collection, whose 404 is FEATURE_UNAVAILABLE; one distinct match wins,
+ * several are an ambiguity listing ids.
+ */
+export async function resolveWorkspaceRef(
+  getPage: GetPage,
+  raw: string,
+  kind: WorkspaceKind,
+): Promise<ProjectHit> {
+  const { collection, feature } = WORKSPACE_KINDS[kind];
+  if (isIdForm(raw)) {
+    try {
+      const hit = hitOf(await getPage(`${collection}/${raw}`));
+      if (hit !== undefined) {
+        return hit;
+      }
+    } catch (error) {
+      if (!(error instanceof OpCliError && error.code === "NOT_FOUND")) {
+        throw error;
+      }
+      await refuseOtherKind(getPage, raw, kind);
+    }
+    throw new OpCliError(
+      "NOT_FOUND",
+      `${kind} "${raw}" not found.`,
+      `check the id; op-cli ${kind} list shows the visible ${kind}s.`,
+    );
+  }
+  const all: Array<ProjectHit> = [];
+  await requireFeature(feature, collection, async () => {
+    for await (const element of halElements<unknown>(
+      getPage,
+      withPageSize(collection, DEFAULT_PAGE_SIZE),
+    )) {
+      const hit = hitOf(element);
+      if (hit !== undefined) {
+        all.push(hit);
+      }
+    }
+  });
+  const matches = all.filter((hit) => hit.identifier === raw || hit.name === raw);
+  const distinct = [...new Map(matches.map((hit) => [hit.id, hit])).values()];
+  if (distinct.length === 1) {
+    return distinct[0] as ProjectHit;
+  }
+  if (distinct.length > 1) {
+    const listed = distinct.map((hit) => `${String(hit.id)} (${hit.name})`).join(", ");
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `${kind} "${raw}" is ambiguous. Candidates: ${listed}.`,
+      "repeat the value as the explicit id of one candidate.",
+    );
+  }
+  const known = all.flatMap((hit) => [hit.identifier, hit.name]);
+  throw new OpCliError(
+    "NOT_FOUND",
+    `${kind} "${raw}" not found.`,
+    known.length > 0
+      ? `known ${kind}s, closest first: ${rankByCloseness(raw, known).slice(0, 6).join(", ")}.`
+      : `check the spelling or list them with op-cli ${kind} list.`,
+  );
+}
+
+/**
+ * After a 404 on `/api/v3/{kind}s/{id}`: when the id is a workspace of
+ * another kind, a USAGE_ERROR naming the command that reads it. Returns
+ * when nothing (or the same kind) answers, so the caller says NOT_FOUND.
+ */
+async function refuseOtherKind(getPage: GetPage, id: string, kind: WorkspaceKind): Promise<void> {
+  let element: unknown;
+  try {
+    element = await getPage(`${WORKSPACES_COLLECTION}/${id}`);
+  } catch (error) {
+    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
+      return;
+    }
+    throw error;
+  }
+  const actual = workspaceKind(element);
+  if (actual !== kind) {
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `${id} is a ${actual}, not a ${kind}.`,
+      `use op-cli ${actual} get ${id}.`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Values of project-shaped writes, shared by `project update` and the
+// portfolio/program groups (#112), so their flags cannot drift.
+
+/** The six project status codes (`/api/v3/project_statuses/{code}`), plus "none" to clear. */
+export const PROJECT_STATUSES = [
+  "on_track", "at_risk", "off_track", "not_started", "finished", "discontinued",
+] as const;
+
+/** --status of an update: a status code, or "none" to clear the status. */
+export function projectStatusLink(raw: string): { href: string | null } {
+  if (raw === "none") {
+    return { href: null };
+  }
+  if (!(PROJECT_STATUSES as ReadonlyArray<string>).includes(raw)) {
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `--status "${raw}" is not a project status.`,
+      `pass one of ${PROJECT_STATUSES.join(", ")}, or none to clear the status.`,
+    );
+  }
+  return { href: `/api/v3/project_statuses/${raw}` };
+}
+
+/**
+ * A true/false flag value (`--public true`); undefined when the flag was
+ * not given (`raw` false), USAGE_ERROR naming `--<flag>` otherwise.
+ */
+export function optionalBooleanFlag(
+  raw: boolean | undefined,
+  value: string | undefined,
+  flag: string,
+): boolean | undefined {
+  if (raw !== true) {
+    return undefined;
+  }
+  const lowered = (value ?? "").trim().toLowerCase();
+  if (lowered !== "true" && lowered !== "false") {
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `--${flag} accepts true or false, not "${value ?? ""}".`,
+      "pass --flag true or --flag false explicitly.",
+    );
+  }
+  return lowered === "true";
+}
+
+/**
+ * The fields of a flat project record (live get_project 2026-12-10;
+ * spec ProjectModel), besides custom fields: --fields of `project update`
+ * is checked against them before any request. A portfolio or program
+ * record may carry more; #112 checks its own list.
+ */
+export const PROJECT_FIELDS: ReadonlyArray<string> = [
+  "id", "identifier", "name", "active", "public", "description", "createdAt",
+  "updatedAt", "statusExplanation", "favorited", "status", "parent",
+  "ancestors", "storages",
+];
 
 /**
  * The project half of a resolved profile: a numeric id passes through

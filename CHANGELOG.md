@@ -11,6 +11,21 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+<!-- #110 -->
+<!-- #111 -->
+<!-- #112 -->
+<!-- #113 -->
+<!-- #114 -->
+
+### Changed
+
+- Naming a portfolio or program where a project is expected still exits 1
+  with `[USAGE_ERROR]`; the hint now names `op-cli portfolio get <id>` or
+  `op-cli program get <id>`, and the `project list` note names `op-cli
+  portfolio list` and `op-cli program list`.
+
 ## [0.10.0] - 2026-12-10
 
 > **Breaking:** `project copy` now runs OpenProject's own copy in the

@@ -27,6 +27,7 @@ import {
 import {
   DEFAULT_PAGE_SIZE,
   allPageSize,
+  collectionTotal,
   halElements,
   parsePageSize,
   withPageSize,
@@ -59,8 +60,12 @@ import {
 } from "./versions.js";
 import {
   nonProjectKind,
+  optionalBooleanFlag,
+  PROJECT_FIELDS,
+  PROJECT_STATUSES,
   PROJECTS_COLLECTION,
   projectLabel,
+  projectStatusLink,
   resolveProjectRef,
   type ProjectHit,
   withMovedRetry,
@@ -331,25 +336,6 @@ function requireIdentifier(options: { identifier?: string }, verb: string): stri
   return options.identifier;
 }
 
-function optionalBooleanFlag(
-  raw: boolean | undefined,
-  value: string | undefined,
-  flag: string,
-): boolean | undefined {
-  if (raw !== true) {
-    return undefined;
-  }
-  const lowered = (value ?? "").trim().toLowerCase();
-  if (lowered !== "true" && lowered !== "false") {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `--${flag} accepts true or false, not "${value ?? ""}".`,
-      "pass --flag true or --flag false explicitly.",
-    );
-  }
-  return lowered === "true";
-}
-
 /**
  * What the `project member` verbs of members.ts (#100) reuse from this
  * file, so they add commands without editing it.
@@ -403,37 +389,6 @@ export type ProjectRegistrar = (
   runtime: ProjectRuntime,
   helpers: ProjectHelpers,
 ) => void;
-
-/** The six project status codes (`/api/v3/project_statuses/{code}`), plus "none" to clear. */
-const PROJECT_STATUSES = [
-  "on_track", "at_risk", "off_track", "not_started", "finished", "discontinued",
-] as const;
-
-/** --status of project update: a status code, or "none" to clear the status. */
-function projectStatusLink(raw: string): { href: string | null } {
-  if (raw === "none") {
-    return { href: null };
-  }
-  if (!(PROJECT_STATUSES as ReadonlyArray<string>).includes(raw)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `--status "${raw}" is not a project status.`,
-      `pass one of ${PROJECT_STATUSES.join(", ")}, or none to clear the status.`,
-    );
-  }
-  return { href: `/api/v3/project_statuses/${raw}` };
-}
-
-/**
- * The fields of a flat project record (live get_project 2026-12-10;
- * spec ProjectModel), besides custom fields: --fields of project update
- * is checked against them before any request.
- */
-const PROJECT_FIELDS: ReadonlyArray<string> = [
-  "id", "identifier", "name", "active", "public", "description", "createdAt",
-  "updatedAt", "statusExplanation", "favorited", "status", "parent",
-  "ancestors", "storages",
-];
 
 /** "1 portfolio" / "2 portfolios and 1 program", for the list notice. */
 function describeDropped(dropped: ReadonlyMap<string, number>): string {
@@ -542,7 +497,8 @@ export function registerProjectCommands(
       const noticeDropped = (): void => {
         if (dropped.size > 0) {
           runtime.writeErr(
-            `${describeDropped(dropped)} not listed: portfolios and programs are not projects.\n`,
+            `${describeDropped(dropped)} not listed: portfolios and programs are not projects; `
+              + "op-cli portfolio list and op-cli program list show them.\n",
           );
         }
       };
@@ -1070,23 +1026,12 @@ export function registerProjectCommands(
   // project delete
 
   /**
-   * The total of a collection, read with one one-element page. Undefined
-   * when the instance will not say: a preview read that fails must not
-   * hide the refusal, and it only words the blast radius.
+   * The total of a collection (collectionTotal, one one-element page).
+   * Undefined when the instance will not say: a preview read that fails
+   * must not hide the refusal, and it only words the blast radius.
    */
-  const totalOf = async (profile: ActiveProfile, path: string): Promise<number | undefined> => {
-    try {
-      const page = await apiGet(profile.instanceUrl, profile.apiKey, withPageSize(path, 1)) as {
-        total?: unknown;
-      };
-      return typeof page.total === "number" ? page.total : undefined;
-    } catch (error) {
-      if (error instanceof OpCliError) {
-        return undefined;
-      }
-      throw error;
-    }
-  };
+  const totalOf = (profile: ActiveProfile, path: string): Promise<number | undefined> =>
+    collectionTotal((page) => apiGet(profile.instanceUrl, profile.apiKey, page), path);
 
   /** "has 2 subprojects and 40 work packages; they are deleted with it." */
   const projectBlastRadius = async (
