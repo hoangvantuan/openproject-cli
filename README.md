@@ -80,6 +80,11 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
 - **Errors are a closed set.** Every failure prints a stable code on stderr,
   such as `[CONFLICT]` or `[PROFILE_NOT_FOUND]`, with exit codes 0 through 10.
   Run `op-cli doctor` when something does not work.
+- **A refusal names every violated constraint.** When OpenProject refuses a
+  request for several reasons at once, the message lists each one after
+  OpenProject's summary, prefixed with the field it names, and the JSON error
+  carries them as `errors`: `[{ "attribute": "remindAt", "message": "…" }]`
+  (`attribute` is null when the instance names no field).
 - **A missing feature is not a missing record.** When the instance lacks a
   feature (a module disabled in the project, an older OpenProject release,
   or an Enterprise feature without a token), the command exits 9 with
