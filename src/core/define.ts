@@ -1,8 +1,8 @@
 import { Command } from "commander";
 
-import { OpCliError } from "./errors.js";
+import { OpCliError, rewordNotFound } from "./errors.js";
 import { formatCell, renderTable } from "../output/table.js";
-import { allPageSize, halElements, parsePageSize, withPageSize } from "./paginate.js";
+import { allPageSize, embeddedElements, halElements, parsePageSize, withPageSize } from "./paginate.js";
 import { isIdForm, rankByCloseness } from "../context/resolve.js";
 import { requireFeature, requireFeatureBelow, type Feature } from "./feature.js";
 import { filtersQuery, type WpFilter } from "./filters.js";
@@ -178,8 +178,11 @@ export const WORK_PACKAGE_ARGUMENT: CollectionArgument = {
  */
 export interface CollectionFeature {
   readonly feature: Feature;
-  /** Path of the resource the collection hangs below, for one id. */
-  readonly parent?: (id: string) => string;
+  /**
+   * Path of the resource the collection hangs below, for one id;
+   * undefined when that id lists a top-level root.
+   */
+  readonly parent?: (id: string) => string | undefined;
 }
 
 export interface CollectionSpec {
@@ -190,6 +193,15 @@ export interface CollectionSpec {
    * (a top-level list such as `user list`; `path` then receives "").
    */
   readonly argument?: CollectionArgument | null;
+  /**
+   * For a top-level list (argument null) whose endpoint a flag chooses
+   * and that flag needs resolving (`label list --project`): the id `path`
+   * receives, after the profile is connected. Default "".
+   */
+  readonly scope?: (
+    options: ParsedOptions,
+    getPage: (path: string) => Promise<unknown>,
+  ) => Promise<string>;
   /**
    * Endpoint of the collection for one id, without pageSize or filters.
    * The parsed options are passed for lists whose endpoint depends on a
@@ -245,6 +257,36 @@ export interface CollectionRuntime {
 }
 
 /**
+ * --fields checked against the fields a row or record is known to carry,
+ * so a typo is refused before any traffic: the requested names in order,
+ * each once, or undefined without --fields. An `update` whose record
+ * shape is known up front calls it before its first request.
+ */
+export function requireKnownFields(
+  fields: unknown,
+  known: ReadonlyArray<string>,
+): ReadonlyArray<string> | undefined {
+  if (typeof fields !== "string") {
+    return undefined;
+  }
+  const requested = [
+    ...new Set(
+      fields.split(",").map((name) => name.trim()).filter((name) => name !== ""),
+    ),
+  ];
+  const missing = requested.find((name) => !known.includes(name));
+  if (missing !== undefined) {
+    throw new OpCliError(
+      "USAGE_ERROR",
+      `field "${missing}" is not a column. Valid fields, closest first: `
+        + `${rankByCloseness(missing, known).join(", ")}.`,
+      "run the command without --fields to list every available column.",
+    );
+  }
+  return requested;
+}
+
+/**
  * The column view behind one invocation: --fields validated against the
  * declared columns (before any traffic) plus the row picker it implies.
  * Without --fields the table shows every declared column while JSON keeps
@@ -257,24 +299,9 @@ export function rowViewOf(
   readonly view: ReadonlyArray<CollectionColumn>;
   readonly pick: (row: Record<string, unknown>) => Record<string, unknown>;
 } {
-  const fields = options.fields;
-  if (typeof fields !== "string") {
+  const requested = requireKnownFields(options.fields, columns.map((column) => column.field));
+  if (requested === undefined) {
     return { view: columns, pick: (row) => row };
-  }
-  const requested = [
-    ...new Set(
-      fields.split(",").map((name) => name.trim()).filter((name) => name !== ""),
-    ),
-  ];
-  const declared = columns.map((column) => column.field);
-  const missing = requested.find((name) => !declared.includes(name));
-  if (missing !== undefined) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `field "${missing}" is not a column. Valid fields, closest first: `
-        + `${rankByCloseness(missing, declared).join(", ")}.`,
-      "run the command without --fields to list every available column.",
-    );
   }
   const view = requested.map((name) => columns.find((column) => column.field === name)!);
   return {
@@ -352,7 +379,9 @@ export function defineCollectionCommand(
     spec.validate?.(options);
     const getPage = await runtime.connect(options);
     const resolve = spec.resolve?.(getPage) ?? ((row) => Promise.resolve(row));
-    const id = argument?.toId === undefined ? reference : await argument.toId(getPage, reference);
+    const id = argument === null
+      ? await spec.scope?.(options, getPage) ?? ""
+      : argument.toId === undefined ? reference : await argument.toId(getPage, reference);
     const filters = spec.filters === undefined ? [] : await spec.filters(options, getPage);
     const base = spec.path(id, options);
     const root = filters.length === 0
@@ -360,7 +389,7 @@ export function defineCollectionCommand(
       : `${base}${base.includes("?") ? "&" : "?"}filters=${filtersQuery(filters)}`;
     const listGet = featureGuard(spec.feature, id, getPage);
     if (!paged) {
-      const rows = rowsOf(await listGet(root));
+      const rows = embeddedElements(await listGet(root));
       const resolved: Array<Record<string, unknown>> = [];
       for (const element of rows) {
         const row = spec.row(element);
@@ -423,10 +452,17 @@ export function defineCollectionCommand(
   return command;
 }
 
-/** The elements of one unpaged HAL collection response. */
-function rowsOf(body: unknown): ReadonlyArray<unknown> {
-  const embedded = (body as { _embedded?: { elements?: readonly unknown[] } } | null)?._embedded;
-  return embedded?.elements ?? [];
+/**
+ * One record read by path; a 404 becomes NOT_FOUND with `message`, which
+ * names the record, and `hint`, which says where to find what exists.
+ */
+export function readRecord(
+  getPage: (path: string) => Promise<unknown>,
+  path: string,
+  message: string,
+  hint: string,
+): Promise<unknown> {
+  return rewordNotFound(() => getPage(path), () => new OpCliError("NOT_FOUND", message, hint));
 }
 
 /**
@@ -442,14 +478,14 @@ function featureGuard(
   if (guard === undefined) {
     return getPage;
   }
-  const parent = guard.parent;
+  const parent = guard.parent?.(id);
   if (parent === undefined) {
     return (path) => requireFeature(guard.feature, path, () => getPage(path));
   }
   return (path) => requireFeatureBelow(
     guard.feature,
     path,
-    () => getPage(parent(id)),
+    () => getPage(parent),
     () => getPage(path),
   );
 }

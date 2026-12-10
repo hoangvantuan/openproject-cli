@@ -273,7 +273,7 @@ describe("user create", () => {
     expect(result.stderr).toBe("");
     expect(result.exitCode).toBe(0);
     expect(JSON.parse(recorded[0]?.body ?? "")).toEqual({
-      email: "dana@example.test", firstName: "Dana", lastName: "Example", status: "invited",
+      email: "dana@example.test", firstName: "Dana", lastName: "Example", admin: false, status: "invited",
     });
     expect(result.stdout).toMatch(/^status\s+invited$/m);
   });
@@ -391,6 +391,13 @@ describe("user update", () => {
 });
 
 describe("user lock and unlock", () => {
+  test.each(["lock", "unlock", "delete"])("user %s help names every accepted user form, me included", async (command) => {
+    const result = await run(["user", command, "--help"], {}, {});
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatch(/\n  user\s+me, id, exact login, or exact name\n/);
+  });
+
   test("lock previews the memberships and writes nothing without --confirm", async () => {
     const recorded = installApi([
       { path: "/api/v3/users/7", body: ALICE },

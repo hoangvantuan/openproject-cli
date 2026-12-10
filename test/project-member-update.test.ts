@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent, MockAgent, setGlobalDispatcher } from "undici";
@@ -217,6 +217,29 @@ describe("project member update", () => {
     expect(record.roles).toEqual([{ id: 5, name: "Project admin" }, { id: 3, name: "Member" }]);
   });
 
+  test("a role change drops the project's stored vocabulary, so meta members reads it afresh", async () => {
+    const { configDir, cacheDir } = await profileRoom();
+    await mkdir(join(cacheDir, "default"), { recursive: true });
+    await writeFile(join(cacheDir, "default", "metadata.json"), JSON.stringify({
+      types: [],
+      projectScoped: { "12": { project_id: 12, members: [] }, "13": { project_id: 13, members: [] } },
+    }));
+    installApi({
+      gets: memberGets(),
+      patches: [{ path: "/api/v3/memberships/241", status: 200, body: membership([{ id: 3, name: "Member" }]) }],
+    });
+    const result = await run(
+      ["project", "member", "update", "12", "me", "Member", "--yes"],
+      { OP_CLI_CONFIG_DIR: configDir, OP_CLI_CACHE_DIR: cacheDir },
+      {},
+    );
+    expect(result.exitCode).toBe(0);
+    const stored = JSON.parse(await readFile(join(cacheDir, "default", "metadata.json"), "utf8")) as {
+      projectScoped: Record<string, unknown>;
+    };
+    expect(Object.keys(stored.projectScoped)).toEqual(["13"]);
+  });
+
   test("--notify lets OpenProject email the member", async () => {
     const writes = installApi({
       gets: memberGets(),
@@ -245,6 +268,8 @@ describe("project member update", () => {
     const result = await op(["project", "member", "update", "12", "me", "Ghost", "--yes"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("Ghost");
+    expect(result.stderr).toContain("op-cli role list");
+    expect(result.stderr).not.toContain("meta refresh");
     expect(writes).toEqual([]);
   });
 
@@ -266,16 +291,18 @@ describe("project member update", () => {
     expect(result.stderr).toContain("Roles is not a grantable role.");
   });
 
-  test("a bad --fields name after the write names what was done", async () => {
-    installApi({
-      gets: memberGets(),
+  test("a bad --fields name is refused before any traffic", async () => {
+    const writes = installApi({
+      gets: {},
       patches: [{ path: "/api/v3/memberships/241", status: 200, body: ADMIN_ONLY }],
     });
     const result = await op([
       "project", "member", "update", "12", "me", "Reader", "--yes", "--fields", "nope",
     ]);
     expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain("membership 241 was updated");
+    expect(result.stderr).toContain('field "nope" is not a column');
+    expect(result.stderr).toContain("roles");
+    expect(writes).toEqual([]);
   });
 });
 

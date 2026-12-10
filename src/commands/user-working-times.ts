@@ -1,19 +1,21 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, type CollectionColumn } from "../core/define.js";
-import { OpCliError } from "../core/errors.js";
+import {
+  defineCollectionCommand,
+  readRecord,
+  requireKnownFields,
+  type CollectionColumn,
+} from "../core/define.js";
+import { OpCliError, UNKNOWN_OUTCOME } from "../core/errors.js";
 import type { Feature } from "../core/feature.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiDeleteRaw, apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { resolveUserRef, type GetPage, type PrincipalHit } from "../context/principals.js";
 import type { UserRegistrar } from "./users.js";
 import {
-  UNKNOWN_OUTCOME,
   USER_ARGUMENT_HELP,
-  openUserConnection,
   readCalendarDate,
-  readUserRecord,
   requireRecordId,
   userLabel,
   userRecordWrite,
@@ -42,6 +44,12 @@ const WORKING_HOURS_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "SUN", field: "sundayHours" },
   { title: "AVAILABILITY", field: "availabilityFactor" },
 ];
+
+/** The fields of a flat working hours record (UserWorkingHoursModel), checked before an update reads. */
+const WORKING_HOURS_FIELDS: ReadonlyArray<string> = ["id", "validFrom", ...DAY_FIELDS, "availabilityFactor", "user"];
+
+/** The fields of a flat non-working time (UserNonWorkingTimeModel), checked before an update reads. */
+const NON_WORKING_FIELDS: ReadonlyArray<string> = ["id", "startDate", "endDate", "user"];
 
 const NON_WORKING_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },
@@ -149,21 +157,18 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
   };
 
   /** One record below a user, read before showing or changing it. */
-  const readRecord = async (
+  const readOwned = async (
     getPage: GetPage,
     reference: string,
     id: string,
     kind: { readonly noun: string; readonly path: (userId: number) => string; readonly list: string },
   ): Promise<{ owner: PrincipalHit; record: Record<string, unknown> }> => {
     const owner = await resolveUserRef(getPage, reference);
-    const body = await readUserRecord(
+    const body = await readRecord(
       getPage,
       `${kind.path(owner.id)}/${id}`,
-      () => new OpCliError(
-        "NOT_FOUND",
-        `${kind.noun} ${id} of ${userLabel(owner)} was not found.`,
-        `run op-cli user ${kind.list} ${String(owner.id)} to list them.`,
-      ),
+      `${kind.noun} ${id} of ${userLabel(owner)} was not found.`,
+      `run op-cli user ${kind.list} ${String(owner.id)} to list them.`,
     );
     return { owner, record: flattenHalRecord(body) };
   };
@@ -193,8 +198,8 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
   ).action(async (reference: string, id: string, options: UserOutputOptions) => {
     runtime.setJsonMode(options.json === true);
     requireRecordId(id, "working hours record", "op-cli user working-hours <user>");
-    const { getPage } = await openUserConnection(runtime, helpers, options);
-    helpers.renderRecord(runtime, options, (await readRecord(getPage, reference, id, WORKING_HOURS)).record);
+    const { getPage } = await helpers.openConnection(runtime, options);
+    helpers.renderRecord(runtime, options, (await readOwned(getPage, reference, id, WORKING_HOURS)).record);
   });
 
   withOutput(
@@ -212,7 +217,7 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
       ...parseHours(options.hours ?? ""),
       availabilityFactor: options.availability === undefined ? 100 : parseAvailability(options.availability),
     };
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const owner = await resolveUserRef(getPage, reference);
     const path = workingHoursPath(owner.id);
     const body = await userRecordWrite(
@@ -258,8 +263,9 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
         "pass --from, --hours, --availability, or a combination.",
       );
     }
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
-    const { owner, record } = await readRecord(getPage, reference, id, WORKING_HOURS);
+    requireKnownFields(options.fields, WORKING_HOURS_FIELDS);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
+    const { owner, record } = await readOwned(getPage, reference, id, WORKING_HOURS);
     const target = `working hours record ${id} of ${userLabel(owner)}`;
     if (typeof record.validFrom === "string" && record.validFrom <= today()) {
       throw new OpCliError(
@@ -300,8 +306,8 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
     ),
   ).action(async (reference: string, id: string, options: UserOutputOptions & ConfirmationFlags) => {
     requireRecordId(id, "working hours record", "op-cli user working-hours <user>");
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
-    const { owner, record } = await readRecord(getPage, reference, id, WORKING_HOURS);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
+    const { owner, record } = await readOwned(getPage, reference, id, WORKING_HOURS);
     const target = `working hours record ${id} of ${userLabel(owner)}`;
     requireConfirmation(options, {
       command: "user working-hours-delete",
@@ -356,8 +362,8 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
   ).action(async (reference: string, id: string, options: UserOutputOptions) => {
     runtime.setJsonMode(options.json === true);
     requireRecordId(id, "non-working time", "op-cli user non-working <user>");
-    const { getPage } = await openUserConnection(runtime, helpers, options);
-    helpers.renderRecord(runtime, options, (await readRecord(getPage, reference, id, NON_WORKING)).record);
+    const { getPage } = await helpers.openConnection(runtime, options);
+    helpers.renderRecord(runtime, options, (await readOwned(getPage, reference, id, NON_WORKING)).record);
   });
 
   withOutput(
@@ -372,7 +378,7 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
     const startDate = readCalendarDate(options.from ?? "", "--from");
     const endDate = options.to === undefined ? startDate : readCalendarDate(options.to, "--to");
     requireOrderedRange(startDate, endDate);
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const owner = await resolveUserRef(getPage, reference);
     const path = nonWorkingPath(owner.id);
     const body = await userRecordWrite(
@@ -415,8 +421,9 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
       );
     }
     requireOrderedRange(startDate, endDate);
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
-    const { owner, record } = await readRecord(getPage, reference, id, NON_WORKING);
+    requireKnownFields(options.fields, NON_WORKING_FIELDS);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
+    const { owner, record } = await readOwned(getPage, reference, id, NON_WORKING);
     const target = `non-working time ${id} of ${userLabel(owner)}`;
     // One side changed: check it against the stored other side before writing.
     requireOrderedRange(
@@ -457,8 +464,8 @@ export const registerUserWorkingTimeCommands: UserRegistrar = (user, runtime, he
     ),
   ).action(async (reference: string, id: string, options: UserOutputOptions & ConfirmationFlags) => {
     requireRecordId(id, "non-working time", "op-cli user non-working <user>");
-    const { profile, getPage } = await openUserConnection(runtime, helpers, options);
-    const { owner, record } = await readRecord(getPage, reference, id, NON_WORKING);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
+    const { owner, record } = await readOwned(getPage, reference, id, NON_WORKING);
     const target = `non-working time ${id} of ${userLabel(owner)}`;
     requireConfirmation(options, {
       command: "user non-working-delete",

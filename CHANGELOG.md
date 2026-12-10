@@ -26,7 +26,8 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `custom-field get` shows one custom field by id, `customFieldN` key, or
   name in the project's fields; `custom-field option-get` shows one list
   option; `custom-field items`, `item-get`, and `item-branch` read the items
-  of a hierarchy custom field (Enterprise only) (#101).
+  of a hierarchy custom field (Enterprise only; without it they exit 9 with
+  `[FEATURE_UNAVAILABLE]`) (#101).
 - `help-text list` and `help-text get` read the help texts administrators
   attach to attributes, by id, attribute, or caption (#101).
 - `label list`, `label get`, and `label create` handle work package labels;
@@ -39,9 +40,9 @@ After upgrading, refresh any separately installed copy of the companion skill
   `group delete` needs `--confirm` with the group's id or name and reports
   the deletion as accepted, since OpenProject finishes it in the background.
 - `user list|get|create|update|lock|unlock|delete` manage the instance's
-  user accounts (admin or the manage users permission, #98). A user is `me`,
-  an id, an exact login, or an exact name. `user create` invites by email;
-  `--password-stdin` creates an active account instead, and create never
+  users (admin or the manage users permission, #98). A user is `me`, an
+  id, an exact login, or an exact name. `user create` invites by email;
+  `--password-stdin` creates an active user instead, and create never
   grants admin. `user update`, `user lock`, and `user delete` need
   `--confirm` with the user's id, login, or name; `user unlock` needs
   `--yes`.
@@ -65,6 +66,12 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `project member add <project> <principal> <role>` now resolves a role by
   its name (`Manager`); before, only role ids worked, because the CLI read a
   `title` the roles API does not send.
+- `project member add` and `project member remove` now drop the project's
+  stored member list, so `meta members` and assignee names see the change
+  on their next use instead of after `meta refresh`.
+- A user, group, or role name that is not found now points to the command
+  that lists them (`op-cli user list`, `op-cli group list`, `op-cli role
+  list`) instead of `meta refresh`, which never lists them.
 
 ## [0.8.2] - 2026-12-10
 

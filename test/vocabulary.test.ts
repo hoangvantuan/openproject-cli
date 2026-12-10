@@ -450,6 +450,69 @@ describe("custom-field", () => {
     expect(recorded.map((entry) => entry.path)).toEqual(["/api/v3/custom_field_items/1340/branch"]);
   });
 
+  // fixture: live-capture 2026-12-10 (get_configuration), availableFeatures trimmed
+  const WITH_HIERARCHIES = { _type: "Configuration", availableFeatures: ["baseline_comparison", "custom_field_hierarchies"] };
+  const WITHOUT_HIERARCHIES = { _type: "Configuration", availableFeatures: ["baseline_comparison"] };
+  // fixture: spec-example (403 Error response)
+  const FORBIDDEN_BODY = {
+    _type: "Error",
+    errorIdentifier: "urn:openproject-org:api:v3:errors:MissingPermission",
+    message: "You are not authorized to access this resource.",
+  };
+
+  test("item-get: a 404 where the instance lacks hierarchies is FEATURE_UNAVAILABLE", async () => {
+    installApi([
+      { path: "/api/v3/custom_field_items/9", status: 404, body: NOT_FOUND_BODY },
+      { path: "/api/v3/configuration", body: WITHOUT_HIERARCHIES },
+    ]);
+    const result = await op(["custom-field", "item-get", "9", "--json"]);
+    expect(result.exitCode).toBe(9);
+    expect((JSON.parse(result.stderr) as { error: Record<string, unknown> }).error).toMatchObject({
+      code: "FEATURE_UNAVAILABLE", feature: "Hierarchy custom fields", edition: "enterprise",
+    });
+  });
+
+  test("item-get: a 404 where the instance offers hierarchies stays NOT_FOUND for the item", async () => {
+    installApi([
+      { path: "/api/v3/custom_field_items/9", status: 404, body: NOT_FOUND_BODY },
+      { path: "/api/v3/configuration", body: WITH_HIERARCHIES },
+    ]);
+    const result = await op(["custom-field", "item-get", "9"]);
+    expect(result.stderr).toContain("[NOT_FOUND] custom field item 9 not found.");
+  });
+
+  test("item-branch: a 403 where the instance lacks hierarchies is FEATURE_UNAVAILABLE", async () => {
+    installApi([
+      { path: "/api/v3/custom_field_items/9/branch", status: 403, body: FORBIDDEN_BODY },
+      { path: "/api/v3/configuration", body: WITHOUT_HIERARCHIES },
+    ]);
+    const result = await op(["custom-field", "item-branch", "9", "--json"]);
+    expect(result.exitCode).toBe(9);
+    expect((JSON.parse(result.stderr) as { error: Record<string, unknown> }).error).toMatchObject({
+      code: "FEATURE_UNAVAILABLE", status: 403,
+    });
+  });
+
+  test("items: a 403 on a hierarchy field is FEATURE_UNAVAILABLE where the instance lacks hierarchies", async () => {
+    installApi([
+      { path: "/api/v3/custom_fields/42", body: FIELD_42 },
+      { path: "/api/v3/custom_fields/42/items", status: 403, body: FORBIDDEN_BODY },
+      { path: "/api/v3/configuration", body: WITHOUT_HIERARCHIES },
+    ]);
+    const result = await op(["custom-field", "items", "42", "--json"]);
+    expect(result.exitCode).toBe(9);
+  });
+
+  test("items: a 403 where the instance offers hierarchies stays PERMISSION_DENIED", async () => {
+    installApi([
+      { path: "/api/v3/custom_fields/42", body: FIELD_42 },
+      { path: "/api/v3/custom_fields/42/items", status: 403, body: FORBIDDEN_BODY },
+      { path: "/api/v3/configuration", body: WITH_HIERARCHIES },
+    ]);
+    const result = await op(["custom-field", "items", "42"]);
+    expect(result.stderr).toContain("[PERMISSION_DENIED]");
+  });
+
   test("item-get refuses a reference that is not an id", async () => {
     const recorded = installApi([]);
     const result = await op(["custom-field", "item-get", "Stormtroopers"]);
@@ -546,6 +609,8 @@ describe("help-text", () => {
     const result = await op(["help-text", "get", "Verifer"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('help text "Verifer" not found. Valid values, closest first: Verifier');
+    expect(result.stderr).toContain("op-cli help-text list");
+    expect(result.stderr).not.toContain("meta refresh");
   });
 });
 
@@ -616,6 +681,38 @@ describe("label", () => {
     expect(recorded.map((entry) => entry.path)).toEqual(["/api/v3/workspaces/12/labels?pageSize=100"]);
   });
 
+  test("a 404 below an existing --project is FEATURE_UNAVAILABLE", async () => {
+    installApi([
+      { path: "/api/v3/workspaces/12/labels?pageSize=100", status: 404, body: NOT_FOUND_BODY },
+      { path: "/api/v3/projects/12", body: { _type: "Project", id: 12, identifier: "test-project", name: "Test Project" } },
+    ]);
+    const result = await op(["label", "list", "--project", "12"]);
+    expect(result.exitCode).toBe(9);
+    expect(result.stderr).toContain("[FEATURE_UNAVAILABLE] The instance does not offer Labels");
+  });
+
+  test("a 404 below a --project that does not exist stays NOT_FOUND", async () => {
+    installApi([
+      { path: "/api/v3/workspaces/99/labels?pageSize=100", status: 404, body: NOT_FOUND_BODY },
+      { path: "/api/v3/projects/99", status: 404, body: NOT_FOUND_BODY },
+    ]);
+    const result = await op(["label", "list", "--project", "99"]);
+    expect(result.exitCode).toBe(4);
+    expect(result.stderr).toContain("[NOT_FOUND]");
+  });
+
+  test("--project by identifier resolves the project before listing in its order", async () => {
+    const recorded = installApi([
+      { path: "/api/v3/projects?pageSize=100", body: { _type: "Collection", total: 1, count: 1, _embedded: { elements: [
+        { _type: "Project", id: 12, identifier: "test-project", name: "Test Project", _links: { self: { href: "/api/v3/projects/12" } } },
+      ] } } },
+      { path: "/api/v3/workspaces/12/labels?pageSize=100", body: NO_LABELS },
+    ]);
+    const result = await op(["label", "list", "--project", "test-project", "--json"]);
+    expect(result).toEqual({ exitCode: 0, stdout: "[]\n", stderr: "" });
+    expect(recorded.filter((entry) => entry.path.includes("/labels"))).toHaveLength(1);
+  });
+
   test("an instance without labels is FEATURE_UNAVAILABLE", async () => {
     installApi([{ path: "/api/v3/labels?pageSize=100", status: 404, body: NOT_FOUND_BODY }]);
     const result = await op(["label", "list"]);
@@ -644,6 +741,8 @@ describe("label", () => {
     const result = await op(["label", "get", "bug"]);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('label "bug" not found. Valid values, closest first: Bug.');
+    expect(result.stderr).toContain("op-cli label list");
+    expect(result.stderr).not.toContain("meta refresh");
   });
 
   test("an unknown label id is NOT_FOUND naming the label", async () => {

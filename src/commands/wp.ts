@@ -97,12 +97,11 @@ export interface GroupRuntime {
   /** Raw bytes for stdout: a downloaded file is not text. */
   readonly writeBytes: (bytes: Uint8Array) => void;
   readonly setJsonMode: (on: boolean) => void;
-}
-
-export interface WpRuntime extends GroupRuntime {
   /** Present only when the host can hand over stdin (bin.ts can). */
   readonly readStdin?: () => Promise<string>;
 }
+
+export type WpRuntime = GroupRuntime;
 
 /**
  * The shared tails of a record or list command, lent to every module that
@@ -111,6 +110,7 @@ export interface WpRuntime extends GroupRuntime {
  */
 export interface WpHelpers {
   readonly openProfile: typeof openProfile;
+  readonly openConnection: typeof openConnection;
   readonly requireWpId: typeof requireWpId;
   readonly wpNotFound: typeof wpNotFound;
   readonly renderRecord: typeof renderRecord;
@@ -140,6 +140,7 @@ export type GroupRegistrar = (program: Command, runtime: GroupRuntime, helpers: 
 export function wpHelpers(runtime: GroupRuntime): WpHelpers {
   return {
     openProfile,
+    openConnection,
     requireWpId,
     wpNotFound,
     renderRecord,
@@ -304,6 +305,21 @@ async function openProfile(
     profile: options.profile,
     project: parseProjectOverride(options.project),
   });
+}
+
+/** An opened profile and the getter that reads with it. */
+export interface Connection {
+  readonly profile: ActiveProfile;
+  readonly getPage: (path: string) => Promise<unknown>;
+}
+
+/** openProfile, plus the getter every read of the command goes through. */
+async function openConnection(
+  runtime: Pick<WpRuntime, "write" | "setJsonMode" | "resolve">,
+  options: { json?: boolean; fields?: string; profile?: string; project?: string },
+): Promise<Connection> {
+  const profile = await openProfile(runtime, options);
+  return { profile, getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path) };
 }
 
 export function collectValue(value: string, previous: Array<string>): Array<string> {

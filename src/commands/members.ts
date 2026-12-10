@@ -1,12 +1,11 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, type CollectionRuntime } from "../core/define.js";
+import { defineCollectionCommand, requireKnownFields, type CollectionRuntime } from "../core/define.js";
 import { flattenHalRecord, halRefId } from "../core/hal.js";
 import { apiPatchRaw } from "../core/http.js";
 import { isIdForm } from "../context/resolve.js";
 import { resolvePrincipalId, resolveRoleIds, resolveRoleRef, ROLES_COLLECTION } from "../context/principals.js";
-import { parseProjectOverride } from "../context/profile.js";
 import { resolveProjectRef } from "../context/projectref.js";
 import {
   LIST_COLUMNS,
@@ -32,6 +31,11 @@ type Options = {
 };
 
 type UpdateOptions = Options & ConfirmationFlags & { readonly notify?: boolean };
+
+/** The fields of a flat membership record (live get_membership), checked before `update` reads. */
+const MEMBERSHIP_FIELDS: ReadonlyArray<string> = [
+  "id", "createdAt", "updatedAt", "project", "principal", "roles",
+];
 
 /** The roles a membership record links to, in its order. */
 function linkedRoles(membership: unknown): Array<{ id: number; name: string }> {
@@ -85,11 +89,9 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
     .action(async (reference: string, principal: string, roles: Array<string>, options: UpdateOptions) => {
-      const { getPage } = await helpers.connect(runtime, options);
-      const profile = await runtime.resolve({
-        profile: options.profile,
-        project: parseProjectOverride(options.project),
-      });
+      runtime.setJsonMode(options.json === true);
+      requireKnownFields(options.fields, MEMBERSHIP_FIELDS);
+      const { profile, getPage } = await helpers.connect(runtime, options);
       const hit = await resolveProjectRef(getPage, reference);
       const principalId = await resolvePrincipalId(getPage, principal);
       const resolved = await resolveRoleIds(getPage, roles);
@@ -149,6 +151,7 @@ export const registerMemberCommands: MemberRegistrar = (member, runtime, helpers
         `run op-cli project member get ${hit.identifier} ${String(principalId)} `
           + "to see the stored roles before repeating the command.",
       );
+      await helpers.membershipChanged(runtime, profile, hit.id);
       helpers.renderRecord(
         runtime,
         options,

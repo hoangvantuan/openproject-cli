@@ -1,32 +1,31 @@
 import {
   defineCollectionCommand,
   PROJECT_UNUSED_HELP,
+  requireKnownFields,
   withRecordOptions,
   type CollectionColumn,
 } from "../core/define.js";
 import {
   OpCliError,
   rewordNotFound,
-  unknownIfUnfinished,
-  writeFailure,
-  type WriteWording,
+  UNKNOWN_OUTCOME,
+  writeOnce,
 } from "../core/errors.js";
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
-import { apiDeleteRaw, apiGet, apiPatchRaw, apiPostRaw, type RawWriteResponse } from "../core/http.js";
-import { withPageSize } from "../core/paginate.js";
+import { apiDeleteRaw, apiPatchRaw, apiPostRaw } from "../core/http.js";
+import { collectionTotal } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
 import {
   GROUPS_COLLECTION,
   USERS_COLLECTION,
   resolveGroupRef,
-  resolveUserRef,
+  resolveUserRefs,
   type GetPage,
   type PrincipalHit,
 } from "../context/principals.js";
 import { isIdForm } from "../context/resolve.js";
-import type { ActiveProfile } from "../context/profile.js";
 import { collectValue, type GroupRegistrar } from "./wp.js";
 
 const GROUP_COLUMNS: ReadonlyArray<CollectionColumn> = [
@@ -36,6 +35,11 @@ const GROUP_COLUMNS: ReadonlyArray<CollectionColumn> = [
 ];
 
 const GROUP_ARGUMENT_HELP = "group id or exact name";
+
+/** The fields of a flat group record (live get_group), checked before `group update` reads. */
+const GROUP_FIELDS: ReadonlyArray<string> = [
+  "id", "name", "createdAt", "updatedAt", "organizationalUnit", "memberships", "members",
+];
 
 /** The flat group record plus its member count, the MEMBERS column. */
 function groupRow(element: unknown): Record<string, unknown> {
@@ -109,11 +113,6 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
     .command("group")
     .description("Inspect and manage the groups of users the instance grants roles to");
 
-  const open = async (options: Options): Promise<{ profile: ActiveProfile; getPage: GetPage }> => {
-    const profile = await helpers.openProfile(runtime, options);
-    return { profile, getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path) };
-  };
-
   const render = (options: Options, record: Record<string, unknown>, done?: string): void => {
     helpers.renderRecord(runtime, options, options.json === true ? record : humanGroup(record), done);
   };
@@ -134,7 +133,7 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
       .argument("<group>", GROUP_ARGUMENT_HELP),
     "emit a flat JSON record",
   ).action(async (reference: string, options: Options) => {
-    const { getPage } = await open(options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     const read = await readGroup(getPage, reference);
     render(options, flattenHalRecord(read.body));
   });
@@ -148,16 +147,16 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
     "emit a flat JSON record",
   ).action(async (name: string, options: Options & { member: Array<string> }) => {
     const trimmed = readGroupName(name, "<name>");
-    const { profile, getPage } = await open(options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const members = await resolveMembers(getPage, options.member);
-    const body = await groupWrite(
+    const body = await writeOnce(
       () => apiPostRaw(profile.instanceUrl, profile.apiKey, GROUPS_COLLECTION, {
         name: trimmed,
         ...(members.length === 0 ? {} : { _links: { members: memberLinks(members) } }),
       }),
       {
         action: "create",
-        unknown: UNKNOWN,
+        unknown: UNKNOWN_OUTCOME,
         check: "run op-cli group list before repeating the command, so the group is not created twice.",
       },
     );
@@ -192,12 +191,15 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
       );
     }
     refuseAddAndRemove(options.addMember, options.removeMember);
-    const { profile, getPage } = await open(options);
+    requireKnownFields(options.fields, GROUP_FIELDS);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const read = await readGroup(getPage, reference);
     const current = membersOf(flattenHalRecord(read.body));
     const currentIds = new Set(current.map((member) => member.id));
-    const adding = await resolveMembers(getPage, options.addMember);
-    const removing = await resolveMembers(getPage, options.removeMember);
+    // One walk resolves both lists.
+    const resolved = await resolveUserRefs(getPage, [...options.addMember, ...options.removeMember]);
+    const adding = distinctHits(resolved.slice(0, options.addMember.length));
+    const removing = distinctHits(resolved.slice(options.addMember.length));
     // Two spellings of one user ("bob", "24") are caught once resolved.
     refuseAddAndRemove(
       adding.map((hit) => String(hit.id)),
@@ -234,11 +236,11 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
       const kept = current.filter((member) => member.id !== null && !removeIds.has(member.id)) as Array<{ id: number }>;
       payload._links = { members: memberLinks([...kept, ...adds]) };
     }
-    const body = await groupWrite(
+    const body = await writeOnce(
       () => apiPatchRaw(profile.instanceUrl, profile.apiKey, `${GROUPS_COLLECTION}/${String(read.id)}`, payload),
       {
         action: "update",
-        unknown: UNKNOWN,
+        unknown: UNKNOWN_OUTCOME,
         check: `run op-cli group get ${String(read.id)} to see the stored name and members before repeating the command.`,
       },
     );
@@ -258,7 +260,7 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", PROJECT_UNUSED_HELP)
     .action(async (reference: string, options: Options & ConfirmationFlags) => {
-      const { profile, getPage } = await open(options);
+      const { profile, getPage } = await helpers.openConnection(runtime, options);
       // Without --confirm the only traffic is the group read and the count
       // of its project memberships; nothing is written.
       const read = await readGroup(getPage, reference);
@@ -276,11 +278,11 @@ export const registerGroupsGroup: GroupRegistrar = (program, runtime, helpers) =
             : ` and holds roles in ${plural(projects, "project", "projects")}; `
               + "its members lose the roles granted through it."),
       });
-      await groupWrite(
+      await writeOnce(
         () => apiDeleteRaw(profile.instanceUrl, profile.apiKey, `${GROUPS_COLLECTION}/${String(read.id)}`),
         {
           action: "delete",
-          unknown: UNKNOWN,
+          unknown: UNKNOWN_OUTCOME,
           check: `run op-cli group get ${String(read.id)} to see whether the group still exists.`,
         },
       );
@@ -311,20 +313,10 @@ function refuseAddAndRemove(adds: ReadonlyArray<string>, removes: ReadonlyArray<
  * How many project memberships the group holds (one per project);
  * undefined when the instance will not say.
  */
-async function membershipCount(getPage: GetPage, id: number): Promise<number | undefined> {
+function membershipCount(getPage: GetPage, id: number): Promise<number | undefined> {
   const filters = filtersQuery([{ name: "principal", operator: "=", values: [String(id)] }]);
-  try {
-    const page = await getPage(withPageSize(`/api/v3/memberships?filters=${filters}`, 1)) as { total?: unknown };
-    return typeof page.total === "number" ? page.total : undefined;
-  } catch (error) {
-    if (error instanceof OpCliError) {
-      return undefined;
-    }
-    throw error;
-  }
+  return collectionTotal(getPage, `/api/v3/memberships?filters=${filters}`);
 }
-
-const UNKNOWN = "whether it was applied is unknown";
 
 const USER_REF_HELP = "A user is me, an id, an exact login, or an exact name.";
 
@@ -336,11 +328,18 @@ function readGroupName(raw: string, flag: string): string {
   return raw.trim();
 }
 
-/** Users by reference, resolved before any write; a user named twice counts once. */
+/**
+ * Users by reference, resolved before any write with one principals walk
+ * for every name; a user named twice counts once.
+ */
 async function resolveMembers(getPage: GetPage, raws: ReadonlyArray<string>): Promise<Array<PrincipalHit>> {
+  return distinctHits(await resolveUserRefs(getPage, raws));
+}
+
+/** The hits in order, each user once. */
+function distinctHits(resolved: ReadonlyArray<PrincipalHit>): Array<PrincipalHit> {
   const hits: Array<PrincipalHit> = [];
-  for (const raw of raws) {
-    const hit = await resolveUserRef(getPage, raw);
+  for (const hit of resolved) {
     if (!hits.some((known) => known.id === hit.id)) {
       hits.push(hit);
     }
@@ -350,16 +349,4 @@ async function resolveMembers(getPage: GetPage, raws: ReadonlyArray<string>): Pr
 
 function memberLinks(ids: ReadonlyArray<{ readonly id: number }>): Array<{ href: string }> {
   return ids.map((member) => ({ href: `${USERS_COLLECTION}/${String(member.id)}` }));
-}
-
-/** A write that never retries: a 5xx or an unfinished request is an unknown outcome. */
-async function groupWrite(
-  attempt: () => Promise<RawWriteResponse>,
-  wording: WriteWording,
-): Promise<unknown> {
-  const response = await unknownIfUnfinished(attempt, wording);
-  if (response.status < 400) {
-    return response.body;
-  }
-  throw writeFailure(response.status, response.body, wording);
 }

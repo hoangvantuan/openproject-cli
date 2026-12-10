@@ -285,6 +285,16 @@ describe("user working-hours-update", () => {
     expect(result.stderr).toContain("needs at least one change");
     expect(recorded).toEqual([]);
   });
+
+  test("refuses a bad --fields before any traffic", async () => {
+    const recorded = installApi([]);
+
+    const result = await op(["user", "working-hours-update", "me", "1", "--availability", "80", "--fields", "nope"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('field "nope" is not a column');
+    expect(recorded).toEqual([]);
+  });
 });
 
 describe("user working-hours-delete", () => {
@@ -449,6 +459,16 @@ describe("user non-working-update", () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain("the last day 2027-03-02 is before the first day 2027-03-05");
     expect(recorded.every((call) => call.method === "GET")).toBe(true);
+  });
+
+  test("refuses a bad --fields before any traffic", async () => {
+    const recorded = installApi([]);
+
+    const result = await op(["user", "non-working-update", "me", "1", "--to", "2027-03-04", "--fields", "nope"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('field "nope" is not a column');
+    expect(recorded).toEqual([]);
   });
 });
 

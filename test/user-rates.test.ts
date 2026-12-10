@@ -367,6 +367,16 @@ describe("user rate-update", () => {
     expect(result.stderr).toContain("needs at least one change");
     expect(recorded).toEqual([]);
   });
+
+  test("refuses a bad --fields before any traffic", async () => {
+    const recorded = installApi([]);
+
+    const result = await op(["user", "rate-update", "me", "1", "--rate", "60", "--yes", "--fields", "nope"]);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('field "nope" is not a column');
+    expect(recorded).toEqual([]);
+  });
 });
 
 describe("user rate-delete", () => {

@@ -1023,6 +1023,26 @@ export async function refreshProjectVocabulary(
   return vocabulary;
 }
 
+/**
+ * Drop one project's stored vocabulary after a write changed it (a
+ * membership), so the next read fetches it again (ADR-0002: lazy). Costs
+ * no request; without a stored entry nothing is written.
+ */
+export async function forgetProjectVocabulary(
+  env: RunEnvironment,
+  profile: ActiveProfile,
+  projectId: number,
+): Promise<void> {
+  const stored = await readStoredMetadata(env, profile);
+  const key = String(projectId);
+  if (stored?.projectScoped?.[key] === undefined) {
+    return;
+  }
+  const projectScoped = { ...stored.projectScoped };
+  delete projectScoped[key];
+  await persistMetadata(env, profile, { ...stored, projectScoped });
+}
+
 export async function clearStoredMetadata(
   env: RunEnvironment,
   profile: ActiveProfile,

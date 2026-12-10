@@ -397,14 +397,14 @@ op-cli label create Bug
 op-cli user list --status locked --group Developers
 op-cli user get me
 # create invites by email (OpenProject mails the invitation); with
-# --password-stdin it creates an active account from the password on stdin
+# --password-stdin it creates an active user from the password on stdin
 # (needs --login, --first-name, --last-name). create never grants admin:
-# that is user update --admin, gated like every account change below.
+# that is user update --admin, gated like every user change below.
 op-cli user create --email ann@example.test --first-name Ann --last-name Lee
 # update, lock, delete need --confirm with the user's id, login, or name
 # (never me); the refusal previews the changed attributes or the
 # memberships. unlock needs --yes. delete is irreversible and answered as
-# accepted: OpenProject removes the account in the background
+# accepted: OpenProject removes the user in the background
 op-cli user update <user> --admin --confirm <user>
 op-cli user lock <user> --confirm <user>
 op-cli user unlock <user> --yes

@@ -3,18 +3,18 @@ import type { Command } from "commander";
 import {
   defineCollectionCommand,
   emitRows,
+  readRecord,
   rowViewOf,
   withRecordOptions,
   type CollectionColumn,
-  type CollectionRuntime,
 } from "../core/define.js";
-import { OpCliError, rewordNotFound, unknownIfUnfinished, writeFailure } from "../core/errors.js";
-import { requireFeature, requireFeatureBelow, type Feature } from "../core/feature.js";
+import { OpCliError, unknownIfUnfinished, writeFailure } from "../core/errors.js";
+import { featureUnavailable, requireFeature, type Feature } from "../core/feature.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
-import { apiGet, apiPostRaw } from "../core/http.js";
-import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
-import { PROJECTS_COLLECTION } from "../context/projectref.js";
+import { apiPostRaw } from "../core/http.js";
+import { DEFAULT_PAGE_SIZE, embeddedElements, halElements, withPageSize } from "../core/paginate.js";
+import { PROJECTS_COLLECTION, resolveProjectRef } from "../context/projectref.js";
 import {
   loadProjectVocabulary,
   loadStoredMetadata,
@@ -22,7 +22,7 @@ import {
   refreshStoredMetadata,
   type StoredMetadata,
 } from "../context/metadata.js";
-import { parseProjectOverride, type ActiveProfile } from "../context/profile.js";
+import type { ActiveProfile } from "../context/profile.js";
 import {
   explicitCustomFieldKey,
   isIdForm,
@@ -50,28 +50,9 @@ type RecordOptions = {
 
 type GetPage = (path: string) => Promise<unknown>;
 
-/** The live getter of an opened profile. */
-function getterOf(profile: ActiveProfile): GetPage {
-  return (path) => apiGet(profile.instanceUrl, profile.apiKey, path);
-}
-
 /** The output and context flags of a single-record read. */
 function withGetOptions(command: Command, projectHelp?: string): Command {
   return withRecordOptions(command, "emit a flat JSON record", projectHelp);
-}
-
-/** Reads one record and words its 404 with the noun and where ids come from. */
-function readRecord(
-  getPage: GetPage,
-  path: string,
-  noun: string,
-  reference: string,
-  listHint: string,
-): Promise<unknown> {
-  return rewordNotFound(
-    () => getPage(path),
-    () => new OpCliError("NOT_FOUND", `${noun} ${reference} not found.`, listHint),
-  );
 }
 
 /** One instance-wide vocabulary held in stored metadata. */
@@ -140,15 +121,14 @@ function registerInstanceVocabulary(
       .description(`Show one ${vocabulary.noun}`)
       .argument(`<${vocabulary.noun}>`, `${vocabulary.noun} id or exact name`),
   ).action(async (reference: string, options: RecordOptions) => {
-    const profile = await helpers.openProfile(runtime, options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const id = isIdForm(reference)
       ? reference
       : String(await resolveName(reference, instanceSource(runtime, profile, vocabulary)));
     const body = await readRecord(
-      getterOf(profile),
+      getPage,
       `${vocabulary.collection}/${id}`,
-      vocabulary.noun,
-      reference,
+      `${vocabulary.noun} ${reference} not found.`,
       `run op-cli ${vocabulary.list} to see them; op-cli meta refresh if the instance changed.`,
     );
     helpers.renderRecord(runtime, options, flattenHalRecord(body));
@@ -164,6 +144,48 @@ export const CUSTOM_FIELD_HIERARCHIES: Feature = {
   name: "Hierarchy custom fields",
   edition: "enterprise",
 };
+
+/** The availableFeatures key of CUSTOM_FIELD_HIERARCHIES (live get_configuration). */
+const HIERARCHIES_KEY = "custom_field_hierarchies";
+
+/** The refusals of a hierarchy read that may mean the feature is missing. */
+const HIERARCHY_STATUSES: Readonly<Record<string, number>> = { NOT_FOUND: 404, PERMISSION_DENIED: 403 };
+
+/**
+ * Whether the instance offers hierarchy items, by its configuration's
+ * availableFeatures. A configuration that cannot be read or does not say
+ * counts as offering them, so the original error is kept.
+ */
+async function offersHierarchies(getPage: GetPage): Promise<boolean> {
+  try {
+    const features = ((await getPage("/api/v3/configuration")) as { availableFeatures?: unknown } | null)
+      ?.availableFeatures;
+    return !Array.isArray(features) || features.includes(HIERARCHIES_KEY);
+  } catch (error) {
+    if (error instanceof OpCliError) {
+      return true;
+    }
+    throw error;
+  }
+}
+
+/**
+ * A hierarchy item read. Its 404 or 403 may be the missing Enterprise
+ * token rather than the item or a permission (design: a 404/403 on items
+ * is FEATURE_UNAVAILABLE), so the configuration tells them apart; an
+ * instance that offers the feature keeps the read's own error.
+ */
+async function hierarchyRead<T>(getPage: GetPage, path: string, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const status = error instanceof OpCliError ? HIERARCHY_STATUSES[error.code] : undefined;
+    if (status !== undefined && !(await offersHierarchies(getPage))) {
+      throw featureUnavailable(CUSTOM_FIELD_HIERARCHIES, path, status);
+    }
+    throw error;
+  }
+}
 
 /** The field formats whose values are hierarchy items. */
 const HIERARCHY_FORMATS: ReadonlyArray<string> = ["hierarchy", "weighted_item_list"];
@@ -223,7 +245,9 @@ async function customFieldId(
 }
 
 function readField(getPage: GetPage, id: string, reference: string): Promise<unknown> {
-  return readRecord(getPage, `${CUSTOM_FIELDS_COLLECTION}/${id}`, "custom field", reference, FIELD_LIST_HINT);
+  return readRecord(
+    getPage, `${CUSTOM_FIELDS_COLLECTION}/${id}`, `custom field ${reference} not found.`, FIELD_LIST_HINT,
+  );
 }
 
 /** A non-negative whole number flag, or undefined when left out. */
@@ -240,9 +264,7 @@ function readDepth(raw: string | undefined): string | undefined {
 
 /** The flat rows of one unpaged collection of hierarchy items. */
 function itemRows(body: unknown): Array<Record<string, unknown>> {
-  const elements = (body as { _embedded?: { elements?: ReadonlyArray<unknown> } } | null)
-    ?._embedded?.elements ?? [];
-  return elements.map((element) => flattenHalRecord(element));
+  return embeddedElements(body).map((element) => flattenHalRecord(element));
 }
 
 type ItemsOptions = RecordOptions & { readonly parent?: string; readonly depth?: string };
@@ -264,9 +286,9 @@ function registerCustomFieldGroup(
     group.command("get").description("Show one custom field").argument("<field>", reference),
     projectHelp,
   ).action(async (raw: string, options: RecordOptions) => {
-    const profile = await helpers.openProfile(runtime, options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const id = await customFieldId(runtime, profile, raw);
-    const body = await readField(getterOf(profile), id, raw);
+    const body = await readField(getPage, id, raw);
     helpers.renderRecord(runtime, options, flattenHalRecord(body));
   });
 
@@ -286,8 +308,7 @@ function registerCustomFieldGroup(
       requireIdForm(options.parent, "--parent item", ITEM_HINT);
     }
     const depth = readDepth(options.depth);
-    const profile = await helpers.openProfile(runtime, options);
-    const getPage = getterOf(profile);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const id = await customFieldId(runtime, profile, raw);
     const field = flattenHalRecord(await readField(getPage, id, raw));
     const format = String(field.fieldFormat);
@@ -304,7 +325,9 @@ function registerCustomFieldGroup(
     }).toString();
     const path = `${CUSTOM_FIELDS_COLLECTION}/${id}/items${query === "" ? "" : `?${query}`}`;
     // The field was just read, so a 404 here is the Enterprise feature.
-    const body = await requireFeature(CUSTOM_FIELD_HIERARCHIES, path, () => getPage(path));
+    const body = await hierarchyRead(
+      getPage, path, () => requireFeature(CUSTOM_FIELD_HIERARCHIES, path, () => getPage(path)),
+    );
     emitRows(helpers.collectionRuntime, ITEM_COLUMNS, itemRows(body), options);
   });
 
@@ -316,9 +339,10 @@ function registerCustomFieldGroup(
   ).action(async (raw: string, options: RecordOptions) => {
     runtime.setJsonMode(options.json === true);
     requireIdForm(raw, "custom field item", ITEM_HINT);
-    const profile = await helpers.openProfile(runtime, options);
-    const body = await readRecord(
-      getterOf(profile), `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}`, "custom field item", raw, ITEM_HINT,
+    const { getPage } = await helpers.openConnection(runtime, options);
+    const path = `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}`;
+    const body = await hierarchyRead(
+      getPage, path, () => readRecord(getPage, path, `custom field item ${raw} not found.`, ITEM_HINT),
     );
     helpers.renderRecord(runtime, options, flattenHalRecord(body));
   });
@@ -333,9 +357,10 @@ function registerCustomFieldGroup(
     runtime.setJsonMode(options.json === true);
     rowViewOf(ITEM_COLUMNS, options);
     requireIdForm(raw, "custom field item", ITEM_HINT);
-    const profile = await helpers.openProfile(runtime, options);
-    const body = await readRecord(
-      getterOf(profile), `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}/branch`, "custom field item", raw, ITEM_HINT,
+    const { getPage } = await helpers.openConnection(runtime, options);
+    const path = `${CUSTOM_FIELD_ITEMS_COLLECTION}/${raw}/branch`;
+    const body = await hierarchyRead(
+      getPage, path, () => readRecord(getPage, path, `custom field item ${raw} not found.`, ITEM_HINT),
     );
     emitRows(helpers.collectionRuntime, ITEM_COLUMNS, itemRows(body), options);
   });
@@ -349,9 +374,9 @@ function registerCustomFieldGroup(
     runtime.setJsonMode(options.json === true);
     const hint = "options are addressed by their numeric id; op-cli meta fields lists the allowed values.";
     requireIdForm(raw, "custom option", hint);
-    const profile = await helpers.openProfile(runtime, options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     const body = await readRecord(
-      getterOf(profile), `${CUSTOM_OPTIONS_COLLECTION}/${raw}`, "custom option", raw, hint,
+      getPage, `${CUSTOM_OPTIONS_COLLECTION}/${raw}`, `custom option ${raw} not found.`, hint,
     );
     helpers.renderRecord(runtime, options, flattenHalRecord(body));
   });
@@ -365,12 +390,6 @@ const HELP_TEXT_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "CAPTION", field: "caption" },
   { title: "SCOPE", field: "scope" },
 ];
-
-/** The elements of one unpaged collection. */
-function elementsOf(body: unknown): ReadonlyArray<Record<string, unknown>> {
-  return ((body as { _embedded?: { elements?: ReadonlyArray<Record<string, unknown>> } } | null)
-    ?._embedded?.elements) ?? [];
-}
 
 function registerHelpTextGroup(
   program: Command,
@@ -397,11 +416,10 @@ function registerHelpTextGroup(
       .description("Show one help text, its markdown text included")
       .argument("<help-text>", "help text id, the attribute it explains (customField10, status), or exact caption"),
   ).action(async (raw: string, options: RecordOptions) => {
-    const profile = await helpers.openProfile(runtime, options);
-    const getPage = getterOf(profile);
+    const { getPage } = await helpers.openConnection(runtime, options);
     if (isIdForm(raw)) {
       const body = await readRecord(
-        getPage, `${HELP_TEXTS_COLLECTION}/${raw}`, "help text", raw,
+        getPage, `${HELP_TEXTS_COLLECTION}/${raw}`, `help text ${raw} not found.`,
         "run op-cli help-text list to see them.",
       );
       helpers.renderRecord(runtime, options, flattenHalRecord(body));
@@ -412,7 +430,7 @@ function registerHelpTextGroup(
     const source = liveSource<number>("help text", async () => {
       byId.clear();
       const entries: Array<NamedEntry<number>> = [];
-      for (const element of elementsOf(await getPage(HELP_TEXTS_COLLECTION))) {
+      for (const element of embeddedElements<Record<string, unknown>>(await getPage(HELP_TEXTS_COLLECTION))) {
         const id = element.id;
         if (typeof id !== "number" || typeof element.attribute !== "string") {
           continue;
@@ -424,7 +442,7 @@ function registerHelpTextGroup(
         }
       }
       return entries;
-    });
+    }, "pass the exact attribute or caption (case counts), or the id; op-cli help-text list shows them.");
     const id = await resolveName(raw, source);
     helpers.renderRecord(runtime, options, flattenHalRecord(byId.get(id)));
   });
@@ -465,53 +483,39 @@ function registerLabelGroup(
     .command("label")
     .description("Inspect and create work package labels (API v3 has no label update or delete)");
 
-  // Only a --project typed on this command scopes the list (the profile
-  // default never does); `path` runs after `connect`, which records it.
-  let scope: number | undefined;
-  const listRuntime: CollectionRuntime = {
-    ...helpers.collectionRuntime,
-    connect: async (options) => {
-      const explicit = typeof options.project === "string";
-      const profile = await runtime.resolve({
-        profile: typeof options.profile === "string" ? options.profile : undefined,
-        project: explicit ? parseProjectOverride(options.project as string) : undefined,
-      });
-      scope = explicit ? profile.project : undefined;
-      const getPage = getterOf(profile);
-      return (path) => {
-        if (path.startsWith(LABELS_COLLECTION)) {
-          return labelsGetter(getPage)(path);
-        }
-        if (scope !== undefined && path.startsWith(`/api/v3/workspaces/${String(scope)}/labels`)) {
-          // A 404 below a project id nobody read yet: the project or the feature.
-          return requireFeatureBelow(
-            LABELS, path, () => getPage(`${PROJECTS_COLLECTION}/${String(scope)}`), () => getPage(path),
-          );
-        }
-        return getPage(path);
-      };
-    },
-  };
-
+  // Only a --project typed on this command scopes the list: `scope`
+  // resolves it, so the profile is opened without it and the profile's
+  // default project never counts.
   group.addCommand(defineCollectionCommand({
     name: "list",
     description: "List labels by name, or with --project in that project's order of use",
     argument: null,
-    path: () => scope === undefined ? LABELS_COLLECTION : `/api/v3/workspaces/${String(scope)}/labels`,
+    scope: async (options, getPage) => {
+      const project = options.project;
+      if (typeof project !== "string") {
+        return "";
+      }
+      return isIdForm(project) ? project : String((await resolveProjectRef(getPage, project)).id);
+    },
+    path: (scope) => scope === "" ? LABELS_COLLECTION : `/api/v3/workspaces/${scope}/labels`,
+    // Below a project id nobody read yet, a 404 is the project or the feature.
+    feature: { feature: LABELS, parent: (scope) => scope === "" ? undefined : `${PROJECTS_COLLECTION}/${scope}` },
     projectHelp: "list in this project's order (labels its work packages use first); "
       + "only an explicit flag counts, the profile default project does not",
     row: (element) => flattenHalRecord(element),
     columns: LABEL_COLUMNS,
-  }, listRuntime));
+  }, {
+    ...helpers.collectionRuntime,
+    connect: (options) => helpers.collectionRuntime.connect({ ...options, project: undefined }),
+  }));
 
   withGetOptions(
     group.command("get").description("Show one label").argument("<label>", "label id or exact name"),
   ).action(async (raw: string, options: RecordOptions) => {
-    const profile = await helpers.openProfile(runtime, options);
-    const getPage = getterOf(profile);
+    const { getPage } = await helpers.openConnection(runtime, options);
     if (isIdForm(raw)) {
       const body = await readRecord(
-        getPage, `${LABELS_COLLECTION}/${raw}`, "label", raw, "run op-cli label list to see them.",
+        getPage, `${LABELS_COLLECTION}/${raw}`, `label ${raw} not found.`, "run op-cli label list to see them.",
       );
       helpers.renderRecord(runtime, options, flattenHalRecord(body));
       return;
@@ -530,7 +534,7 @@ function registerLabelGroup(
         }
       }
       return entries;
-    });
+    }, "pass the exact name (case counts) or the id; op-cli label list shows them.");
     const id = await resolveName(raw, source);
     helpers.renderRecord(runtime, options, flattenHalRecord(byId.get(id)));
   });

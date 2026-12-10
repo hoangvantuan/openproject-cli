@@ -1,33 +1,31 @@
 import type { Command } from "commander";
 
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { defineCollectionCommand, type CollectionColumn } from "../core/define.js";
+import {
+  defineCollectionCommand,
+  readRecord,
+  requireKnownFields,
+  type CollectionColumn,
+} from "../core/define.js";
 import {
   OpCliError,
-  unknownIfUnfinished,
-  writeFailure,
-  type WriteWording,
+  UNKNOWN_OUTCOME,
+  writeOnce,
 } from "../core/errors.js";
 import { flattenHalRecord } from "../core/hal.js";
-import {
-  apiDeleteRaw,
-  apiGet,
-  apiPatchRaw,
-  apiPostRaw,
-  type RawWriteResponse,
-} from "../core/http.js";
-import { withPageSize } from "../core/paginate.js";
+import { apiDeleteRaw, apiPatchRaw, apiPostRaw } from "../core/http.js";
+import { collectionTotal } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
-import type { ActiveProfile } from "../context/profile.js";
 import {
   USERS_COLLECTION,
   resolveGroupRef,
   resolveUserRef,
   type GetPage,
 } from "../context/principals.js";
-import { isIdForm, rankByCloseness } from "../context/resolve.js";
+import { isIdForm } from "../context/resolve.js";
 import type { GroupRuntime } from "./wp.js";
 import type { UserRegistrar } from "./users.js";
+import { USER_ARGUMENT_HELP, userLabel } from "./user-rates.js";
 
 const MY_PREFERENCES = "/api/v3/my_preferences";
 const USER_STATUSES = ["active", "locked", "invited", "registered"] as const;
@@ -56,9 +54,6 @@ const PREFERENCE_FIELDS: ReadonlyArray<string> = [
   "autoHidePopups", "dailyReminders", "immediateReminders", "pauseReminders", "workdays",
   "notifications", "user",
 ];
-
-/** The runtime, plus stdin where the host hands it over. */
-type StdinRuntime = GroupRuntime & { readonly readStdin?: () => Promise<string> };
 
 interface OutputOptions {
   readonly json?: boolean;
@@ -100,36 +95,6 @@ function accountAttributes(flags: AccountFlags): Record<string, unknown> {
   return payload;
 }
 
-/** --fields checked against a known record shape, before any traffic. */
-function requireKnownFields(raw: string | undefined, known: ReadonlyArray<string>): void {
-  if (raw === undefined) {
-    return;
-  }
-  const unknown = raw.split(",").map((name) => name.trim())
-    .find((name) => name !== "" && !known.includes(name));
-  if (unknown !== undefined) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `field "${unknown}" is not a column. Valid fields, closest first: ${rankByCloseness(unknown, known).join(", ")}.`,
-      "run the command without --fields to list every available column.",
-    );
-  }
-}
-
-/** A user write that never retries: a 5xx or an unfinished request is an unknown outcome. */
-async function userWrite(
-  attempt: () => Promise<RawWriteResponse>,
-  wording: WriteWording,
-): Promise<unknown> {
-  const response = await unknownIfUnfinished(attempt, wording);
-  if (response.status < 400) {
-    return response.body;
-  }
-  throw writeFailure(response.status, response.body, wording);
-}
-
-const UNKNOWN = "whether it was applied is unknown";
-
 /** One user read in full, with its raw links (the lock, unlock, and delete offers). */
 interface UserRecord {
   readonly id: number;
@@ -148,19 +113,12 @@ async function readUser(getPage: GetPage, raw: string): Promise<UserRecord> {
   if (raw !== "me" && !isIdForm(raw)) {
     path = `${USERS_COLLECTION}/${String((await resolveUserRef(getPage, raw)).id)}`;
   }
-  let body: Record<string, unknown>;
-  try {
-    body = (await getPage(path)) as Record<string, unknown>;
-  } catch (error) {
-    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-      throw new OpCliError(
-        "NOT_FOUND",
-        `user ${raw} was not found.`,
-        "check the id, or pass the user's exact login or name; op-cli user list shows them.",
-      );
-    }
-    throw error;
-  }
+  const body = (await readRecord(
+    getPage,
+    path,
+    `user ${raw} was not found.`,
+    "check the id, or pass the user's exact login or name; op-cli user list shows them.",
+  )) as Record<string, unknown>;
   if (typeof body.id !== "number" || typeof body.name !== "string") {
     throw new OpCliError("API_ERROR", `user ${raw} came back without an id or name.`);
   }
@@ -173,30 +131,18 @@ async function readUser(getPage: GetPage, raw: string): Promise<UserRecord> {
   };
 }
 
-function targetOf(user: UserRecord): string {
-  return `user ${user.name} (${String(user.id)})`;
-}
-
 /** What `--confirm` accepts for a user: id, login, and exact name; never `me`. */
 function acceptsOf(user: UserRecord): Array<string> {
   return [String(user.id), user.name, ...(user.login === undefined ? [] : [user.login])];
 }
 
 /** The number of memberships of a user, or undefined when the instance will not say. */
-async function membershipCount(getPage: GetPage, user: UserRecord): Promise<number | undefined> {
+function membershipCount(getPage: GetPage, user: UserRecord): Promise<number | undefined> {
   const href = user.links.memberships?.href;
   if (typeof href !== "string") {
-    return undefined;
+    return Promise.resolve(undefined);
   }
-  try {
-    const page = (await getPage(withPageSize(href, 1))) as { total?: unknown };
-    return typeof page.total === "number" ? page.total : undefined;
-  } catch (error) {
-    if (error instanceof OpCliError) {
-      return undefined;
-    }
-    throw error;
-  }
+  return collectionTotal(getPage, href);
 }
 
 function membershipSentence(count: number | undefined, verb: string): string {
@@ -206,7 +152,7 @@ function membershipSentence(count: number | undefined, verb: string): string {
 }
 
 /** Strips the one line break a pipe or `echo` adds after a password. */
-async function readPassword(runtime: StdinRuntime): Promise<string> {
+async function readPassword(runtime: GroupRuntime): Promise<string> {
   const readStdin = runtime.readStdin;
   if (readStdin === undefined) {
     throw new OpCliError(
@@ -228,19 +174,12 @@ async function readPassword(runtime: StdinRuntime): Promise<string> {
 
 /**
  * #98 Users and preferences: `user list|get|create|update|lock|unlock|
- * delete|preferences|preferences-update`. Instance-wide account writes
+ * delete|preferences|preferences-update`. Instance-wide user writes
  * are gated per ADR-0007 (ledger tiers); `create` invites by email unless
  * a password arrives on stdin, and never grants admin (maintainer
  * decision Q4, 2026-12-10).
  */
-export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, helpers) => {
-  const runtime = baseRuntime as StdinRuntime;
-
-  const open = async (options: OutputOptions): Promise<{ profile: ActiveProfile; getPage: GetPage }> => {
-    const profile = await helpers.openProfile(runtime, options);
-    return { profile, getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path) };
-  };
-
+export const registerUserAccountCommands: UserRegistrar = (user, runtime, helpers) => {
   const withContext = (command: Command): Command => command
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "accepted like on every command; users are not scoped to a project");
@@ -289,22 +228,22 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
     user
       .command("get")
       .description("Show one user")
-      .argument("<user>", "me, id, exact login, or exact name"),
+      .argument("<user>", USER_ARGUMENT_HELP),
   ).action(async (reference: string, options: OutputOptions) => {
-    const { getPage } = await open(options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     helpers.renderRecord(runtime, options, (await readUser(getPage, reference)).flat);
   });
 
   withOutput(
     user
       .command("create")
-      .description("Invite a new user by email, or create an active account with --password-stdin")
+      .description("Invite a new user by email, or create an active user with --password-stdin")
       .option("--email <address>", "email address (required)")
       .option("--login <login>", "login name (an invitation defaults it to the email)")
       .option("--first-name <name>", "first name")
       .option("--last-name <name>", "last name")
       .option("--language <code>", "language code, e.g. en (instance default if omitted)")
-      .option("--password-stdin", "read a password from stdin and create an active account instead of inviting"),
+      .option("--password-stdin", "read a password from stdin and create an active user instead of inviting"),
   ).action(async (options: OutputOptions & AccountFlags & { passwordStdin?: boolean }) => {
     runtime.setJsonMode(options.json === true);
     const attributes = accountAttributes(options);
@@ -319,21 +258,23 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
     if (active && (attributes.login === undefined || attributes.firstName === undefined || attributes.lastName === undefined)) {
       throw new OpCliError(
         "USAGE_ERROR",
-        "an active account needs --login, --first-name, and --last-name.",
+        "an active user needs --login, --first-name, and --last-name.",
         "pass all three, or leave out --password-stdin to invite by email.",
       );
     }
     const payload: Record<string, unknown> = {
       ...attributes,
+      // Required by UserCreateModel; admin rights go through user update only.
+      admin: false,
       status: active ? "active" : "invited",
       ...(active ? { password: await readPassword(runtime) } : {}),
     };
-    const { profile } = await open(options);
-    const body = await userWrite(
+    const { profile } = await helpers.openConnection(runtime, options);
+    const body = await writeOnce(
       () => apiPostRaw(profile.instanceUrl, profile.apiKey, USERS_COLLECTION, payload),
       {
         action: "create",
-        unknown: UNKNOWN,
+        unknown: UNKNOWN_OUTCOME,
         check: `run op-cli user list --name ${String(attributes.email)} before repeating the command, `
           + "so the user is not created twice.",
       },
@@ -352,8 +293,8 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
     confirmationOptions(
       user
         .command("update")
-        .description("Change another person's account: login, email, names, language, or admin rights")
-        .argument("<user>", "me, id, exact login, or exact name")
+        .description("Change a user: login, email, names, language, or admin rights")
+        .argument("<user>", USER_ARGUMENT_HELP)
         .option("--login <login>", "new login name")
         .option("--email <address>", "new email address")
         .option("--first-name <name>", "new first name")
@@ -380,24 +321,24 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       );
     }
     requireKnownFields(options.fields, USER_FIELDS);
-    const { profile, getPage } = await open(options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const target = await readUser(getPage, reference);
     const changes = Object.entries(wanted).filter(([key, value]) => target.flat[key] !== value);
     if (changes.length === 0) {
-      runtime.write(`${targetOf(target)} already has these values; nothing was written.\n`);
+      runtime.write(`${userLabel(target)} already has these values; nothing was written.\n`);
       return;
     }
     requireConfirmation(options, {
       command: "user update",
       tier: "confirm",
-      target: targetOf(target),
+      target: userLabel(target),
       accepts: acceptsOf(target),
       action: "change",
       preview: `Changes: ${changes
         .map(([key, value]) => `${key}: ${String(target.flat[key])} → ${String(value)}`)
         .join(", ")}.`,
     });
-    const body = await userWrite(
+    const body = await writeOnce(
       () => apiPatchRaw(
         profile.instanceUrl,
         profile.apiKey,
@@ -406,11 +347,11 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       ),
       {
         action: "update",
-        unknown: UNKNOWN,
+        unknown: UNKNOWN_OUTCOME,
         check: `run op-cli user get ${String(target.id)} to see the stored values before repeating the command.`,
       },
     );
-    helpers.renderRecord(runtime, options, flattenHalRecord(body), `${targetOf(target)} was updated`);
+    helpers.renderRecord(runtime, options, flattenHalRecord(body), `${userLabel(target)} was updated`);
   });
 
   withContext(
@@ -418,39 +359,39 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       user
         .command("lock")
         .description("Lock a user out of the instance, after explicit confirmation")
-        .argument("<user>", "me, id, exact login, or exact name"),
+        .argument("<user>", USER_ARGUMENT_HELP),
       "confirm",
     ),
   ).action(async (reference: string, options: OutputOptions & ConfirmationFlags) => {
-    const { profile, getPage } = await open(options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const target = await readUser(getPage, reference);
     if (target.links.lock === undefined) {
       throw new OpCliError(
         "USAGE_ERROR",
         target.flat.status === "locked"
-          ? `${targetOf(target)} is already locked.`
-          : `${targetOf(target)} cannot be locked by you (status ${String(target.flat.status)}).`,
-        `run op-cli user get ${String(target.id)} to see the account's status.`,
+          ? `${userLabel(target)} is already locked.`
+          : `${userLabel(target)} cannot be locked by you (status ${String(target.flat.status)}).`,
+        `run op-cli user get ${String(target.id)} to see the user's status.`,
       );
     }
     const count = await membershipCount(getPage, target);
     requireConfirmation(options, {
       command: "user lock",
       tier: "confirm",
-      target: targetOf(target),
+      target: userLabel(target),
       accepts: acceptsOf(target),
       action: "lock",
       preview: `A locked user cannot sign in or use the API until unlocked.${membershipSentence(count, "keep")}`,
     });
-    await userWrite(
+    await writeOnce(
       () => apiPostRaw(profile.instanceUrl, profile.apiKey, `${USERS_COLLECTION}/${String(target.id)}/lock`, {}),
       {
         action: "lock",
-        unknown: UNKNOWN,
-        check: `run op-cli user get ${String(target.id)} to see the account's status.`,
+        unknown: UNKNOWN_OUTCOME,
+        check: `run op-cli user get ${String(target.id)} to see the user's status.`,
       },
     );
-    runtime.write(`Locked ${targetOf(target)}.\n`);
+    runtime.write(`Locked ${userLabel(target)}.\n`);
   });
 
   withContext(
@@ -458,34 +399,34 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       user
         .command("unlock")
         .description("Unlock a locked user, after explicit confirmation")
-        .argument("<user>", "id, exact login, or exact name"),
+        .argument("<user>", USER_ARGUMENT_HELP),
       "yes",
     ),
   ).action(async (reference: string, options: OutputOptions & ConfirmationFlags) => {
-    const { profile, getPage } = await open(options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const target = await readUser(getPage, reference);
     if (target.links.unlock === undefined) {
       throw new OpCliError(
         "USAGE_ERROR",
-        `${targetOf(target)} is not locked (status ${String(target.flat.status)}).`,
+        `${userLabel(target)} is not locked (status ${String(target.flat.status)}).`,
         "only a locked user can be unlocked; op-cli user list --status locked shows them.",
       );
     }
     requireConfirmation(options, {
       command: "user unlock",
       tier: "yes",
-      target: targetOf(target),
+      target: userLabel(target),
       action: "unlock",
     });
-    await userWrite(
+    await writeOnce(
       () => apiDeleteRaw(profile.instanceUrl, profile.apiKey, `${USERS_COLLECTION}/${String(target.id)}/lock`),
       {
         action: "unlock",
-        unknown: UNKNOWN,
-        check: `run op-cli user get ${String(target.id)} to see the account's status.`,
+        unknown: UNKNOWN_OUTCOME,
+        check: `run op-cli user get ${String(target.id)} to see the user's status.`,
       },
     );
-    runtime.write(`Unlocked ${targetOf(target)}.\n`);
+    runtime.write(`Unlocked ${userLabel(target)}.\n`);
   });
 
   withContext(
@@ -493,16 +434,16 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       user
         .command("delete")
         .description("Delete a user permanently, after explicit confirmation")
-        .argument("<user>", "id, exact login, or exact name"),
+        .argument("<user>", USER_ARGUMENT_HELP),
       "confirm",
     ),
   ).action(async (reference: string, options: OutputOptions & ConfirmationFlags) => {
-    const { profile, getPage } = await open(options);
+    const { profile, getPage } = await helpers.openConnection(runtime, options);
     const target = await readUser(getPage, reference);
     if (target.links.delete === undefined) {
       throw new OpCliError(
         "PERMISSION_DENIED",
-        `${targetOf(target)} cannot be deleted by you; the instance offers no delete for this account.`,
+        `${userLabel(target)} cannot be deleted by you; the instance offers no delete for this user.`,
         "an administrator may need to allow user deletion in the instance's user settings, or lock the user instead.",
       );
     }
@@ -510,21 +451,21 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
     requireConfirmation(options, {
       command: "user delete",
       tier: "confirm",
-      target: targetOf(target),
+      target: userLabel(target),
       accepts: acceptsOf(target),
       preview: `Deleting a user is irreversible.${membershipSentence(count, "lose")}`,
     });
-    await userWrite(
+    await writeOnce(
       () => apiDeleteRaw(profile.instanceUrl, profile.apiKey, `${USERS_COLLECTION}/${String(target.id)}`),
       {
         action: "delete",
-        unknown: UNKNOWN,
+        unknown: UNKNOWN_OUTCOME,
         check: `run op-cli user get ${String(target.id)} to see whether the user still exists.`,
       },
     );
-    // 202: OpenProject deletes the account in a background job.
+    // 202: OpenProject deletes the user in a background job.
     runtime.write(
-      `Deletion of ${targetOf(target)} was accepted; OpenProject removes it in the background.\n`,
+      `Deletion of ${userLabel(target)} was accepted; OpenProject removes it in the background.\n`,
     );
   });
 
@@ -533,7 +474,7 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       .command("preferences")
       .description("Show your own preferences (time zone, formats, reminders, notifications)"),
   ).action(async (options: OutputOptions) => {
-    const { getPage } = await open(options);
+    const { getPage } = await helpers.openConnection(runtime, options);
     helpers.renderRecord(runtime, options, flattenHalRecord(await getPage(MY_PREFERENCES)));
   });
 
@@ -575,12 +516,12 @@ export const registerUserAccountCommands: UserRegistrar = (user, baseRuntime, he
       );
     }
     requireKnownFields(options.fields, PREFERENCE_FIELDS);
-    const { profile } = await open(options);
-    const body = await userWrite(
+    const { profile } = await helpers.openConnection(runtime, options);
+    const body = await writeOnce(
       () => apiPatchRaw(profile.instanceUrl, profile.apiKey, MY_PREFERENCES, payload),
       {
         action: "update",
-        unknown: UNKNOWN,
+        unknown: UNKNOWN_OUTCOME,
         check: "run op-cli user preferences to see the stored values before repeating the command.",
       },
     );

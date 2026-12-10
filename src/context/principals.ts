@@ -42,14 +42,18 @@ export interface RoleHit {
 /**
  * One live lookup over an uncached collection. Stored metadata has a
  * refresh to re-read the disk store; here refresh simply walks again.
+ * `hint` says where the valid names are listed: a miss here is never
+ * cured by `meta refresh`.
  */
 export function liveSource<V>(
   label: string,
   walk: () => Promise<ReadonlyArray<NamedEntry<V>>>,
+  hint: string,
 ): LookupSource<V> {
   let cache: Promise<ReadonlyArray<NamedEntry<V>>> | undefined;
   return {
     label,
+    hint,
     load: () => {
       cache ??= walk();
       return cache;
@@ -60,6 +64,14 @@ export function liveSource<V>(
     },
   };
 }
+
+const PRINCIPAL_HINT = "pass the exact name (case counts) or the id; "
+  + "op-cli user list and op-cli group list show them.";
+const ROLE_HINT = "pass the exact name (case counts) or the id; op-cli role list shows them.";
+const KIND_HINTS: Readonly<Record<"user" | "group", string>> = {
+  user: "pass the exact name or login (case counts), me, or the id; op-cli user list shows them.",
+  group: "pass the exact name (case counts) or the id; op-cli group list shows them.",
+};
 
 const KINDS: Readonly<Record<string, PrincipalKind>> = {
   User: "user",
@@ -140,7 +152,7 @@ export async function resolvePrincipalId(getPage: GetPage, raw: string): Promise
   if (isIdForm(raw)) {
     return Number(raw);
   }
-  return resolveName(raw, liveSource("principal", () => walkPrincipals(getPage)));
+  return resolveName(raw, liveSource("principal", () => walkPrincipals(getPage), PRINCIPAL_HINT));
 }
 
 /** Roles, each by name or id; one walk serves them all. */
@@ -148,7 +160,7 @@ export async function resolveRoleIds(
   getPage: GetPage,
   raws: ReadonlyArray<string>,
 ): Promise<Array<number>> {
-  const source = liveSource("role", () => walkRoles(getPage));
+  const source = liveSource("role", () => walkRoles(getPage), ROLE_HINT);
   const ids: Array<number> = [];
   for (const raw of raws) {
     ids.push(isIdForm(raw) ? Number(raw) : await resolveName(raw, source));
@@ -172,7 +184,7 @@ export async function resolveRoleRef(getPage: GetPage, raw: string): Promise<Rol
   const id = await resolveName(raw, liveSource("role", async () => {
     latest = await walkRoles(getPage);
     return latest;
-  }));
+  }, ROLE_HINT));
   return { id, name: latest.find((entry) => entry.value === id)?.name ?? raw };
 }
 
@@ -183,10 +195,26 @@ export async function resolveRoleRef(getPage: GetPage, raw: string): Promise<Rol
  * are an ambiguity listing `id (login)`.
  */
 export async function resolveUserRef(getPage: GetPage, raw: string): Promise<PrincipalHit> {
-  if (raw === "me" || isIdForm(raw)) {
-    return readPrincipal(getPage, `${USERS_COLLECTION}/${raw}`, "user", raw);
+  return (await resolveUserRefs(getPage, [raw]))[0] as PrincipalHit;
+}
+
+/**
+ * Several users, in order, as resolveUserRef resolves one; however many
+ * are names or logins, the principals are walked once (once more on a
+ * miss), not once per name.
+ */
+export async function resolveUserRefs(
+  getPage: GetPage,
+  raws: ReadonlyArray<string>,
+): Promise<Array<PrincipalHit>> {
+  const byName = kindResolver(getPage, "user");
+  const hits: Array<PrincipalHit> = [];
+  for (const raw of raws) {
+    hits.push(raw === "me" || isIdForm(raw)
+      ? await readPrincipal(getPage, `${USERS_COLLECTION}/${raw}`, "user", raw)
+      : await byName(raw));
   }
-  return resolveKind(getPage, raw, "user");
+  return hits;
 }
 
 /**
@@ -197,15 +225,17 @@ export async function resolveGroupRef(getPage: GetPage, raw: string): Promise<Pr
   if (isIdForm(raw)) {
     return readPrincipal(getPage, `${GROUPS_COLLECTION}/${raw}`, "group", raw);
   }
-  return resolveKind(getPage, raw, "group");
+  return kindResolver(getPage, "group")(raw);
 }
 
-/** Name (and, for users, login) resolution over the principals of one kind. */
-async function resolveKind(
+/**
+ * Name (and, for users, login) resolution over the principals of one
+ * kind. The resolver it returns shares one walk across every name.
+ */
+function kindResolver(
   getPage: GetPage,
-  raw: string,
   kind: "user" | "group",
-): Promise<PrincipalHit> {
+): (raw: string) => Promise<PrincipalHit> {
   let latest: ReadonlyArray<PrincipalHit> = [];
   const source = liveSource<number>(kind, async () => {
     latest = (await walkPrincipalHits(getPage)).filter((hit) => hit.kind === kind);
@@ -218,13 +248,15 @@ async function resolveKind(
         ? [byName]
         : [byName, { name: hit.login, owner, value: hit.id }];
     });
-  });
-  const id = await resolveName(raw, source);
-  const hit = latest.find((candidate) => candidate.id === id);
-  if (hit === undefined) {
-    throw new OpCliError("INTERNAL_ERROR");
-  }
-  return hit;
+  }, KIND_HINTS[kind]);
+  return async (raw) => {
+    const id = await resolveName(raw, source);
+    const hit = latest.find((candidate) => candidate.id === id);
+    if (hit === undefined) {
+      throw new OpCliError("INTERNAL_ERROR");
+    }
+    return hit;
+  };
 }
 
 async function readOne(

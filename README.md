@@ -135,12 +135,12 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   change someone else saves in between is lost. A change that is already
   true writes nothing. `group delete` is accepted by OpenProject and
   finished in the background.
-- **User accounts are admin territory.** `user create` invites by email
-  by default; `--password-stdin` instead creates an active account from a
+- **Managing users is admin territory.** `user create` invites by email
+  by default; `--password-stdin` instead creates an active user from a
   password read on stdin, never from a flag. Create never grants admin:
   `user update --admin` does, behind `--confirm`. A user is `me`, an id,
   an exact login, or an exact name. `user delete` is answered as accepted:
-  OpenProject removes the account in the background.
+  OpenProject removes the user in the background.
 - **Workspace is another word for project.** OpenProject 17 renamed projects
   to workspaces in its API. `--workspace` is accepted wherever `--project` is
   (both may name the same project; different projects are refused), and
@@ -160,9 +160,9 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
   `user rate-update`, `user rate-delete`, `user working-hours-delete`,
   `user non-working-delete`, and `wp unwatch --user` naming another user
-  need `--yes`; `group delete`,
-  `project delete`, `user delete`, `user lock`, and `user update`
-  needs `--confirm` followed by the target's exact id or name (a project's
+  need `--yes`; `group delete`, `project delete`, `user delete`,
+  `user lock`, and `user update` need `--confirm` followed by the
+  target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the
   wrong record. Without the flag the command prints what it would remove
   and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.
