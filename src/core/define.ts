@@ -178,8 +178,11 @@ export const WORK_PACKAGE_ARGUMENT: CollectionArgument = {
  */
 export interface CollectionFeature {
   readonly feature: Feature;
-  /** Path of the resource the collection hangs below, for one id. */
-  readonly parent?: (id: string) => string;
+  /**
+   * Path of the resource the collection hangs below, for one id;
+   * undefined when that id lists a top-level root.
+   */
+  readonly parent?: (id: string) => string | undefined;
 }
 
 export interface CollectionSpec {
@@ -190,6 +193,15 @@ export interface CollectionSpec {
    * (a top-level list such as `user list`; `path` then receives "").
    */
   readonly argument?: CollectionArgument | null;
+  /**
+   * For a top-level list (argument null) whose endpoint a flag chooses
+   * and that flag needs resolving (`label list --project`): the id `path`
+   * receives, after the profile is connected. Default "".
+   */
+  readonly scope?: (
+    options: ParsedOptions,
+    getPage: (path: string) => Promise<unknown>,
+  ) => Promise<string>;
   /**
    * Endpoint of the collection for one id, without pageSize or filters.
    * The parsed options are passed for lists whose endpoint depends on a
@@ -367,7 +379,9 @@ export function defineCollectionCommand(
     spec.validate?.(options);
     const getPage = await runtime.connect(options);
     const resolve = spec.resolve?.(getPage) ?? ((row) => Promise.resolve(row));
-    const id = argument?.toId === undefined ? reference : await argument.toId(getPage, reference);
+    const id = argument === null
+      ? await spec.scope?.(options, getPage) ?? ""
+      : argument.toId === undefined ? reference : await argument.toId(getPage, reference);
     const filters = spec.filters === undefined ? [] : await spec.filters(options, getPage);
     const base = spec.path(id, options);
     const root = filters.length === 0
@@ -457,14 +471,14 @@ function featureGuard(
   if (guard === undefined) {
     return getPage;
   }
-  const parent = guard.parent;
+  const parent = guard.parent?.(id);
   if (parent === undefined) {
     return (path) => requireFeature(guard.feature, path, () => getPage(path));
   }
   return (path) => requireFeatureBelow(
     guard.feature,
     path,
-    () => getPage(parent(id)),
+    () => getPage(parent),
     () => getPage(path),
   );
 }

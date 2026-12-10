@@ -6,15 +6,14 @@ import {
   rowViewOf,
   withRecordOptions,
   type CollectionColumn,
-  type CollectionRuntime,
 } from "../core/define.js";
 import { OpCliError, rewordNotFound, unknownIfUnfinished, writeFailure } from "../core/errors.js";
-import { featureUnavailable, requireFeature, requireFeatureBelow, type Feature } from "../core/feature.js";
+import { featureUnavailable, requireFeature, type Feature } from "../core/feature.js";
 import { filtersQuery } from "../core/filters.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiGet, apiPostRaw } from "../core/http.js";
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
-import { PROJECTS_COLLECTION } from "../context/projectref.js";
+import { PROJECTS_COLLECTION, resolveProjectRef } from "../context/projectref.js";
 import {
   loadProjectVocabulary,
   loadStoredMetadata,
@@ -22,7 +21,7 @@ import {
   refreshStoredMetadata,
   type StoredMetadata,
 } from "../context/metadata.js";
-import { parseProjectOverride, type ActiveProfile } from "../context/profile.js";
+import type { ActiveProfile } from "../context/profile.js";
 import {
   explicitCustomFieldKey,
   isIdForm,
@@ -513,44 +512,31 @@ function registerLabelGroup(
     .command("label")
     .description("Inspect and create work package labels (API v3 has no label update or delete)");
 
-  // Only a --project typed on this command scopes the list (the profile
-  // default never does); `path` runs after `connect`, which records it.
-  let scope: number | undefined;
-  const listRuntime: CollectionRuntime = {
-    ...helpers.collectionRuntime,
-    connect: async (options) => {
-      const explicit = typeof options.project === "string";
-      const profile = await runtime.resolve({
-        profile: typeof options.profile === "string" ? options.profile : undefined,
-        project: explicit ? parseProjectOverride(options.project as string) : undefined,
-      });
-      scope = explicit ? profile.project : undefined;
-      const getPage = getterOf(profile);
-      return (path) => {
-        if (path.startsWith(LABELS_COLLECTION)) {
-          return labelsGetter(getPage)(path);
-        }
-        if (scope !== undefined && path.startsWith(`/api/v3/workspaces/${String(scope)}/labels`)) {
-          // A 404 below a project id nobody read yet: the project or the feature.
-          return requireFeatureBelow(
-            LABELS, path, () => getPage(`${PROJECTS_COLLECTION}/${String(scope)}`), () => getPage(path),
-          );
-        }
-        return getPage(path);
-      };
-    },
-  };
-
+  // Only a --project typed on this command scopes the list: `scope`
+  // resolves it, so the profile is opened without it and the profile's
+  // default project never counts.
   group.addCommand(defineCollectionCommand({
     name: "list",
     description: "List labels by name, or with --project in that project's order of use",
     argument: null,
-    path: () => scope === undefined ? LABELS_COLLECTION : `/api/v3/workspaces/${String(scope)}/labels`,
+    scope: async (options, getPage) => {
+      const project = options.project;
+      if (typeof project !== "string") {
+        return "";
+      }
+      return isIdForm(project) ? project : String((await resolveProjectRef(getPage, project)).id);
+    },
+    path: (scope) => scope === "" ? LABELS_COLLECTION : `/api/v3/workspaces/${scope}/labels`,
+    // Below a project id nobody read yet, a 404 is the project or the feature.
+    feature: { feature: LABELS, parent: (scope) => scope === "" ? undefined : `${PROJECTS_COLLECTION}/${scope}` },
     projectHelp: "list in this project's order (labels its work packages use first); "
       + "only an explicit flag counts, the profile default project does not",
     row: (element) => flattenHalRecord(element),
     columns: LABEL_COLUMNS,
-  }, listRuntime));
+  }, {
+    ...helpers.collectionRuntime,
+    connect: (options) => helpers.collectionRuntime.connect({ ...options, project: undefined }),
+  }));
 
   withGetOptions(
     group.command("get").description("Show one label").argument("<label>", "label id or exact name"),

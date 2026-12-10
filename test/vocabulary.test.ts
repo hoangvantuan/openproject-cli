@@ -681,6 +681,38 @@ describe("label", () => {
     expect(recorded.map((entry) => entry.path)).toEqual(["/api/v3/workspaces/12/labels?pageSize=100"]);
   });
 
+  test("a 404 below an existing --project is FEATURE_UNAVAILABLE", async () => {
+    installApi([
+      { path: "/api/v3/workspaces/12/labels?pageSize=100", status: 404, body: NOT_FOUND_BODY },
+      { path: "/api/v3/projects/12", body: { _type: "Project", id: 12, identifier: "test-project", name: "Test Project" } },
+    ]);
+    const result = await op(["label", "list", "--project", "12"]);
+    expect(result.exitCode).toBe(9);
+    expect(result.stderr).toContain("[FEATURE_UNAVAILABLE] The instance does not offer Labels");
+  });
+
+  test("a 404 below a --project that does not exist stays NOT_FOUND", async () => {
+    installApi([
+      { path: "/api/v3/workspaces/99/labels?pageSize=100", status: 404, body: NOT_FOUND_BODY },
+      { path: "/api/v3/projects/99", status: 404, body: NOT_FOUND_BODY },
+    ]);
+    const result = await op(["label", "list", "--project", "99"]);
+    expect(result.exitCode).toBe(4);
+    expect(result.stderr).toContain("[NOT_FOUND]");
+  });
+
+  test("--project by identifier resolves the project before listing in its order", async () => {
+    const recorded = installApi([
+      { path: "/api/v3/projects?pageSize=100", body: { _type: "Collection", total: 1, count: 1, _embedded: { elements: [
+        { _type: "Project", id: 12, identifier: "test-project", name: "Test Project", _links: { self: { href: "/api/v3/projects/12" } } },
+      ] } } },
+      { path: "/api/v3/workspaces/12/labels?pageSize=100", body: NO_LABELS },
+    ]);
+    const result = await op(["label", "list", "--project", "test-project", "--json"]);
+    expect(result).toEqual({ exitCode: 0, stdout: "[]\n", stderr: "" });
+    expect(recorded.filter((entry) => entry.path.includes("/labels"))).toHaveLength(1);
+  });
+
   test("an instance without labels is FEATURE_UNAVAILABLE", async () => {
     installApi([{ path: "/api/v3/labels?pageSize=100", status: 404, body: NOT_FOUND_BODY }]);
     const result = await op(["label", "list"]);
