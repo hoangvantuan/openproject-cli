@@ -2,6 +2,7 @@ import { Command } from "commander";
 
 import {
   defineCollectionCommand,
+  explicitProjectOnly,
   readRecord,
   withRecordOptions,
   type CollectionColumn,
@@ -69,9 +70,6 @@ export const registerGridGroup: GroupRegistrar = (program, runtime, helpers) => 
   const grid = new Command("grid")
     .description("Inspect grids, the widget layouts of My page, project overviews and boards (read-only)");
 
-  // Only a --project typed on this command scopes the list: the filters
-  // resolve it, so the profile is opened without it and the profile's
-  // default project never counts.
   grid.addCommand(defineCollectionCommand({
     name: "list",
     description: "List the grids you can see: your My page, project overviews and boards",
@@ -107,6 +105,8 @@ export const registerGridGroup: GroupRegistrar = (program, runtime, helpers) => 
       if (options.myPage === true) {
         scopes.push({ name: "scope", operator: "=", values: ["/my/page"] });
       } else if (typeof options.project === "string") {
+        // The scope names the identifier, so even a numeric --project is
+        // read (one GET); view list's id filter needs no request.
         const { identifier } = await resolveProjectRef(getPage, options.project);
         const page = `/projects/${identifier}${options.boards === true ? "/boards" : ""}`;
         scopes.push({ name: "scope", operator: "=", values: [page] });
@@ -115,10 +115,7 @@ export const registerGridGroup: GroupRegistrar = (program, runtime, helpers) => 
     },
     row: flattenGrid,
     columns: GRID_COLUMNS,
-  }, {
-    ...helpers.collectionRuntime,
-    connect: (options) => helpers.collectionRuntime.connect({ ...options, project: undefined }),
-  }));
+  }, explicitProjectOnly(helpers.collectionRuntime)));
 
   withRecordOptions(
     grid

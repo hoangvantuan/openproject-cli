@@ -2,6 +2,7 @@ import { Command } from "commander";
 
 import {
   defineCollectionCommand,
+  explicitProjectOnly,
   readRecord,
   withRecordOptions,
   type CollectionColumn,
@@ -14,7 +15,7 @@ import type { WpFilter } from "../core/filters.js";
 import { flattenHalLink, flattenHalRecord } from "../core/hal.js";
 import { apiPostRaw } from "../core/http.js";
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
-import { liveSource } from "../context/principals.js";
+import { liveSource, type GetPage } from "../context/principals.js";
 import { resolveProjectRef } from "../context/projectref.js";
 import { isIdForm, resolveName, type NamedEntry } from "../context/resolve.js";
 import {
@@ -26,8 +27,6 @@ import {
   type QueryScopeOptions,
 } from "./query.js";
 import type { GroupRegistrar } from "./wp.js";
-
-type GetPage = (path: string) => Promise<unknown>;
 
 const VIEWS_COLLECTION = "/api/v3/views";
 
@@ -146,9 +145,6 @@ export const registerViewGroup: GroupRegistrar = (program, runtime, helpers) => 
   const view = new Command("view")
     .description("Inspect and publish views: saved queries shown as a table, team planner, or calendar");
 
-  // Only a --project typed on this command scopes the list: the filters
-  // resolve it, so the profile is opened without it and the profile's
-  // default project never counts.
   view.addCommand(defineCollectionCommand({
     name: "list",
     description: "List the views you can see, optionally of one project or one type",
@@ -176,6 +172,8 @@ export const registerViewGroup: GroupRegistrar = (program, runtime, helpers) => 
     filters: async (options, getPage) => {
       const filters: Array<WpFilter> = [];
       if (typeof options.project === "string") {
+        // The filter takes the id, so a numeric --project sends no request
+        // (the CLI-wide rule); grid list reads it for the identifier.
         const id = isIdForm(options.project)
           ? options.project
           : String((await resolveProjectRef(getPage, options.project)).id);
@@ -190,10 +188,7 @@ export const registerViewGroup: GroupRegistrar = (program, runtime, helpers) => 
     },
     row: flattenView,
     columns: VIEW_COLUMNS,
-  }, {
-    ...helpers.collectionRuntime,
-    connect: (options) => helpers.collectionRuntime.connect({ ...options, project: undefined }),
-  }));
+  }, explicitProjectOnly(helpers.collectionRuntime)));
 
   withRecordOptions(
     view

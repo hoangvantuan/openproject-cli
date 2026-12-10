@@ -13,7 +13,7 @@ import {
   rowViewOf,
   type CollectionColumn,
 } from "../core/define.js";
-import { flattenHalLink, flattenHalRecord, halRefId } from "../core/hal.js";
+import { flattenHalLink, flattenHalRecord, halRefId, lastSegment } from "../core/hal.js";
 import { apiGet } from "../core/http.js";
 import {
   DEFAULT_PAGE_SIZE,
@@ -180,15 +180,6 @@ export function refuseDefault(reference: string): void {
   if (reference.trim() === "default") {
     refuseDefaultQuery();
   }
-}
-
-/** The last path segment of an href, decoded; undefined when there is none. */
-export function lastSegment(href: unknown): string | undefined {
-  if (typeof href !== "string") {
-    return undefined;
-  }
-  const tail = href.split("/").filter((part) => part !== "").pop();
-  return tail === undefined ? undefined : decodeURIComponent(tail);
 }
 
 interface QueryCandidate {

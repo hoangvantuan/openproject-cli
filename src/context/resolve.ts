@@ -105,6 +105,16 @@ export function rankByCloseness(
   );
 }
 
+/**
+ * "a, b, c": the `max` names closest to `raw`, then "and N more" when the
+ * list is longer, so a long vocabulary does not flood the message.
+ */
+export function closestNames(raw: string, names: ReadonlyArray<string>, max = 10): string {
+  const ranked = rankByCloseness(raw, names);
+  const shown = ranked.slice(0, max).join(", ");
+  return ranked.length > max ? `${shown} and ${String(ranked.length - max)} more` : shown;
+}
+
 export interface LookupSource<V> {
   /** Noun used in failure messages, e.g. `status`, `assignee`. */
   readonly label: string;

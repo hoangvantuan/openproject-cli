@@ -287,6 +287,21 @@ describe("query filter-get", () => {
     expect(result.stderr).toContain('query filter "statu" not found');
     expect(result.stderr).toContain("status, assignee");
   });
+
+  // A project offers ~60 filters: the message names the 10 closest only.
+  test("a miss among many filters lists the 10 closest and counts the rest", async () => {
+    const env = await makeProfile(12);
+    const many = Array.from({ length: 14 }, (_, index) => filterSchema(`customField${String(index + 1)}`, {}));
+    installGets({
+      [PROJECT_SCHEMAS]: schemaCollection([STATUS_SCHEMA, ...many], PROJECT_SCHEMAS),
+    });
+    const result = await runQuery(env, ["filter-get", "statu"]);
+    expect(result.exitCode).toBe(4);
+    expect(result.stderr).toContain("closest first: status, customField1, ");
+    expect(result.stderr).toContain(" and 5 more.");
+    expect(result.stderr).toContain("customField9 and 5 more.");
+    expect(result.stderr).not.toContain("customField10");
+  });
 });
 
 describe("query column-get / operator-get / sort-by-get", () => {

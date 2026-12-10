@@ -233,16 +233,18 @@ export function writeFailure(
 /**
  * Runs a read and replaces a NOT_FOUND it throws with `missing()`, the
  * wording that names the record; any other failure passes through.
+ * `missing` gets the original error, to keep its message and change
+ * only the hint.
  */
 export async function rewordNotFound<T>(
   read: () => Promise<T>,
-  missing: () => OpCliError,
+  missing: (original: OpCliError) => OpCliError,
 ): Promise<T> {
   try {
     return await read();
   } catch (error) {
     if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-      throw missing();
+      throw missing(error);
     }
     throw error;
   }

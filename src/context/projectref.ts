@@ -96,15 +96,30 @@ export function nonProjectKind(element: unknown): string | undefined {
     : undefined;
 }
 
-/** A project-shaped element, or undefined for anything else, portfolios and programs included. */
+/**
+ * The kind of any element of the projects collection, as list columns
+ * show it: "portfolio", "program", or "project" (also for no `_type`).
+ */
+export function workspaceKind(element: unknown): string {
+  return nonProjectKind(element) ?? "project";
+}
+
+/** "Demo (21)": how messages name a resolved project, after "project ". */
+export function projectLabel(hit: Pick<ProjectHit, "id" | "name">): string {
+  return `${hit.name} (${String(hit.id)})`;
+}
+
+/**
+ * A project-shaped element, or undefined when a field is missing. It does
+ * not check the kind: callers refuse portfolios and programs first.
+ */
 export function hitOf(element: unknown): ProjectHit | undefined {
   const candidate = element as {
     readonly id?: unknown;
     readonly identifier?: unknown;
     readonly name?: unknown;
   };
-  return nonProjectKind(element) === undefined
-    && typeof candidate.id === "number"
+  return typeof candidate.id === "number"
     && typeof candidate.identifier === "string"
     && typeof candidate.name === "string"
     ? {

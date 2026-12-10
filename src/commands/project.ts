@@ -37,6 +37,7 @@ import {
   resolvePrincipalId,
   resolveRoleIds,
   ROLES_COLLECTION,
+  type GetPage,
 } from "../context/principals.js";
 import {
   parseProjectOverride,
@@ -59,6 +60,7 @@ import {
 import {
   nonProjectKind,
   PROJECTS_COLLECTION,
+  projectLabel,
   resolveProjectRef,
   type ProjectHit,
   withMovedRetry,
@@ -105,12 +107,11 @@ type OutputOptions = {
   readonly fields?: string;
 };
 
-type ScopeOptions = OutputOptions & {
+/** The output and profile flags every project verb takes. */
+export type ScopeOptions = OutputOptions & {
   readonly profile?: string;
   readonly project?: string;
 };
-
-type GetPage = (path: string) => Promise<unknown>;
 
 /** The shared opening: JSON mode first, then the profile behind the flags. */
 async function connect(
@@ -125,6 +126,20 @@ async function connect(
   return {
     profile,
     getPage: (path) => apiGet(profile.instanceUrl, profile.apiKey, path),
+  };
+}
+
+/** Connects defineCollectionCommand lists under `project` to the profile and output. */
+function collectionRuntime(runtime: ProjectRuntime): CollectionRuntime {
+  return {
+    connect: async (options) => (await connect(runtime, {
+      ...(typeof options.profile === "string" ? { profile: options.profile } : {}),
+      ...(typeof options.project === "string" ? { project: options.project } : {}),
+      json: options.json === true,
+    })).getPage,
+    write: runtime.write,
+    writeErr: runtime.writeErr,
+    setJsonMode: runtime.setJsonMode,
   };
 }
 
@@ -181,8 +196,7 @@ async function findMembershipId(
   if (ids.length === 0) {
     throw new OpCliError(
       "NOT_FOUND",
-      `"${principal}" is not a member of project ${hit.name} `
-        + `(${String(hit.id)}).`,
+      `"${principal}" is not a member of project ${projectLabel(hit)}.`,
       "run op-cli meta members to see the current members.",
     );
   }
@@ -351,10 +365,12 @@ export interface MemberHelpers {
   readonly findMembershipId: typeof findMembershipId;
   /** Drops the project's stored vocabulary after a membership write. */
   readonly membershipChanged: typeof membershipChanged;
+  /** Connects defineCollectionCommand lists to the profile and output. */
+  readonly collectionRuntime: typeof collectionRuntime;
 }
 
 const MEMBER_HELPERS: MemberHelpers = {
-  connect, renderRecord, projectWrite, findMembershipId, membershipChanged,
+  connect, renderRecord, projectWrite, findMembershipId, membershipChanged, collectionRuntime,
 };
 
 /**
@@ -370,10 +386,12 @@ export interface ProjectHelpers {
   readonly projectWrite: typeof projectWrite;
   /** The --identifier a create or copy needs; USAGE_ERROR when missing. */
   readonly requireIdentifier: typeof requireIdentifier;
+  /** Connects defineCollectionCommand lists to the profile and output. */
+  readonly collectionRuntime: typeof collectionRuntime;
 }
 
 const PROJECT_HELPERS: ProjectHelpers = {
-  connect, renderRecord, projectWrite, requireIdentifier,
+  connect, renderRecord, projectWrite, requireIdentifier, collectionRuntime,
 };
 
 /**
@@ -729,7 +747,7 @@ export function registerProjectCommands(
         runtime,
         options,
         flattenHalRecord(body),
-        `project ${hit.name} (${String(hit.id)}) was updated`,
+        `project ${projectLabel(hit)} was updated`,
       );
     });
 
@@ -755,7 +773,7 @@ export function registerProjectCommands(
         `${PROJECTS_COLLECTION}/${String(hit.id)}/favorite`,
         {},
       );
-      runtime.write(`Starred project ${hit.name} (${String(hit.id)}).\n`);
+      runtime.write(`Starred project ${projectLabel(hit)}.\n`);
     });
 
   project
@@ -776,7 +794,7 @@ export function registerProjectCommands(
         profile.apiKey,
         `${PROJECTS_COLLECTION}/${String(hit.id)}/favorite`,
       );
-      runtime.write(`Unstarred project ${hit.name} (${String(hit.id)}).\n`);
+      runtime.write(`Unstarred project ${projectLabel(hit)}.\n`);
     });
 
   // ---------------------------------------------------------------------------
@@ -1020,7 +1038,7 @@ export function registerProjectCommands(
         command: "project member remove",
         tier: "yes",
         target: `membership ${String(membershipId)} of ${JSON.stringify(principal)} `
-          + `in project ${hit.name} (${String(hit.id)})`,
+          + `in project ${projectLabel(hit)}`,
       });
       await apiDelete(
         profile.instanceUrl,

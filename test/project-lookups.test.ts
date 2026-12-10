@@ -194,7 +194,29 @@ describe("project available-parents", () => {
     expect(result.stderr).toBe("");
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatch(/ID\s+IDENTIFIER\s+NAME\s+TYPE/);
-    expect(result.stdout).toMatch(/74\s+candidate-74\s+Candidate 74\s+Portfolio/);
+    expect(result.stdout).toMatch(/74\s+candidate-74\s+Candidate 74\s+portfolio/);
+    expect(result.stdout).toMatch(/3\s+candidate-3\s+Candidate 3\s+project/);
+  });
+
+  // Same kind words as query available-projects: lowercase, never null.
+  test("--json gives the kind in lowercase, project when the element has no _type", async () => {
+    const untyped = candidate(5);
+    delete untyped._type;
+    installGets({
+      [`${PARENTS}?pageSize=100`]: parentsPage([candidate(74, "Portfolio"), untyped], 2, 1, 100, false),
+    });
+
+    const result = await run(
+      ["project", "available-parents", "--json", "--fields", "id,type"],
+      await makeProfile(),
+      {},
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual([
+      { id: 74, type: "portfolio" },
+      { id: 5, type: "project" },
+    ]);
   });
 
   test("--project asks for one project's candidates and --all keeps paging with of", async () => {

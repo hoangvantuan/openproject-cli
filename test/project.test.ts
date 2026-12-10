@@ -584,7 +584,8 @@ describe("project update", () => {
       _links: { status: { href: "/api/v3/project_statuses/at_risk" } },
     });
     expect(JSON.parse(result.stdout)).toEqual({
-      status: { id: null, name: "At risk" },
+      // A project status is named by a string id, kept from the href.
+      status: { id: "at_risk", name: "At risk" },
       statusExplanation: { format: "markdown", raw: "Waiting for the vendor", html: "" },
     });
   });

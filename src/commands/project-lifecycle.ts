@@ -1,13 +1,16 @@
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import { requireKnownFields } from "../core/define.js";
-import { OpCliError } from "../core/errors.js";
+import { OpCliError, rewordNotFound } from "../core/errors.js";
 import { filtersQuery, type WpFilter } from "../core/filters.js";
+import { lastSegment } from "../core/hal.js";
 import { apiPatchRaw, apiPost, apiPostLocation } from "../core/http.js";
 import { collectionTotal } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
+import type { GetPage } from "../context/principals.js";
 import type { ActiveProfile } from "../context/profile.js";
 import {
   PROJECTS_COLLECTION,
+  projectLabel,
   resolveProjectRef,
   withMovedRetry,
   WORKSPACES_COLLECTION,
@@ -20,16 +23,8 @@ import {
   type ProjectHelpers,
   type ProjectRegistrar,
   type ProjectRuntime,
+  type ScopeOptions,
 } from "./project.js";
-
-type ScopeOptions = {
-  readonly json?: boolean;
-  readonly fields?: string;
-  readonly profile?: string;
-  readonly project?: string;
-};
-
-type GetPage = (path: string) => Promise<unknown>;
 
 /** The fields of the record `project copy` prints: known before any request. */
 const COPY_FIELDS: ReadonlyArray<string> = [
@@ -50,7 +45,7 @@ async function readProject(
 }
 
 function describe(hit: ProjectHit): string {
-  return `project ${hit.name} (${String(hit.id)})`;
+  return `project ${projectLabel(hit)}`;
 }
 
 /**
@@ -76,7 +71,7 @@ async function archiveBlastRadius(getPage: GetPage, hit: ProjectHit): Promise<st
   ].filter((part): part is string => part !== undefined);
   return parts.length === 0
     ? undefined
-    : `Project ${hit.name} (${String(hit.id)}) has ${parts.join(" and ")}; `
+    : `Project ${projectLabel(hit)} has ${parts.join(" and ")}; `
       + "they lose access until it is unarchived.";
 }
 
@@ -216,21 +211,15 @@ function registerUnarchive(
     .option("--project <name-or-id>", "override the profile default project")
     .action(async (reference: string, options: ScopeOptions) => {
       const { profile, getPage } = await helpers.connect(runtime, options);
-      let found: { hit: ProjectHit; active: boolean };
-      try {
-        found = await readProject(getPage, reference);
-      } catch (error) {
-        if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-          throw new OpCliError(
-            "NOT_FOUND",
-            error.message,
-            "only an administrator can see archived projects; "
-              + "run op-cli project list --archived to see the ones you can.",
-          );
-        }
-        throw error;
-      }
-      const { hit, active } = found;
+      const { hit, active } = await rewordNotFound(
+        () => readProject(getPage, reference),
+        (original) => new OpCliError(
+          "NOT_FOUND",
+          original.message,
+          "only an administrator can see archived projects; "
+            + "run op-cli project list --archived to see the ones you can.",
+        ),
+      );
       if (active) {
         throw new OpCliError(
           "USAGE_ERROR",
@@ -280,6 +269,9 @@ function registerCopy(
       const notify = options.notify === true;
       const { profile, getPage } = await helpers.connect(runtime, options);
       const hit = await resolveProjectRef(getPage, reference);
+      // No parent is sent: OpenProject's copy keeps the source's parent
+      // when the user may add subprojects to it (Projects::CopyService,
+      // release/18.0; live 2026-12-10 on a throwaway child project).
       const attributes = { name, identifier };
       const switches = only === undefined
         ? {}
@@ -306,7 +298,7 @@ function registerCopy(
         identifier,
         only: only ?? null,
         notify,
-        jobStatus: location === undefined ? null : location.split("/").pop() ?? null,
+        jobStatus: lastSegment(location) ?? null,
       };
       if (options.json === true || options.fields !== undefined) {
         helpers.renderRecord(runtime, options, record);
