@@ -997,36 +997,36 @@ operations:
     method: GET
     path: "/api/v3/principals/{id}/hourly_rates"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rates"
     tier: none
   - operationId: create_principal_hourly_rate
     method: POST
     path: "/api/v3/principals/{id}/hourly_rates"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rate-add"
     tier: none
   - operationId: get_principal_hourly_rate
     method: GET
     path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rate-get"
     tier: none
   - operationId: update_principal_hourly_rate
     method: PATCH
     path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rate-update"
     tier: yes
   - operationId: delete_principal_hourly_rate
     method: DELETE
     path: "/api/v3/principals/{id}/hourly_rates/{rate_id}"
     tag: "Hourly rates"
-    state: planned
-    issue: 102
+    state: command
+    command: "user rate-delete"
     tier: yes
   - operationId: list_all_priorities
     method: GET
@@ -1921,71 +1921,71 @@ operations:
     method: GET
     path: "/api/v3/users/{id}/non_working_times"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working"
     tier: none
   - operationId: create_user_non_working_time
     method: POST
     path: "/api/v3/users/{id}/non_working_times"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-add"
     tier: none
   - operationId: get_user_non_working_time
     method: GET
     path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-get"
     tier: none
   - operationId: update_user_non_working_time
     method: PATCH
     path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-update"
     tier: none
   - operationId: delete_user_non_working_time
     method: DELETE
     path: "/api/v3/users/{id}/non_working_times/{non_working_time_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user non-working-delete"
     tier: yes
   - operationId: list_user_working_hours
     method: GET
     path: "/api/v3/users/{id}/working_hours"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours"
     tier: none
   - operationId: create_user_working_hours
     method: POST
     path: "/api/v3/users/{id}/working_hours"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-add"
     tier: none
   - operationId: get_user_working_hours_record
     method: GET
     path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-get"
     tier: none
   - operationId: update_user_working_hours_record
     method: PATCH
     path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-update"
     tier: none
   - operationId: delete_user_working_hours_record
     method: DELETE
     path: "/api/v3/users/{id}/working_hours/{working_hours_id}"
     tag: "User working times"
-    state: planned
-    issue: 102
+    state: command
+    command: "user working-hours-delete"
     tier: yes
   - operationId: get_values_schema
     method: GET

@@ -48,6 +48,17 @@ After upgrading, refresh any separately installed copy of the companion skill
 - `user preferences` shows your own preferences, and `user
   preferences-update` changes your time zone, date and time formats, or
   pop-up behaviour (#98).
+- `user rates|rate-get|rate-add|rate-update|rate-delete` manage a user's
+  hourly rates (#102). `rate-add` needs `--project` (only an explicit flag
+  counts) or `--default`; `rate-update` and `rate-delete` need `--yes`,
+  since booked costs are recalculated, and preview the rate they change.
+- `user working-hours|working-hours-get|working-hours-add|
+  working-hours-update|working-hours-delete` manage a user's working hours
+  (`--hours 8,8,8,8,8,0,0`, Monday first; `--availability` in percent), and
+  `user non-working|non-working-get|non-working-add|non-working-update|
+  non-working-delete` their personal non-working times (`--year`, `--from`,
+  `--to`) (#102). Only a working hours record that starts in the future can
+  change; both deletes need `--yes`.
 
 ### Fixed
 

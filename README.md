@@ -76,6 +76,9 @@ op-cli group update Developers --add-member alice --yes   # groups (admin); also
 op-cli sprint list --project web      # sprints the project defines; `sprint get <id>` shows one
 op-cli user list --status locked       # admin: users; also get, create (invites), update, lock, unlock, delete
 op-cli user preferences-update --time-zone Europe/Paris   # your own settings; `user preferences` shows them
+op-cli user rates me                  # hourly rates; also rate-get, rate-add (--project or --default), rate-update, rate-delete
+op-cli user working-hours-add me --from 2027-01-01 --hours 8,8,8,8,6,0,0   # also working-hours, -get, -update, -delete
+op-cli user non-working-add me --from 2027-03-01 --to 2027-03-05   # personal days off; also non-working --year, -get, -update, -delete
 op-cli type get Bug                   # one type, status, or priority by name or id; `meta types|statuses|priorities` list them
 op-cli custom-field get Severity --project web   # one custom field by id, customFieldN, or name; also option-get, items (Enterprise)
 op-cli help-text list                 # admin help texts; `help-text get customField10`
@@ -155,7 +158,9 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `time delete`, `query delete`, `wp unrelate`, `attachment delete`,
   `project member remove`, `project member update`, `reminder delete`,
   `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
-  and `wp unwatch --user` naming another user need `--yes`; `group delete`,
+  `user rate-update`, `user rate-delete`, `user working-hours-delete`,
+  `user non-working-delete`, and `wp unwatch --user` naming another user
+  need `--yes`; `group delete`,
   `project delete`, `user delete`, `user lock`, and `user update`
   needs `--confirm` followed by the target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the

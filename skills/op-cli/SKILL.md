@@ -27,7 +27,11 @@ numeric; use each command's help to distinguish them. Run any command below with
     - `query delete`
     - `reminder delete`
     - `time delete`
+    - `user non-working-delete`
+    - `user rate-delete`
+    - `user rate-update`
     - `user unlock`
+    - `user working-hours-delete`
     - `version delete`
     - `wp delete`
     - `wp file-link-delete`
@@ -408,6 +412,31 @@ op-cli user delete <user> --confirm <user>
 # your own preferences; preferences-update changes only the flags given
 op-cli user preferences
 op-cli user preferences-update --time-zone Europe/Paris --no-auto-hide-popups
+# hourly rates of a user (FEATURE_UNAVAILABLE on a release without them).
+# A rate without a project is the user's default rate. rate-add needs an
+# explicit --project or --default (the profile default project never
+# chooses); --rate is a positive amount, --from YYYY-MM-DD. rate-update and
+# rate-delete need --yes: booked costs are recalculated. A rate's project
+# cannot change after it was added
+op-cli user rates me
+op-cli user rate-add <user> --rate 95 --from 2026-01-01 --project <reference>
+op-cli user rate-add <user> --rate 80 --from 2026-01-01 --default
+op-cli user rate-update <user> <rate-id> --rate 100 --yes
+op-cli user rate-delete <user> <rate-id> --yes
+# working hours: dated records of hours per week day, Monday first, plus
+# availability in percent (default 100). Only a record whose --from is in
+# the future can change; to change the current week, add a new record
+op-cli user working-hours me
+op-cli user working-hours-add me --from 2027-01-01 --hours 8,8,8,8,6,0,0 --availability 80
+op-cli user working-hours-update me <id> --hours 8,8,8,8,8,0,0
+op-cli user working-hours-delete me <id> --yes
+# personal non-working times: days off on top of the work schedule; list
+# shows this year unless --year; --to defaults to --from (one day); ranges
+# of one user must not overlap
+op-cli user non-working me --year 2027
+op-cli user non-working-add me --from 2027-03-01 --to 2027-03-05
+op-cli user non-working-update me <id> --to 2027-03-06
+op-cli user non-working-delete me <id> --yes
 
 # work schedule (instance-wide, read-only: an administrator sets it in the
 # UI): days with their working status, the seven week days, holidays.
