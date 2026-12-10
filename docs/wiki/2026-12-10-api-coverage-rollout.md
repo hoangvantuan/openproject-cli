@@ -4,7 +4,7 @@ Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77
 
 ## Delivery model
 
-- On 2026-12-10, the coordinator chose one integration branch per wave (`wave/w0`, `wave/w1`, …), one implementer subagent per issue in its own worktree, a merger step into the integration branch, 2-axis `/code-review` on the whole wave, then one PR per wave closing its issues. Merging to `main` and releasing (one minor version per wave, per #77) wait for the maintainer's approval, per [2026-11-16 Session Decisions](2026-11-16-session-decisions.md).
+- On 2026-12-10, the coordinator chose one integration branch per wave (`wave/w0`, `wave/w1`, …), one implementer subagent per issue in its own worktree, a merger step into the integration branch, 2-axis `/code-review` on the whole wave, then one PR per wave closing its issues. Merging to `main` and releasing (one minor version per wave, per #77) wait for the maintainer's approval, per [2026-11-16 Session Decisions](2026-11-16-session-decisions.md). **Superseded for merges on 2026-12-10:** the maintainer told the coordinator to merge PRs on its own initiative ("em tự chủ động merge luôn"); the coordinator applies this to PRs that passed 2-axis `/code-review` and green CI. Releases (npm publish, GitHub Release) still ask first.
 - On 2026-12-10, W0's task graph was set as: #78 (ledger) and #80 (`FEATURE_UNAVAILABLE`) in parallel; #79 (confirmation tiers) after #78 merges, so the ledger's tier column can be checked against commands and the two error-catalogue edits do not collide; #81 (skill) after #79 and #80.
 
 ## W0 decisions taken by the coordinator (approved by the maintainer on 2026-12-10)
@@ -23,6 +23,8 @@ Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77
 - On 2026-12-10, #78 was merged into `wave/w0` at `hoangvantuan/openproject-cli@461cc94`. A live `npm run coverage:check` that day against `https://www.openproject.org/docs/api/v3/spec.json` reported 349 operations: `command` 54, `internal` 10, `excluded` 5, `planned` 280, "Ledger matches the spec". As of that commit the check is plain `.mjs` in `scripts/` and parses YAML with the new dev dependency `yaml`. The CLI also calls two paths absent from the spec (`/attachments/{id}/content`, `backlog_buckets`), which the ledger cannot list.
 - On 2026-12-10, the maintainer decided that `project unstar` (`unfavorite_project`) and `wp unwatch` (`remove_watcher`) are exempt from `--yes`: a DELETE that only undoes the caller's own reversible personal state is not dangerous. #79 was briefed to amend ADR-0007 and to let the ledger accept a DELETE with tier `none` only with an explicit reason.
 - On 2026-12-10, the two frictions above were fixed on `chore/test-isolation` (`94f5725`, PR [#115](https://github.com/hoangvantuan/openproject-cli/pull/115)): `vitest.config.ts` excludes `.claude/**`, `.gitignore` ignores `.claude/worktrees/`, and the smoke subprocess cases get a 30 s test timeout.
+
+- On 2026-12-10, PR #115 was merged into `main` (`3282a60`) by the coordinator and `main` merged into `wave/w0` (`d42cc47`).
 
 ## Related Pages
 
