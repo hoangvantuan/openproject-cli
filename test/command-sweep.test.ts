@@ -156,6 +156,8 @@ const STDIN_ARGUMENTS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "--email", "erin@example.test", "--login", "erin", "--first-name", "Erin", "--last-name", "Example",
   ],
   "wp create --stdin": [],
+  // #113: the <action> placeholder is enough; the text is read before any request.
+  "ai run --stdin": [],
 };
 
 /** Stdin options the sweep does not drive, each with its reason. */

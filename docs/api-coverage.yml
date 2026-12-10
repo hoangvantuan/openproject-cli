@@ -89,32 +89,33 @@ operations:
     method: GET
     path: "/api/v3/ai_text_actions"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai actions"
     tier: none
     edition: enterprise
   - operationId: create_ai_text_transform_run
     method: POST
     path: "/api/v3/ai_text_transform_runs"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai run"
     tier: none
     edition: enterprise
   - operationId: get_ai_text_transform_run
     method: GET
     path: "/api/v3/ai_text_transform_runs/{id}"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    # ai run also polls it until the run ends.
+    command: "ai run-get"
     tier: none
     edition: enterprise
   - operationId: cancel_ai_text_transform_run
     method: POST
     path: "/api/v3/ai_text_transform_runs/{id}/cancel"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai run-cancel"
     tier: none
     edition: enterprise
   - operationId: create_attachment
@@ -1318,8 +1319,8 @@ operations:
     method: GET
     path: "/api/v3/projects/{id}/ai_text_actions"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai actions"
     tier: none
     edition: enterprise
   - operationId: list_queries
@@ -2180,8 +2181,8 @@ operations:
     method: GET
     path: "/api/v3/work_packages/{id}/ai_text_actions"
     tag: "AI"
-    state: planned
-    issue: 113
+    state: command
+    command: "ai actions"
     tier: none
     edition: enterprise
   - operationId: list_work_package_attachments
