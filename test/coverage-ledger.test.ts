@@ -129,6 +129,21 @@ test.each([
     problem: "delete_project: a DELETE needs tier yes or confirm (ADR-0007)",
   },
   {
+    name: "an exemption on a DELETE that has a tier",
+    ledger: editing("delete_project", "tier: confirm", "tier: confirm\n    exempt: own state"),
+    problem: "delete_project: exempt belongs to a DELETE with tier none",
+  },
+  {
+    name: "an exemption on an operation that is not a DELETE",
+    ledger: editing("get_project", "tier: none", "tier: none\n    exempt: own state"),
+    problem: "get_project: exempt belongs to a DELETE with tier none",
+  },
+  {
+    name: "an empty exemption",
+    ledger: editing("delete_project", "tier: confirm", "tier: none\n    exempt: \"\""),
+    problem: "delete_project: a DELETE needs tier yes or confirm (ADR-0007)",
+  },
+  {
     name: "a method that disagrees with the spec",
     ledger: editing("get_project", "method: GET", "method: PATCH"),
     problem: "get_project: the spec has GET /api/v3/projects/{id}, the ledger PATCH /api/v3/projects/{id}",
@@ -138,6 +153,23 @@ test.each([
 
   expect(result.ok).toBe(false);
   expect(result.problems).toEqual([problem]);
+});
+
+test("a DELETE with tier none passes when it states why it is exempt", async () => {
+  const ledger = editing("delete_project", "tier: confirm", "tier: none\n    exempt: undoes only the caller's own star");
+  const result = checkCoverage(ledger, await fixtureSpec());
+
+  expect(result.problems).toEqual([]);
+});
+
+test("the committed ledger exempts the caller's own unstar and unwatch, and nothing else", async () => {
+  const { entries } = validateLedger(await readFile("docs/api-coverage.yml", "utf8"));
+
+  const exempt = entries
+    .filter((entry) => entry.exempt !== undefined)
+    .map((entry) => `${String(entry.operationId)}: ${String(entry.tier)}`);
+
+  expect(exempt).toEqual(["unfavorite_project: none", "remove_watcher: none"]);
 });
 
 test("the check rejects an operationId listed twice", async () => {

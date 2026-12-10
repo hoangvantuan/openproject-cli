@@ -4,7 +4,7 @@ The CLI is widening to cover the whole OpenProject API v3, including the deletes
 
 ## Decision
 
-**A dangerous command is chosen by rule, not case by case**: every command that sends a DELETE, every command that revokes access or changes another person's account (lock or unlock a user, remove a membership, change roles or admin status), and every bulk change.
+**A dangerous command is chosen by rule, not case by case**: every command that sends a DELETE, every command that revokes access or changes another person's account (lock or unlock a user, remove a membership, change roles or admin status), and every bulk change. One exemption, by maintainer decision on 2026-12-10: a DELETE that only undoes the caller's own reversible personal state, such as `project unstar` or `wp unwatch`, is not dangerous; deleting data is. Such an operation keeps tier `none` in the ledger and states why in its `exempt` field.
 
 **Each dangerous command needs one of two tiers**, recorded per endpoint in the coverage ledger (ADR-0008) and checked by a test:
 

@@ -70,8 +70,13 @@ function entryProblems(entry) {
   }
   if (entry.tier !== undefined && !TIERS.includes(entry.tier)) {
     problems.push(`${id}: tier "${String(entry.tier)}" is not one of ${TIERS.join(", ")}`);
-  } else if (entry.method === "DELETE" && entry.tier === "none") {
+  } else if (entry.method === "DELETE" && entry.tier === "none" && !isText(entry.exempt)) {
     problems.push(`${id}: a DELETE needs tier yes or confirm (ADR-0007)`);
+  }
+  // A DELETE that only undoes the caller's own reversible personal state
+  // is not dangerous (ADR-0007, 2026-12-10); it says so in `exempt`.
+  if (entry.exempt !== undefined && !(entry.method === "DELETE" && entry.tier === "none")) {
+    problems.push(`${id}: exempt belongs to a DELETE with tier none`);
   }
   if (entry.edition !== undefined && entry.edition !== "enterprise") {
     problems.push(`${id}: edition "${String(entry.edition)}" is not enterprise`);
