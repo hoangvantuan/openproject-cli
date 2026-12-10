@@ -52,7 +52,8 @@ After upgrading, refresh any separately installed copy of the companion skill
   members, versions, work packages, wiki and the other parts in the
   background and prints that the copy was accepted (`project get
   <identifier>` finds it once done), instead of creating an empty project
-  with the source's description, visibility, and parent. `--only
+  with the source's description, visibility, and parent. The copy keeps
+  the source's parent where you may add subprojects to it. `--only
   <parts>` copies only the named parts; `--notify` emails the copied
   members (default: no email) (#103).
 

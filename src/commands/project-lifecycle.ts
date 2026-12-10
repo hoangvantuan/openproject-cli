@@ -269,6 +269,9 @@ function registerCopy(
       const notify = options.notify === true;
       const { profile, getPage } = await helpers.connect(runtime, options);
       const hit = await resolveProjectRef(getPage, reference);
+      // No parent is sent: OpenProject's copy keeps the source's parent
+      // when the user may add subprojects to it (Projects::CopyService,
+      // release/18.0; live 2026-12-10 on a throwaway child project).
       const attributes = { name, identifier };
       const switches = only === undefined
         ? {}
