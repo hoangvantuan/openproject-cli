@@ -436,7 +436,6 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
       .description("List the projects that may use one version (its defining project and those it is shared with)")
       .argument("<id>", "version id"),
     "emit a flat JSON array",
-    "override the profile default project",
   ).action(async (reference: string, options: ListOptions) => {
     runtime.setJsonMode(options.json === true);
     rowViewOf(VERSION_PROJECT_COLUMNS, options);
@@ -453,7 +452,6 @@ export const registerVersionGroup: GroupRegistrar = (program, runtime, helpers) 
       .command("available-projects")
       .description("List the projects you may create versions in (manage versions permission)"),
     "emit a flat JSON array",
-    "override the profile default project",
   ).action(async (options: ListOptions) => {
     runtime.setJsonMode(options.json === true);
     rowViewOf(VERSION_PROJECT_COLUMNS, options);

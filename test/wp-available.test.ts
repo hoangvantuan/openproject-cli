@@ -138,6 +138,19 @@ describe("wp available-assignees", () => {
   });
 });
 
+test("--help says --project does not change the result where the record is addressed by id", async () => {
+  for (const command of [
+    ["wp", "relation-candidates"],
+    ["wp", "available-projects"],
+    ["time", "available-projects"],
+    ["wp", "relation-get"],
+  ]) {
+    const help = await run([...command, "--help"], {}, {});
+    expect(help.exitCode, command.join(" ")).toBe(0);
+    expect(help.stdout.replace(/\s+/g, " "), command.join(" ")).toContain("does not change the result here");
+  }
+});
+
 describe("wp available-watchers", () => {
   test("lists the users that may watch the work package", async () => {
     pool().intercept({ path: "/api/v3/work_packages/12/available_watchers?pageSize=100", method: "GET" })

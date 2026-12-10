@@ -99,6 +99,14 @@ export function defineLookupCommand<Row, Data>(
 export const PAGED_JSON_HELP =
   "emit a flat JSON array, or NDJSON (one record per line) with --all";
 
+/**
+ * --project help on a command whose records are addressed by id, so the
+ * project never scopes them. The flag stays for a uniform command line,
+ * and a project name is still resolved: an unknown one exits 4.
+ */
+export const PROJECT_UNUSED_HELP =
+  "accepted like on every command, but it does not change the result here; a project name must still exist";
+
 /** The flags withRecordOptions declares, as commander parses them. */
 export type RecordOptions = ParsedOptions & {
   json?: boolean;
@@ -114,7 +122,7 @@ export type RecordOptions = ParsedOptions & {
 export function withRecordOptions(
   command: Command,
   json: string,
-  projectHelp = "override the profile default project",
+  projectHelp = PROJECT_UNUSED_HELP,
 ): Command {
   return command
     .option("--json", json)
@@ -245,7 +253,7 @@ export function defineCollectionCommand(
     .option("--limit <n>", "maximum number of results to show")
     .option("--all", "fetch every page instead of one limited page")
     .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", "override the profile default project");
+    .option("--project <name-or-id>", PROJECT_UNUSED_HELP);
   command.action(async (reference: string, options: ParsedOptions) => {
     runtime.setJsonMode(options.json === true);
     // Flag misuse is refused before any traffic.

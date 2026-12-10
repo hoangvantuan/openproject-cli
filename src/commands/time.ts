@@ -1,6 +1,12 @@
 import type { Command } from "commander";
 
-import { emitRows, PAGED_JSON_HELP, rowViewOf, type CollectionColumn } from "../core/define.js";
+import {
+  emitRows,
+  PAGED_JSON_HELP,
+  PROJECT_UNUSED_HELP,
+  rowViewOf,
+  type CollectionColumn,
+} from "../core/define.js";
 import { isoToHours, parseDuration } from "../core/duration.js";
 import { OpCliError, writeRefusal } from "../core/errors.js";
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
@@ -766,7 +772,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
     .option("--limit <n>", "maximum number of results to show")
     .option("--all", "fetch every page instead of one limited page")
     .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", "override the profile default project")
+    .option("--project <name-or-id>", PROJECT_UNUSED_HELP)
     .action(async (options: {
       json?: boolean;
       fields?: string;
