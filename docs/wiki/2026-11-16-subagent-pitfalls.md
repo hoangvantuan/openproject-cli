@@ -24,6 +24,10 @@ Recorded on 2026-11-16 during Wave-1 execution across `hoangvantuan/openproject-
    - *Observed*: On 2026-12-10, agent worktrees were created from `main` rather than from the branch the work belonged to (the `chore/w1-retro` worktree started at `main@258bcb4`), so an implementer that does not reset first builds on the wrong base.
    - *Mitigation*: Every brief names the base to reset to, as an exact command (for example `git fetch -q origin` then `git checkout -B <branch> origin/<base>`), and asks the implementer to report the base SHA it started from.
 
+6. **A prescribed helper call that cannot word the case, in a file closed to edits** (added 2026-12-10)
+   - *Observed*: In W6, the preparation slice prescribed `featureUnavailable()` from the seams file `src/core/feature.ts` for every FEATURE_UNAVAILABLE error, but its fixed wording could not fit some cases, and the brief closed that file to edits. Three parallel implementers each hand-built the error with `new OpCliError("FEATURE_UNAVAILABLE", …)` (5 sites); the W6 review-fix deduplicated them through `featureUnavailable` (`1e41c9d`).
+   - *Mitigation*: The preparation slice adds a message test for every call a seams file prescribes. The brief allows an implementer to extend a listed helper with an optional parameter whose default keeps the output byte-identical, reported as a deviation. Since 2026-12-10 an ESLint `no-restricted-syntax` rule in `eslint.config.js` bans hand-built FEATURE_UNAVAILABLE errors outside `src/core/feature.ts`.
+
 ## Related Pages
 
 - [2026-11-16 Session Decisions](2026-11-16-session-decisions.md)
