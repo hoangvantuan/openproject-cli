@@ -4,6 +4,7 @@ import { formatCell, renderTable } from "../output/table.js";
 
 import { OpCliError, writeRefusal } from "../core/errors.js";
 import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
+import { plural } from "../core/plural.js";
 import { BACKLOGS, requireFeature, type Feature } from "../core/feature.js";
 import { filtersQuery, type WpFilter } from "../core/filters.js";
 import {
@@ -1095,8 +1096,11 @@ export function registerProjectCommands(
         total?: unknown;
       };
       return typeof page.total === "number" ? page.total : undefined;
-    } catch {
-      return undefined;
+    } catch (error) {
+      if (error instanceof OpCliError) {
+        return undefined;
+      }
+      throw error;
     }
   };
 
@@ -1115,10 +1119,10 @@ export function registerProjectCommands(
     const parts = [
       subprojects === undefined || subprojects === 0
         ? undefined
-        : `${String(subprojects)} ${subprojects === 1 ? "subproject" : "subprojects"}`,
+        : plural(subprojects, "subproject", "subprojects"),
       workPackages === undefined || workPackages === 0
         ? undefined
-        : `${String(workPackages)} ${workPackages === 1 ? "work package" : "work packages"}`,
+        : plural(workPackages, "work package", "work packages"),
     ].filter((part): part is string => part !== undefined);
     return parts.length === 0
       ? undefined

@@ -39,8 +39,6 @@ export interface DangerousChange {
   readonly tier: Tier;
   /** What is changed, e.g. "project Demo (21)". */
   readonly target: string;
-  /** The verb for the target; "remove" unless said otherwise. */
-  readonly verb?: string;
   /** Tier `confirm`: every exact spelling `--confirm` accepts. */
   readonly accepts?: ReadonlyArray<string>;
   /** The blast radius, read before the gate: one or more sentences. */
@@ -60,7 +58,6 @@ export function requireConfirmation(
   if (change.tier === "yes" ? flags.yes === true : matches(flags.confirm, change)) {
     return;
   }
-  const verb = change.verb ?? "remove";
   const preview = change.preview === undefined ? "" : ` ${change.preview}`;
   const details = {
     command: change.command,
@@ -71,7 +68,7 @@ export function requireConfirmation(
   if (change.tier === "yes") {
     throw new OpCliError(
       "CONFIRMATION_REQUIRED",
-      `${change.command} refuses to ${verb} ${change.target} without confirmation.${preview}`,
+      `${change.command} refuses to remove ${change.target} without confirmation.${preview}`,
       "repeat the command with --yes to confirm.",
       details,
     );
@@ -87,11 +84,12 @@ export function requireConfirmation(
     );
   }
   const reason = flags.yes === true
-    ? `${change.command} does not accept --yes; it needs --confirm with the target typed back.`
-    : `${change.command} refuses to ${verb} ${change.target} without confirmation.`;
+    ? `${change.command} does not accept --yes; it needs --confirm with the target typed back. `
+      + `It would remove ${change.target}.`
+    : `${change.command} refuses to remove ${change.target} without confirmation.`;
   throw new OpCliError(
     "CONFIRMATION_REQUIRED",
-    `${reason}${flags.yes === true ? ` It would ${verb} ${change.target}.` : ""}${preview}`,
+    `${reason}${preview}`,
     hint,
     details,
   );
