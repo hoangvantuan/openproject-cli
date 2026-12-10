@@ -27,7 +27,7 @@ Per `docs/adr/0003-json-records-are-the-api-flattening.md` and `docs/adr/0004-no
 Per `docs/adr/0002-lazy-metadata-per-profile.md`:
 - Never retry writes on network timeouts, transport errors, or `5xx` responses. Map unfinished or indeterminate writes to `NETWORK_ERROR` (exit `6`) with a verification hint telling the caller how to check stored state before retrying.
 - Only retry a write once when proof-carrying retry rules apply (resolution drift on `404`/`422` where metadata refresh changed the resolved ID, or `lockVersion` `409` conflict where re-read confirms modified fields were untouched).
-- Destructive `delete` commands must require `--yes` and refuse missing `--yes` with `USAGE_ERROR` before any resolution or network traffic.
+- Dangerous commands (ADR-0007) declare their ledger tier with `confirmationOptions` and call `requireConfirmation` (`src/core/confirm.ts`) before the first write: reads only resolve the target and describe its blast radius, and a missing or mismatched flag exits `CONFIRMATION_REQUIRED`. `test/confirmation-ledger.test.ts` checks every command against its ledger tier.
 
 ## Paging, output streams, and errors
 
