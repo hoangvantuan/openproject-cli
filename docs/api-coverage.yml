@@ -816,15 +816,15 @@ operations:
     method: POST
     path: "/api/v3/notifications/read_ian"
     tag: "Notifications"
-    state: planned
-    issue: 91
+    state: command
+    command: "notification read"
     tier: none
   - operationId: unread_notifications
     method: POST
     path: "/api/v3/notifications/unread_ian"
     tag: "Notifications"
-    state: planned
-    issue: 91
+    state: command
+    command: "notification unread"
     tier: none
   - operationId: get_notification
     method: GET
@@ -837,8 +837,8 @@ operations:
     method: GET
     path: "/api/v3/notifications/{notification_id}/details/{id}"
     tag: "Notifications"
-    state: planned
-    issue: 91
+    state: excluded
+    reason: "each detail is already embedded in notification get output (ADR-0004); reading one by index adds nothing"
     tier: none
   - operationId: read_notification
     method: POST
