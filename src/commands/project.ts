@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import { formatCell, renderTable } from "../output/table.js";
 
 import { OpCliError, writeRefusal } from "../core/errors.js";
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import { BACKLOGS, requireFeature, type Feature } from "../core/feature.js";
 import { filtersQuery, type WpFilter } from "../core/filters.js";
 import {
@@ -999,14 +1000,14 @@ export function registerProjectCommands(
       renderRecord(runtime, options, flattenHalRecord(body));
     });
 
-  member
+  confirmationOptions(member
     .command("remove")
-    .description("Remove one principal's membership from the project")
+    .description("Remove one principal's membership from the project after explicit confirmation")
     .argument("<reference>", "project, by id, identifier, or name")
-    .argument("<principal>", "user or group, by name, id, or me")
+    .argument("<principal>", "user or group, by name, id, or me"), "yes")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, principal: string, options: {
+    .action(async (reference: string, principal: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
@@ -1061,6 +1062,14 @@ export function registerProjectCommands(
       if (membershipId === undefined) {
         throw new OpCliError("INTERNAL_ERROR");
       }
+      // The reads above find the one membership; nothing is written
+      // without --yes, terminal or not.
+      requireConfirmation(options, {
+        command: "project member remove",
+        tier: "yes",
+        target: `membership ${String(membershipId)} of ${JSON.stringify(principal)} `
+          + `in project ${hit.name} (${String(hit.id)})`,
+      });
       await apiDelete(
         profile.instanceUrl,
         profile.apiKey,
@@ -1075,34 +1084,74 @@ export function registerProjectCommands(
   // ---------------------------------------------------------------------------
   // project delete
 
-  project
+  /**
+   * The total of a collection, read with one one-element page. Undefined
+   * when the instance will not say: a preview read that fails must not
+   * hide the refusal, and it only words the blast radius.
+   */
+  const totalOf = async (profile: ActiveProfile, path: string): Promise<number | undefined> => {
+    try {
+      const page = await apiGet(profile.instanceUrl, profile.apiKey, withPageSize(path, 1)) as {
+        total?: unknown;
+      };
+      return typeof page.total === "number" ? page.total : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  /** "has 2 subprojects and 40 work packages; they are deleted with it." */
+  const projectBlastRadius = async (
+    profile: ActiveProfile,
+    hit: ProjectHit,
+  ): Promise<string | undefined> => {
+    const ancestor: Array<WpFilter> = [
+      { name: "ancestor", operator: "=", values: [String(hit.id)] },
+    ];
+    const [subprojects, workPackages] = await Promise.all([
+      totalOf(profile, `${PROJECTS_COLLECTION}?filters=${filtersQuery(ancestor)}`),
+      totalOf(profile, `${PROJECTS_COLLECTION}/${String(hit.id)}/work_packages`),
+    ]);
+    const parts = [
+      subprojects === undefined || subprojects === 0
+        ? undefined
+        : `${String(subprojects)} ${subprojects === 1 ? "subproject" : "subprojects"}`,
+      workPackages === undefined || workPackages === 0
+        ? undefined
+        : `${String(workPackages)} ${workPackages === 1 ? "work package" : "work packages"}`,
+    ].filter((part): part is string => part !== undefined);
+    return parts.length === 0
+      ? undefined
+      : `Project ${hit.name} (${String(hit.id)}) has ${parts.join(" and ")}; they are deleted with it.`;
+  };
+
+  confirmationOptions(project
     .command("delete")
-    .description("Delete one project after explicit confirmation")
-    .argument("<reference>", "project, by id, identifier, or name")
-    .option("--yes", "confirm the deletion")
+    .description("Delete one project after typing its id or name back with --confirm")
+    .argument("<reference>", "project, by id, identifier, or name"), "confirm")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: {
-      yes?: boolean;
+    .action(async (reference: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
-      // The guard fires before any resolution or traffic: without --yes
-      // nothing is read, nothing is sent, with or without a terminal.
-      if (options.yes !== true) {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          `project delete refuses to remove "${reference}" without confirmation; `
-            + "deleting a project is irreversible.",
-          "repeat the command with --yes to confirm the deletion.",
-        );
-      }
       const { getPage } = await connect(runtime, options);
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
       });
+      // Resolution and the preview are the only traffic before the gate:
+      // --confirm is compared with the resolved project, so a wrong
+      // reference fails instead of destroying the wrong project.
       const hit = await resolveProjectRef(getPage, reference);
+      const preview = await projectBlastRadius(profile, hit);
+      requireConfirmation(options, {
+        command: "project delete",
+        tier: "confirm",
+        target: `project ${hit.name} (${String(hit.id)})`,
+        accepts: [String(hit.id), hit.identifier, hit.name],
+        ...(preview === undefined ? {} : { preview }),
+      });
       await apiDelete(
         profile.instanceUrl,
         profile.apiKey,

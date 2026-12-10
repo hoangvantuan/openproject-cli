@@ -7,6 +7,8 @@
 #   planned   temporary: not covered yet                     (field: issue)
 #
 # tier is the confirmation tier of ADR-0007: none | yes | confirm.
+# exempt: a DELETE with tier none must say why it is not dangerous (it only
+# undoes the caller's own reversible personal state, ADR-0007).
 # edition: enterprise marks an operation of a paid-plan feature (ADR-0008).
 # tag is the first tag the spec gives the operation.
 #
@@ -1292,7 +1294,8 @@ operations:
     tag: "Projects"
     state: command
     command: "project unstar"
-    tier: yes
+    tier: none
+    exempt: "undoes only the caller's own star; project star restores it"
   - operationId: favorite_project
     method: POST
     path: "/api/v3/projects/{id}/favorite"
@@ -2330,7 +2333,8 @@ operations:
     tag: "Work packages"
     state: command
     command: "wp unwatch"
-    tier: yes
+    tier: none
+    exempt: "undoes a watch (the caller's own by default); wp watch restores it"
   - operationId: validate_work_package_create_form
     method: POST
     path: "/api/v3/work_packages/form"

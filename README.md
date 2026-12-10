@@ -64,7 +64,7 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
 ## Things worth knowing
 
 - **Errors are a closed set.** Every failure prints a stable code on stderr,
-  such as `[CONFLICT]` or `[PROFILE_NOT_FOUND]`, with exit codes 0 through 9.
+  such as `[CONFLICT]` or `[PROFILE_NOT_FOUND]`, with exit codes 0 through 10.
   Run `op-cli doctor` when something does not work.
 - **A project in context narrows listings.** `--project`, or a profile's
   default project, scopes `wp list`, `wp count`, `time list`, and
@@ -83,9 +83,12 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
 - **Tables respect the terminal.** Read from a terminal, a table is
   bounded to its width and long cells are cut with an ellipsis; `--json`
   output is never truncated.
-- **Deletion is guarded.** Deleting a project is irreversible: `wp delete`,
-  `time delete`, and `project delete` all require an explicit `--yes`.
-  `user delete` is not offered at all; there is no workaround by design.
+- **Dangerous commands write nothing without confirmation.** `wp delete`,
+  `time delete`, `query delete`, `wp unrelate`, and `project member remove`
+  need `--yes`; `project delete` needs `--confirm` followed by the project's
+  exact id, identifier, or name, so a wrong id fails instead of deleting the
+  wrong project. Without the flag the command prints what it would remove
+  and exits 10 with `[CONFIRMATION_REQUIRED]`, with or without a terminal.
 - **JSON records follow the API, `--fields` narrows them.** `--json` emits
   the flattened OpenProject record, so an instance's own custom fields show
   up without a CLI release; pass `--fields id,subject,status` on any

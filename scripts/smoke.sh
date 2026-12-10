@@ -19,7 +19,7 @@
 #                         the script itself parses and stays coherent
 #
 # The scratch project itself is left behind on purpose; remove it afterwards
-# with `op-cli project delete <id> --yes` or through the OpenProject web UI.
+# with `op-cli project delete <id> --confirm <id>` or through the OpenProject web UI.
 
 set -euo pipefail
 

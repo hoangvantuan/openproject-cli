@@ -29,8 +29,29 @@ After upgrading, refresh any separately installed copy of the companion skill
   The hint names the module or the Enterprise requirement; a 404 on one
   resource stays `NOT_FOUND`. Decision recorded in
   `docs/adr/0008-api-coverage-ledger.md` (#80).
+- New closed error code `CONFIRMATION_REQUIRED` (exit 10): a dangerous
+  command (ADR-0007) given no confirmation wrote nothing; the message
+  previews what it would remove (descendants, subprojects, work packages,
+  relations) and the hint names the flag. JSON errors carry `command`,
+  `tier`, `target`, and `preview` (#79).
+- `project member remove` and `wp unrelate` now need `--yes`; `wp unrelate`
+  previews the relations it would remove (#79).
+- The coverage ledger accepts tier `none` on a DELETE only with an `exempt`
+  reason; `project unstar` and `wp unwatch` are exempt because they only
+  undo reversible personal state. A new offline test checks every command's
+  confirmation flag against its ledger tier (#79).
 
 ### Changed
+- **Breaking:** `wp delete`, `time delete`, and `query delete` without
+  `--yes` exit 10 with `CONFIRMATION_REQUIRED` instead of 1 with
+  `USAGE_ERROR` (#79).
+- **Breaking:** `project delete` no longer takes `--yes`. It needs
+  `--confirm <id, identifier, or name>`, compared exactly with the resolved
+  project; `--yes`, a missing `--confirm`, or a mismatch exits 10 with
+  `CONFIRMATION_REQUIRED` and a preview of the subprojects and work packages
+  it would delete (#79).
+- **Breaking:** `project member remove` and `wp unrelate` without `--yes`
+  exit 10 with `CONFIRMATION_REQUIRED` and remove nothing (#79).
 - **Breaking:** `project sprints` and `project buckets` fail with
   `FEATURE_UNAVAILABLE` (exit 9) instead of `NOT_FOUND` (exit 4) when the
   Backlogs collection answers 404 on both the projects and workspaces paths.

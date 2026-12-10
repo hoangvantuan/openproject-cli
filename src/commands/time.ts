@@ -3,6 +3,7 @@ import type { Command } from "commander";
 import { PAGED_JSON_HELP } from "../core/define.js";
 import { isoToHours, parseDuration } from "../core/duration.js";
 import { OpCliError, writeRefusal } from "../core/errors.js";
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
 import {
   filtersQuery,
   isoDate,
@@ -756,27 +757,23 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       renderRecord(runtime, options, timeEntryRecord(response.body));
     });
 
-  time.command("delete")
+  confirmationOptions(time.command("delete")
     .description("Delete one time entry after explicit confirmation")
-    .argument("<id>", "time entry id")
-    .option("--yes", "confirm the deletion")
+    .argument("<id>", "time entry id"), "yes")
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
-    .action(async (reference: string, options: {
-      yes?: boolean;
+    .action(async (reference: string, options: ConfirmationFlags & {
       profile?: string;
       project?: string;
     }) => {
-      // The guard fires before any resolution or traffic: without --yes
-      // nothing is read, nothing is sent, with or without a terminal.
-      if (options.yes !== true) {
-        throw new OpCliError(
-          "USAGE_ERROR",
-          `time delete refuses to remove time entry ${reference} without confirmation.`,
-          "repeat the command with --yes to confirm the deletion.",
-        );
-      }
       requireId(reference, "time entry");
+      // Nothing describes the blast radius beyond the id, so the gate
+      // fires before any resolution or traffic.
+      requireConfirmation(options, {
+        command: "time delete",
+        tier: "yes",
+        target: `time entry ${reference}`,
+      });
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
