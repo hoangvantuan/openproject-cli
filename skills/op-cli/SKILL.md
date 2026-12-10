@@ -37,9 +37,10 @@ numeric; use each command's help to distinguish them. Run any command below with
     - `wp file-link-delete`
     - `wp unrelate`
     - `wp unwatch --user` naming another user
-  - `--confirm <target>`: `group delete`, `project archive`,
+  - `--confirm <target>`: `group delete`, `portfolio delete`,
+    `program delete`, `project archive`,
     `project delete`, `user delete`, `user lock`, `user update`. The refusal names the target it resolved,
-    as `project <name> (<id>)`, `group <name> (<id>)` or
+    as `project <name> (<id>)`, `portfolio <name> (<id>)`, `group <name> (<id>)` or
     `user <name> (<id>)`; copy that name or id into `--confirm`, never the
     reference you typed (a user also accepts the login, never `me`):
     confirming what the target really is makes a
@@ -390,6 +391,19 @@ op-cli grid list --my-page
 op-cli grid get <grid-id>
 # <!-- #110 -->
 # <!-- #111 -->
+# portfolios and programs (Enterprise only): not projects, so --project never
+# names one; same verbs for both kinds. A reference is an id, identifier, or
+# exact name. list takes the project list filters. update changes only
+# --name, --description, --public, --status, --status-explanation. delete
+# takes everything below it (programs, projects, work packages, members):
+# run it once without --confirm, show the preview, then copy the name or id
+# the refusal names. API v3 cannot create them; the web UI does.
+# FEATURE_UNAVAILABLE (exit 9) on a Community instance.
+op-cli portfolio list --active
+op-cli portfolio get <portfolio>
+op-cli program update <program> --status at_risk
+op-cli program delete <program>
+op-cli program delete <program> --confirm <name-from-preview>
 # <!-- #112 -->
 # <!-- #113 -->
 # <!-- #114 -->
