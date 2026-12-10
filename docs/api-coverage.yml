@@ -1547,8 +1547,8 @@ operations:
     method: GET
     path: "/api/v3/relations/{id}"
     tag: "Relations"
-    state: planned
-    issue: 83
+    state: command
+    command: "wp relation-get"
     tier: none
   - operationId: delete_relation
     method: DELETE
@@ -1561,8 +1561,8 @@ operations:
     method: PATCH
     path: "/api/v3/relations/{id}"
     tag: "Relations"
-    state: planned
-    issue: 83
+    state: command
+    command: "wp relation-update"
     tier: none
   - operationId: get_repository_branch
     method: GET

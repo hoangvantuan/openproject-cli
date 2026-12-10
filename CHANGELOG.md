@@ -39,6 +39,10 @@ After upgrading, refresh any separately installed copy of the companion skill
   many work packages use the version; OpenProject refuses to delete one in
   use (#88).
 - `category list|get`: read-only, because API v3 has no category writes (#88).
+- `wp relation-get <relation-id>` and `wp relation-update <relation-id>
+  [--type] [--description] [--lag]`: read and change one relation; `""`
+  clears the description or lag. `wp relate` gains `--description` and
+  `--lag <days>`; `--lag` applies only to `precedes` and `follows` (#83).
 
 ### Changed
 - `project versions`, `project categories`, and `project version create`

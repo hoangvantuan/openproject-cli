@@ -124,7 +124,7 @@ numeric; use each command's help to distinguish them. Run any command below with
   - `--all` streams NDJSON: one JSON record per line, not an array.
   - `--fields id,subject` narrows single-record and collection-row
     commands: `wp get`/`create`/`update`/`attach`, `wp history`/`comments`/
-    `attachments`/`relations`/`watchers`/`reminders`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`, `project get`/`create`/
+    `attachments`/`relations`/`watchers`/`reminders`, `wp relation-get`/`relation-update`, `wp remind`, `reminder list`/`update`, `time log`/`get`/`update`, `project get`/`create`/
     `update`/`copy`/`member`/`version create`, `version get`/`create`/`update`, `category get`, `query get`/`run`/`star`/`unstar`/`create`/`update`, and `notification list`/`get`. Other list
     and count commands print fixed columns instead, and `wp create --stdin`
     refuses the flag; without
@@ -238,9 +238,13 @@ op-cli wp attachment-download <attachment-id> --output <path-or-dir> --force
 op-cli attachment get <attachment-id>
 op-cli attachment download <attachment-id> --output <path-or-dir>
 op-cli attachment delete <attachment-id> --yes
-# relations between work packages
+# relations between work packages; relations take their numeric id.
+# --lag (whole days) applies only to precedes and follows; the instance may
+# store "A precedes B" as "B follows A". --description "" or --lag "" clears.
 op-cli wp relations <id>
-op-cli wp relate <id> <to>
+op-cli wp relate <id> <to> --type precedes --lag 2 --description <text>
+op-cli wp relation-get <relation-id>
+op-cli wp relation-update <relation-id> --type follows --lag 3
 op-cli wp unrelate <id> <other> --yes
 # reminders: personal (only you see yours), at most one active per work
 # package; --at takes YYYY-MM-DD (09:00 local), YYYY-MM-DDTHH:MM (local) or

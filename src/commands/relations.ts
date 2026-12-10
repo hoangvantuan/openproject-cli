@@ -13,6 +13,7 @@ import { apiDelete, apiGet, apiPatchRaw, apiPost } from "../core/http.js";
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
 import { isIdForm } from "../context/resolve.js";
+import type { ActiveProfile } from "../context/profile.js";
 import type { WpRegistrar } from "./wp.js";
 
 /**
@@ -85,7 +86,11 @@ export function relationRow(element: unknown): Record<string, unknown> {
   };
 }
 
-/** One relation as a record: the relationRow fields, both ends before the details. */
+/**
+ * One relation as a record: the relationRow fields, both ends before the
+ * details. The instance omits `lag` on types without one ("relates");
+ * the record says null so every relation has the same keys.
+ */
 function relationRecord(element: unknown): Record<string, unknown> {
   const row = relationRow(element);
   return {
@@ -94,8 +99,8 @@ function relationRecord(element: unknown): Record<string, unknown> {
     reverseType: row.reverseType,
     from: row.from,
     to: row.to,
-    lag: row.lag,
-    description: row.description,
+    lag: row.lag ?? null,
+    description: row.description ?? null,
   };
 }
 
@@ -151,6 +156,17 @@ const NOT_FOUND_RELATION = (reference: string): OpCliError => new OpCliError(
   `relation ${reference} does not exist or is not visible to you.`,
   "run op-cli wp relations <id> to see the relations of a work package.",
 );
+
+async function readRelation(profile: ActiveProfile, reference: string): Promise<unknown> {
+  try {
+    return await apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/relations/${reference}`);
+  } catch (error) {
+    if (error instanceof OpCliError && error.code === "NOT_FOUND") {
+      throw NOT_FOUND_RELATION(reference);
+    }
+    throw error;
+  }
+}
 
 interface RecordFlags {
   json?: boolean;
@@ -300,16 +316,7 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
       // --fields misuse is refused before any traffic.
       selectedFields(options.fields, RELATION_ROW_SHAPE);
       const profile = await openProfile(runtime, options);
-      let element: unknown;
-      try {
-        element = await apiGet(profile.instanceUrl, profile.apiKey, `/api/v3/relations/${reference}`);
-      } catch (error) {
-        if (error instanceof OpCliError && error.code === "NOT_FOUND") {
-          throw NOT_FOUND_RELATION(reference);
-        }
-        throw error;
-      }
-      renderRecord(runtime, options, relationRecord(element));
+      renderRecord(runtime, options, relationRecord(await readRelation(profile, reference)));
     });
 
   RECORD_OPTIONS(wp.command("relation-update")
@@ -349,6 +356,11 @@ export const registerRelationCommands: WpRegistrar = (wp, runtime, helpers) => {
         ...(lag === undefined ? {} : { lag }),
       };
       const profile = await openProfile(runtime, options);
+      if (typeof lag === "number" && type === undefined) {
+        // The instance accepts a lag on any type and silently drops it on
+        // the ones without one, so the current type is read and checked.
+        refuseLagForType(String(relationRecord(await readRelation(profile, reference)).type));
+      }
       const wording: WriteWording = {
         action: "relation update",
         unknown: "whether the relation changed is unknown",
