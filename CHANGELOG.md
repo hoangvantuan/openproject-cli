@@ -39,12 +39,21 @@ After upgrading, refresh any separately installed copy of the companion skill
   many work packages use the version; OpenProject refuses to delete one in
   use (#88).
 - `category list|get`: read-only, because API v3 has no category writes (#88).
+- `time activity-get <activity-id>` shows one time entry activity (name,
+  position, default, the projects it is active in), and
+  `time available-projects` lists the projects you may log or move time
+  entries in (#89).
 
 ### Changed
 - `project versions`, `project categories`, and `project version create`
   are now aliases of `version list`, `category list`, and `version create`
   until 1.0; `project versions` shows the wider `version list` table
   (sharing, dates, defining project) (#88).
+
+### Fixed
+- A link whose href ends in a project identifier with trailing digits, such
+  as `/api/v3/projects/proj-26007`, no longer reports those digits as the
+  linked record's id; the id is `null` instead (#89).
 
 ## [0.7.0] - 2026-12-10
 
