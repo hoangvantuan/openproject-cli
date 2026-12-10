@@ -69,6 +69,7 @@ op-cli capability list --user me --project web   # who may do what where; also -
 op-cli project list --search web
 op-cli project copy web Web2 --identifier web-2 --only members,versions   # OpenProject's copy, in the background
 op-cli project assignees web           # who a work package may be assigned to; also `available-parents`
+op-cli portfolio list                  # portfolios (Enterprise only); also get, update, delete --confirm; same verbs for `program`
 op-cli phase-definition list           # life cycle phases; `phase-definition get <id-or-name>`, `phase get <id>`
 op-cli query list --starred            # saved work package views; `query get <id-or-name>` shows one
 op-cli query create Roadmap --open --assignee me --sort dueDate:desc --public   # filter flags as in wp list
@@ -77,6 +78,7 @@ op-cli wp move 42 archive              # move a work package to another project
 op-cli version list --project web     # versions; also get, create, update, delete <id> --yes
 op-cli category list --project web    # read-only; `category get <id>`
 op-cli group update Developers --add-member alice --yes   # groups (admin); also list, get, create, delete --confirm
+op-cli placeholder-user create "Designer TBD"   # placeholder users (admin, Enterprise only); also list, get, update --name, delete --confirm
 op-cli sprint list --project web      # sprints the project defines; `sprint get <id>` shows one
 op-cli user list --status locked       # admin: users; also get, create (invites), update, lock, unlock, delete
 op-cli user preferences-update --time-zone Europe/Paris   # your own settings; `user preferences` shows them
@@ -190,7 +192,24 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `grid get <id>` show the widget layouts of My page, project overviews and
   boards; grids are read-only.
 <!-- #110 -->
+- **Placeholder users stand in for people not yet known (Enterprise only).**
+  `placeholder-user list` (`--search`, `--group`), `get`, `create <name>`,
+  `update --name` and `delete` manage these instance-wide principals (admin);
+  give one a place in a project with `project member add`. `delete` needs
+  `--confirm`: its preview counts the memberships and the work packages
+  that name the placeholder user, which OpenProject replaces with
+  "Deleted user" in the background.
 <!-- #111 -->
+- **Portfolios and programs (Enterprise only).** They group projects but are
+  not projects, so `--project` never names one. `portfolio list` and
+  `program list` take the `project list` filters (`--search`, `--active` or
+  `--archived`, `--favorite`); `get`, `update` and `delete` take an id,
+  identifier, or exact name. `update` changes `--name`, `--description`,
+  `--public`, `--status` and `--status-explanation` only. `delete` needs
+  `--confirm`, previews the programs, projects, work packages and members
+  it takes with it, and OpenProject finishes it in the background. API v3
+  cannot create either kind; create them in the web UI. A Community
+  instance answers `[FEATURE_UNAVAILABLE]` (exit 9).
 <!-- #112 -->
 <!-- #113 -->
 - **Baselines.** `wp list --baseline <when>` and `query run --baseline
@@ -218,8 +237,9 @@ op-cli update            # self-update; prints the right command for Volta/Homeb
   `version delete`, `user unlock`, `wp file-link-delete`, `group update`,
   `user rate-update`, `user rate-delete`, `user working-hours-delete`,
   `user non-working-delete`, and `wp unwatch --user` naming another user
-  need `--yes`; `group delete`, `project archive`, `project delete`,
-  `user delete`, `user lock`, and `user update` need `--confirm` followed by the
+  need `--yes`; `group delete`, `placeholder-user delete`, `portfolio delete`,
+  `program delete`, `project archive`, `project delete`, `user delete`, `user lock`,
+  and `user update` need `--confirm` followed by the
   target's exact id or name (a project's
   identifier, a user's login), so a wrong id fails instead of changing the
   wrong record. Without the flag the command prints what it would remove

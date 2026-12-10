@@ -14,7 +14,20 @@ After upgrading, refresh any separately installed copy of the companion skill
 ### Added
 
 <!-- #110 -->
+- `placeholder-user list|get|create|update|delete` manage placeholder users
+  (Enterprise only; admin): `list` filters by `--search` and `--group`,
+  `get`/`update`/`delete` take an id or the exact name, `update --name`
+  renames, and `delete` needs `--confirm` with the id or name after a
+  preview of the memberships and work packages it affects; OpenProject
+  finishes the deletion in the background. Without an Enterprise token the
+  commands exit 9 with `[FEATURE_UNAVAILABLE]`.
 <!-- #111 -->
+- `op-cli portfolio` and `op-cli program` (Enterprise only): `list` (the
+  `project list` filters), `get`, `update` (name, description, visibility,
+  status) and `delete` (needs `--confirm`; previews the programs, projects,
+  work packages and members it takes with it; OpenProject finishes it in the
+  background). API v3 cannot create either kind. A Community instance
+  answers `[FEATURE_UNAVAILABLE]`.
 <!-- #112 -->
 <!-- #113 -->
 - `wp list --baseline <when>` and `query run --baseline <when>` compare

@@ -898,80 +898,80 @@ operations:
     method: GET
     path: "/api/v3/placeholder_users"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user list"
     tier: none
     edition: enterprise
   - operationId: create_placeholder_user
     method: POST
     path: "/api/v3/placeholder_users"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user create"
     tier: none
     edition: enterprise
   - operationId: delete_placeholder_user
     method: DELETE
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user delete"
     tier: confirm
     edition: enterprise
   - operationId: get_placeholder_user
     method: GET
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user get"
     tier: none
     edition: enterprise
   - operationId: update_placeholder_user
     method: PATCH
     path: "/api/v3/placeholder_users/{id}"
     tag: "Placeholder users"
-    state: planned
-    issue: 111
+    state: command
+    command: "placeholder-user update"
     tier: none
     edition: enterprise
   - operationId: list_portfolios
     method: GET
     path: "/api/v3/portfolios"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio list"
     tier: none
     edition: enterprise
   - operationId: get_portfolio
     method: GET
     path: "/api/v3/portfolios/{id}"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio get"
     tier: none
     edition: enterprise
   - operationId: update_portfolio
     method: PATCH
     path: "/api/v3/portfolios/{id}"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio update"
     tier: none
     edition: enterprise
   - operationId: delete_portfolio
     method: DELETE
     path: "/api/v3/portfolios/{id}"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: command
+    command: "portfolio delete"
     tier: confirm
     edition: enterprise
   - operationId: validate_portfolio_update_form
     method: POST
     path: "/api/v3/portfolios/{id}/form"
     tag: "Portfolios"
-    state: planned
-    issue: 112
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. portfolio update sends the PATCH directly and lets the write itself report errors (422)"
     tier: none
     edition: enterprise
   - operationId: get_post
@@ -1062,40 +1062,40 @@ operations:
     method: GET
     path: "/api/v3/programs"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program list"
     tier: none
     edition: enterprise
   - operationId: get_program
     method: GET
     path: "/api/v3/programs/{id}"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program get"
     tier: none
     edition: enterprise
   - operationId: update_program
     method: PATCH
     path: "/api/v3/programs/{id}"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program update"
     tier: none
     edition: enterprise
   - operationId: delete_program
     method: DELETE
     path: "/api/v3/programs/{id}"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: command
+    command: "program delete"
     tier: confirm
     edition: enterprise
   - operationId: validate_program_update_form
     method: POST
     path: "/api/v3/programs/{id}/form"
     tag: "Programs"
-    state: planned
-    issue: 112
+    state: excluded
+    reason: "validation form; plumbing for clients that render edit dialogs. program update sends the PATCH directly and lets the write itself report errors (422)"
     tier: none
     edition: enterprise
   - operationId: get_project_phase
@@ -1257,7 +1257,7 @@ operations:
     path: "/api/v3/projects/{id}/work_packages"
     tag: "Work packages"
     state: internal
-    used_by: "wp list (own project collection when subprojects are excluded)"
+    used_by: "wp list (own project collection when subprojects are excluded); project delete, portfolio delete and program delete (work package count of the preview)"
     # #114: `wp list --baseline` and `query run --baseline` send timestamps
     # here too; a baseline older than yesterday is Enterprise only.
     tier: none
@@ -2388,7 +2388,7 @@ operations:
     path: "/api/v3/workspaces"
     tag: "Workspaces"
     state: excluded
-    reason: "same collection as list_projects (live 2026-12-10: identical records, portfolios included); project list covers projects, portfolio/program list (#112) the rest; workspace is an input alias (ADR-0005)"
+    reason: "same collection as list_projects (live 2026-12-10: identical records, portfolios included); project list covers projects, portfolio list and program list the rest; workspace is an input alias (ADR-0005)"
     tier: none
   - operationId: get_workspace
     method: GET
@@ -2412,7 +2412,7 @@ operations:
     path: "/api/v3/workspaces/{id}"
     tag: "Workspaces"
     state: excluded
-    reason: "same deletion as delete_project (project delete, tier confirm); portfolio/program delete in #112"
+    reason: "same deletion as delete_project (project delete, tier confirm); portfolio delete and program delete (tier confirm) cover the other kinds"
     tier: confirm
   - operationId: list_available_assignees_for_workspace
     method: GET
