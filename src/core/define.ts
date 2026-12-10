@@ -4,6 +4,8 @@ import { OpCliError } from "./errors.js";
 import { formatCell, renderTable } from "../output/table.js";
 import { allPageSize, halElements, parsePageSize, withPageSize } from "./paginate.js";
 import { isIdForm, rankByCloseness } from "../context/resolve.js";
+import { requireFeature, requireFeatureBelow, type Feature } from "./feature.js";
+import { filtersQuery, type WpFilter } from "./filters.js";
 
 export interface LookupColumn<Row> {
   readonly title: string;
@@ -136,11 +138,85 @@ export interface CollectionColumn {
   readonly field: string;
 }
 
+/**
+ * The one positional argument of a collection command: whose collection
+ * is listed. The default is a work package id.
+ */
+export interface CollectionArgument {
+  /** Commander spelling, e.g. "<user>". */
+  readonly name: string;
+  readonly description: string;
+  /** Refuses a malformed value before any traffic; throw OpCliError. */
+  readonly validate?: (raw: string) => void;
+  /**
+   * Turns the value into the id `path` receives, after the profile is
+   * connected (a name lookup may read). Default: the value itself.
+   */
+  readonly toId?: (getPage: (path: string) => Promise<unknown>, raw: string) => Promise<string>;
+}
+
+/** The default argument: one numeric work package id. */
+export const WORK_PACKAGE_ARGUMENT: CollectionArgument = {
+  name: "<id>",
+  description: "work package id",
+  validate: (reference) => {
+    if (!isIdForm(reference)) {
+      throw new OpCliError(
+        "USAGE_ERROR",
+        `work package "${reference}" is not an id.`,
+        "work packages are addressed by their numeric id.",
+      );
+    }
+  },
+};
+
+/**
+ * The feature the collection belongs to (ADR-0008): a 404 on the listing
+ * becomes FEATURE_UNAVAILABLE. Without `parent` the path must be a
+ * top-level root (requireFeature); with it, a 404 first reads the parent
+ * (requireFeatureBelow) so a missing parent stays its own NOT_FOUND.
+ */
+export interface CollectionFeature {
+  readonly feature: Feature;
+  /** Path of the resource the collection hangs below, for one id. */
+  readonly parent?: (id: string) => string;
+}
+
 export interface CollectionSpec {
   readonly name: string;
   readonly description: string;
-  /** Endpoint of the collection for one work package id, without pageSize. */
-  readonly path: (id: string) => string;
+  /**
+   * The positional argument; omitted = a work package id, null = none
+   * (a top-level list such as `user list`; `path` then receives "").
+   */
+  readonly argument?: CollectionArgument | null;
+  /**
+   * Endpoint of the collection for one id, without pageSize or filters.
+   * The parsed options are passed for lists whose endpoint depends on a
+   * flag.
+   */
+  readonly path: (id: string, options: ParsedOptions) => string;
+  /**
+   * False for a collection the API answers in one response: no --limit
+   * or --all, one GET of `path` as is, a plain list. Default true.
+   */
+  readonly paged?: boolean;
+  /**
+   * API filters from the parsed options, sent as `filters=`; may read to
+   * resolve names. Refuse flag misuse in `validate` instead, before
+   * traffic.
+   */
+  readonly filters?: (
+    options: ParsedOptions,
+    getPage: (path: string) => Promise<unknown>,
+  ) => Promise<ReadonlyArray<WpFilter>>;
+  /** Flag misuse refused before any traffic (after --fields). */
+  readonly validate?: (options: ParsedOptions) => void;
+  /** Declares extra flags on the command (filters, scopes). */
+  readonly options?: (command: Command) => void;
+  /** Help of --project; default: accepted but unused. */
+  readonly projectHelp?: string;
+  readonly feature?: CollectionFeature;
   /** One flat output row per element; returning undefined drops it. */
   readonly row: (element: unknown) => Record<string, unknown> | undefined;
   readonly columns: ReadonlyArray<CollectionColumn>;
@@ -236,46 +312,73 @@ export function emitRows(
 }
 
 /**
- * Declaration of one paginated listing over a per-work-package HAL
- * collection: pagination, the truncation notice, both output shapes and
- * field selection all come from here; a declaration only names the
- * endpoint, its rows, and its columns.
+ * Declaration of one listing over a HAL collection: a work package's
+ * (the default), another resource's (`argument`), or a top-level root
+ * (`argument: null`). Pagination, the truncation notice, both output
+ * shapes, field selection, API filters and FEATURE_UNAVAILABLE all come
+ * from here; a declaration only names the endpoint, its rows, and its
+ * columns.
  */
 export function defineCollectionCommand(
   spec: CollectionSpec,
   runtime: CollectionRuntime,
 ): Command {
-  const command = new Command(spec.name)
-    .description(spec.description)
-    .argument("<id>", "work package id")
-    .option("--json", PAGED_JSON_HELP)
-    .option("--fields <list>", "comma-separated columns to show")
-    .option("--limit <n>", "maximum number of results to show")
-    .option("--all", "fetch every page instead of one limited page")
+  const argument = spec.argument === undefined ? WORK_PACKAGE_ARGUMENT : spec.argument;
+  const paged = spec.paged !== false;
+  const command = new Command(spec.name).description(spec.description);
+  if (argument !== null) {
+    command.argument(argument.name, argument.description);
+  }
+  spec.options?.(command);
+  command
+    .option("--json", paged ? PAGED_JSON_HELP : "emit a flat JSON array")
+    .option("--fields <list>", "comma-separated columns to show");
+  if (paged) {
+    command
+      .option("--limit <n>", "maximum number of results to show")
+      .option("--all", "fetch every page instead of one limited page");
+  }
+  command
     .option("--profile <name>", "use this profile for this command only")
-    .option("--project <name-or-id>", PROJECT_UNUSED_HELP);
-  command.action(async (reference: string, options: ParsedOptions) => {
+    .option("--project <name-or-id>", spec.projectHelp ?? PROJECT_UNUSED_HELP);
+  command.action(async (...args: Array<unknown>) => {
+    // Commander passes the positional value first only when one exists.
+    const reference = argument === null ? "" : String(args[0]);
+    const options = (argument === null ? args[0] : args[1]) as ParsedOptions;
     runtime.setJsonMode(options.json === true);
     // Flag misuse is refused before any traffic.
     const { view, pick } = rowViewOf(spec.columns, options);
-    if (!isIdForm(reference)) {
-      throw new OpCliError(
-        "USAGE_ERROR",
-        `work package "${reference}" is not an id.`,
-        "work packages are addressed by their numeric id.",
-      );
-    }
+    argument?.validate?.(reference);
+    spec.validate?.(options);
     const getPage = await runtime.connect(options);
     const resolve = spec.resolve?.(getPage) ?? ((row) => Promise.resolve(row));
+    const id = argument?.toId === undefined ? reference : await argument.toId(getPage, reference);
+    const filters = spec.filters === undefined ? [] : await spec.filters(options, getPage);
+    const base = spec.path(id, options);
+    const root = filters.length === 0
+      ? base
+      : `${base}${base.includes("?") ? "&" : "?"}filters=${filtersQuery(filters)}`;
+    const listGet = featureGuard(spec.feature, id, getPage);
+    if (!paged) {
+      const rows = rowsOf(await listGet(root));
+      const resolved: Array<Record<string, unknown>> = [];
+      for (const element of rows) {
+        const row = spec.row(element);
+        if (row !== undefined) {
+          resolved.push(await resolve(row));
+        }
+      }
+      emitRows(runtime, spec.columns, resolved, options);
+      return;
+    }
     const limit = parsePageSize(typeof options.limit === "string" ? options.limit : undefined);
-    const root = spec.path(reference);
     const startPath = withPageSize(
       root,
       options.all === true ? await allPageSize(getPage) : limit,
     );
     if (options.all === true) {
       if (options.json === true) {
-        for await (const element of halElements<unknown>(getPage, startPath, spec.reroot === true ? root : undefined)) {
+        for await (const element of halElements<unknown>(listGet, startPath, spec.reroot === true ? root : undefined)) {
           const row = spec.row(element);
           if (row !== undefined) {
             runtime.write(`${JSON.stringify(pick(await resolve(row)))}\n`);
@@ -284,7 +387,7 @@ export function defineCollectionCommand(
         return;
       }
       const rows: Array<Record<string, unknown>> = [];
-      for await (const element of halElements<unknown>(getPage, startPath, spec.reroot === true ? root : undefined)) {
+      for await (const element of halElements<unknown>(listGet, startPath, spec.reroot === true ? root : undefined)) {
         const row = spec.row(element);
         if (row !== undefined) {
           rows.push(await resolve(row));
@@ -293,7 +396,7 @@ export function defineCollectionCommand(
       runtime.write(renderRowsTable(view, rows));
       return;
     }
-    const page = (await getPage(startPath)) as {
+    const page = (await listGet(startPath)) as {
       total?: unknown;
       _embedded?: { elements?: readonly unknown[] };
     };
@@ -320,3 +423,33 @@ export function defineCollectionCommand(
   return command;
 }
 
+/** The elements of one unpaged HAL collection response. */
+function rowsOf(body: unknown): ReadonlyArray<unknown> {
+  const embedded = (body as { _embedded?: { elements?: readonly unknown[] } } | null)?._embedded;
+  return embedded?.elements ?? [];
+}
+
+/**
+ * The getter the listing reads its pages with: plain without a feature,
+ * otherwise a 404 becomes FEATURE_UNAVAILABLE (see CollectionFeature).
+ * Only listing reads go through it; row resolution keeps the plain one.
+ */
+function featureGuard(
+  guard: CollectionFeature | undefined,
+  id: string,
+  getPage: (path: string) => Promise<unknown>,
+): (path: string) => Promise<unknown> {
+  if (guard === undefined) {
+    return getPage;
+  }
+  const parent = guard.parent;
+  if (parent === undefined) {
+    return (path) => requireFeature(guard.feature, path, () => getPage(path));
+  }
+  return (path) => requireFeatureBelow(
+    guard.feature,
+    path,
+    () => getPage(parent(id)),
+    () => getPage(path),
+  );
+}
