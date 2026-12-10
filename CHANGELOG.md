@@ -11,19 +11,21 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-10
+
 ### Changed
 
 - Meetings, recurring meetings, documents, news, wiki pages, forums, file
   storages, repositories and revisions, budgets, and OAuth 2 are now explicitly
   out of scope: the coverage ledger marks their 86 operations `excluded`
-  (#93–#97, #106–#109).
+  (#93–#97, #106–#109, PR #120).
 
 ### Fixed
 
 - A refusal with several violated constraints (a 422 "Multiple field
   constraints have been violated.") now lists each constraint's message,
   with its field, instead of the summary alone; the JSON error carries them
-  as `errors` (#117).
+  as `errors` (#117, PR #120).
 
 ## [0.8.1] - 2026-12-10
 
@@ -297,7 +299,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.6.0...v0.7.0

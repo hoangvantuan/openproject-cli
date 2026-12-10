@@ -64,7 +64,7 @@ git diff
 npm run lint && npm test
 ```
 
-- `--no-git-tag-version` updates `package.json` and `package-lock.json` together while leaving `package-lock.json`'s `"name": "op-cli"` intact; confirm `git diff` touches only version fields plus the step 3 docs.
+- `--no-git-tag-version` updates `package.json` and `package-lock.json` together; confirm `git diff` touches only version fields plus the step 3 docs.
 - If write paths changed and a disposable OpenProject test instance is available, run `scripts/smoke.sh` (see `README.md`); otherwise record live smoke tests as skipped.
 - Commit and create an annotated tag on `main`:
 
