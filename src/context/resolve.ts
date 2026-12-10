@@ -21,6 +21,21 @@ export function isIdForm(raw: string): boolean {
 }
 
 /**
+ * Refuse a reference that is not a numeric id, before any request:
+ * `<noun> "<reference>" is not an id.`, with `hint` (by default
+ * "<noun>s are addressed by their numeric id.") naming where ids come from.
+ */
+export function requireIdForm(
+  reference: string,
+  noun: string,
+  hint = `${noun}s are addressed by their numeric id.`,
+): void {
+  if (!isIdForm(reference)) {
+    throw new OpCliError("USAGE_ERROR", `${noun} "${reference}" is not an id.`, hint);
+  }
+}
+
+/**
  * The explicit `customFieldN` spelling of a field key. It is accepted
  * wherever a human field name is, to disambiguate a name defined by more
  * than one work package type.

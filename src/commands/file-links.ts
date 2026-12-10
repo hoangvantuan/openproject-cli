@@ -7,7 +7,7 @@ import { requireFeatureBelow, type Feature } from "../core/feature.js";
 import { flattenHalRecord, isFlatLink } from "../core/hal.js";
 import { apiDeleteRaw, apiGet, apiGetLocation } from "../core/http.js";
 import { halElements } from "../core/paginate.js";
-import { isIdForm, matchByName, rankByCloseness, type NamedEntry } from "../context/resolve.js";
+import { isIdForm, matchByName, requireIdForm, rankByCloseness, type NamedEntry } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import type { WpRegistrar } from "./wp.js";
 
@@ -50,13 +50,7 @@ function fileLinkRow(element: unknown): Record<string, unknown> {
 }
 
 function requireFileLinkId(reference: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `file link "${reference}" is not an id.`,
-      "file links are addressed by their numeric id; run op-cli wp file-links <id>.",
-    );
-  }
+  requireIdForm(reference, "file link", "file links are addressed by their numeric id; run op-cli wp file-links <id>.");
 }
 
 function fileLinkNotFound(reference: string): OpCliError {

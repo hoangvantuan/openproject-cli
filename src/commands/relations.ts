@@ -12,7 +12,7 @@ import { flattenHalRecord } from "../core/hal.js";
 import { apiDelete, apiGet, apiPatchRaw, apiPost } from "../core/http.js";
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
-import { isIdForm } from "../context/resolve.js";
+import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import type { WpRegistrar } from "./wp.js";
 
@@ -119,13 +119,7 @@ const RELATION_ROW_SHAPE: Record<string, unknown> = {
 };
 
 function requireRelationId(reference: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `relation "${reference}" is not an id.`,
-      "relations are addressed by their numeric id; run op-cli wp relations <id>.",
-    );
-  }
+  requireIdForm(reference, "relation", "relations are addressed by their numeric id; run op-cli wp relations <id>.");
 }
 
 /** A `--lag` value: whole days, 0 or more. "" (clear) is the caller's to handle. */

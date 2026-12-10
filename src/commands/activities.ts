@@ -10,7 +10,7 @@ import {
 import { requireFeatureBelow, type Feature } from "../core/feature.js";
 import { flattenHalRecord } from "../core/hal.js";
 import { apiGet, apiPatchRaw, authenticate } from "../core/http.js";
-import { isIdForm } from "../context/resolve.js";
+import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import {
   ATTACHMENT_COLUMNS,
@@ -76,13 +76,7 @@ function elementsOf(collection: unknown): ReadonlyArray<unknown> {
 }
 
 function requireActivityId(reference: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `activity "${reference}" is not an id.`,
-      "comments are addressed by the numeric id `wp comments` lists.",
-    );
-  }
+  requireIdForm(reference, "activity", "comments are addressed by the numeric id `wp comments` lists.");
 }
 
 function reactionOf(raw: string): (typeof REACTIONS)[number] {

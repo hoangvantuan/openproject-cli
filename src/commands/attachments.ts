@@ -20,7 +20,7 @@ import {
   apiGetBytes,
   apiPostMultipartRaw,
 } from "../core/http.js";
-import { isIdForm } from "../context/resolve.js";
+import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
 
@@ -60,16 +60,6 @@ const ATTACHMENT_RECORD_SHAPE: Record<string, unknown> = Object.fromEntries(
     "contentType", "digest", "createdAt", "author", "container",
   ].map((field) => [field, null]),
 );
-
-function requireId(reference: string, what: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `${what} "${reference}" is not an id.`,
-      `${what}s are addressed by their numeric id.`,
-    );
-  }
-}
 
 /** The size ceiling of the instance, or undefined when it names none. */
 async function maximumFileSize(profile: ActiveProfile): Promise<number | undefined> {
@@ -311,7 +301,7 @@ async function download(
   reference: string,
   options: DownloadOptions & { profile?: string; project?: string },
 ): Promise<void> {
-  requireId(reference, "attachment");
+  requireIdForm(reference, "attachment");
   refuseDownloadCombinations(options);
   const profile = await helpers.openProfile(runtime, options);
   const contentPath = `/api/v3/attachments/${reference}/content`;
@@ -462,7 +452,7 @@ export const registerAttachmentGroup: GroupRegistrar = (program, runtime, helper
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
     .action(async (reference: string, options: RecordOptions) => {
-      requireId(reference, "attachment");
+      requireIdForm(reference, "attachment");
       // A typo in --fields is refused before any traffic.
       helpers.selectedFields(options.fields, ATTACHMENT_RECORD_SHAPE);
       const profile = await helpers.openProfile(runtime, options);
@@ -487,7 +477,7 @@ export const registerAttachmentGroup: GroupRegistrar = (program, runtime, helper
     .option("--profile <name>", "use this profile for this command only")
     .option("--project <name-or-id>", "override the profile default project")
     .action(async (reference: string, options: RecordOptions & ConfirmationFlags) => {
-      requireId(reference, "attachment");
+      requireIdForm(reference, "attachment");
       helpers.selectedFields(options.fields, ATTACHMENT_RECORD_SHAPE);
       const profile = await helpers.openProfile(runtime, options);
       const path = `/api/v3/attachments/${reference}`;

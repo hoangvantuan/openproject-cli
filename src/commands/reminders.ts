@@ -13,7 +13,7 @@ import { flattenHalRecord, isFlatLink } from "../core/hal.js";
 import { apiDeleteRaw, apiGet, apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { halNextPath } from "../core/paginate.js";
 import { isCalendarDay } from "../core/scalars.js";
-import { isIdForm } from "../context/resolve.js";
+import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import type { GroupRegistrar, GroupRuntime, WpRegistrar, WpHelpers } from "./wp.js";
 
@@ -59,13 +59,7 @@ function reminderRow(element: unknown): Record<string, unknown> {
 }
 
 function requireReminderId(reference: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `reminder "${reference}" is not an id.`,
-      "reminders are addressed by their numeric id; run op-cli reminder list.",
-    );
-  }
+  requireIdForm(reference, "reminder", "reminders are addressed by their numeric id; run op-cli reminder list.");
 }
 
 /**

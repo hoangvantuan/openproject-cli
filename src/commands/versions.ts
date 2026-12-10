@@ -20,7 +20,7 @@ import {
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
 import { plural } from "../core/plural.js";
 import { readDate } from "../core/scalars.js";
-import { isIdForm } from "../context/resolve.js";
+import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
 import {
   PROJECTS_COLLECTION,
@@ -152,13 +152,7 @@ export function versionCreatePayload(
 }
 
 function requireVersionId(reference: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `version "${reference}" is not an id.`,
-      "versions are addressed by their numeric id; run op-cli version list to see them.",
-    );
-  }
+  requireIdForm(reference, "version", "versions are addressed by their numeric id; run op-cli version list to see them.");
 }
 
 /** A write that never retries: a 5xx or an unfinished request is an unknown outcome. */

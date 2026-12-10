@@ -35,6 +35,7 @@ import {
 import { isCalendarDate } from "../core/scalars.js";
 import {
   isIdForm,
+  requireIdForm,
   rankByCloseness,
   resolveName,
   type LookupSource,
@@ -229,17 +230,6 @@ export const AVAILABLE_PROJECT_COLUMNS: ReadonlyArray<CollectionColumn> = [
 
 // Its nextByOffset names /api/v3/projects, so --all re-roots paging here.
 const AVAILABLE_PROJECTS_PATH = "/api/v3/time_entries/available_projects";
-
-/** Work packages and time entries are addressed by numeric id everywhere here. */
-function requireId(reference: string, noun: string): void {
-  if (!isIdForm(reference)) {
-    throw new OpCliError(
-      "USAGE_ERROR",
-      `${noun} "${reference}" is not an id.`,
-      `${noun}s are addressed by their numeric id.`,
-    );
-  }
-}
 
 function collectValue(value: string, previous: Array<string>): Array<string> {
   return [...previous, value];
@@ -570,7 +560,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "work package");
+      requireIdForm(reference, "work package");
       const duration = parseDuration(options.hours);
       // OpenProject refuses a time entry without a date, so the wire
       // always carries one: today unless --spent-on says otherwise.
@@ -649,7 +639,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       // Refuse impossible input before any traffic or resolution.
       const wps = splitList(options.wp ?? []);
       for (const wp of wps) {
-        requireId(wp, "work package");
+        requireIdForm(wp, "work package");
       }
       const profile = await runtime.resolve({
         profile: options.profile,
@@ -723,7 +713,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       const profile = await runtime.resolve({
         profile: options.profile,
         project: parseProjectOverride(options.project),
@@ -752,7 +742,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry activity");
+      requireIdForm(reference, "time entry activity", "time entry activities are addressed by their numeric id.");
       // The columns are known before the read, so a typo costs no traffic.
       selectedFields(options, ACTIVITY_FIELDS);
       const profile = await runtime.resolve({
@@ -856,7 +846,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       project?: string;
     }) => {
       runtime.setJsonMode(options.json === true);
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       // Refuse impossible input before any traffic or resolution.
       const hours = options.hours === undefined
         ? undefined
@@ -929,7 +919,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       profile?: string;
       project?: string;
     }) => {
-      requireId(reference, "time entry");
+      requireIdForm(reference, "time entry", "time entries are addressed by their numeric id.");
       // Nothing describes the blast radius beyond the id, so the gate
       // fires before any resolution or traffic.
       requireConfirmation(options, {
@@ -967,7 +957,7 @@ export function registerTimeCommands(time: Command, runtime: TimeRuntime): void 
       // Refuse impossible input before any traffic or resolution.
       const wps = splitList(options.wp ?? []);
       for (const wp of wps) {
-        requireId(wp, "work package");
+        requireIdForm(wp, "work package");
       }
       const profile = await runtime.resolve({
         profile: options.profile,
