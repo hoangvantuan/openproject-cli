@@ -13,6 +13,12 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ### Added
 
+- `wp custom-actions <id>` lists the custom actions that apply to one work
+  package, and `wp custom-action-run <id> <custom-action>` runs one (by id
+  or exact name) with the work package's lockVersion and prints the updated
+  work package (Enterprise only). A work package changed since the read
+  gives `[CONFLICT]`, never retried; an instance without custom actions
+  answers `[FEATURE_UNAVAILABLE]`.
 <!-- #110 -->
 - `placeholder-user list|get|create|update|delete` manage placeholder users
   (Enterprise only; admin): `list` filters by `--search` and `--group`,
