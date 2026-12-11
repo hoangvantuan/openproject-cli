@@ -1,6 +1,6 @@
 import { Command } from "commander";
 
-import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
+import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./runtime.js";
 import { registerUserAccountCommands } from "./user-accounts.js";
 import { registerUserRateCommands } from "./user-rates.js";
 import { registerUserWorkingTimeCommands } from "./user-working-times.js";

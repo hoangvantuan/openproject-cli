@@ -23,7 +23,7 @@ import {
   type QueryRuntime,
   type QueryScopeOptions,
 } from "./query.js";
-import { LIST_COLUMNS } from "./wp.js";
+import { LIST_COLUMNS } from "./wp/list.js";
 
 type RunOptions = QueryScopeOptions & {
   readonly fields?: string;

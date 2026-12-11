@@ -11,7 +11,7 @@ import { flattenHalRecord } from "../core/hal.js";
 import { apiGet } from "../core/http.js";
 import { parsePageSize } from "../core/paginate.js";
 import { DEFAULT_RELATION_TYPE, normalizeRelationType, RELATION_TYPES } from "./relations.js";
-import type { WpHelpers, WpRegistrar, WpRuntime } from "./wp.js";
+import type { WpHelpers, WpRegistrar, WpRuntime } from "./runtime.js";
 
 const PRINCIPAL_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },

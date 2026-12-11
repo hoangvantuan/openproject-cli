@@ -29,7 +29,7 @@ import {
   type GetPage,
 } from "../context/principals.js";
 import { isIdForm } from "../context/resolve.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 /** Placeholder users are an Enterprise feature (ADR-0008). */
 const PLACEHOLDER_USERS: KeyedFeature = {

@@ -9,7 +9,7 @@ import { formatCell, renderTable } from "../output/table.js";
 import { sprintStatusKey, type HalElement } from "../context/metadata.js";
 import { isIdForm } from "../context/resolve.js";
 import { SPRINT_COLUMNS } from "./project.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 export const SPRINTS_COLLECTION = "/api/v3/sprints";
 

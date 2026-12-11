@@ -7,11 +7,11 @@ import { halRefId } from "../core/hal.js";
 import { parseProjectOverride, type ActiveProfile } from "../context/profile.js";
 import {
   addFilterFlags,
-  collectOptional,
   rawListFlags,
   resolveListFlags,
   type FilterFlagOptions,
-} from "./wp.js";
+} from "./wp/list.js";
+import { collectOptional } from "./runtime.js";
 import {
   addQueryScopeOptions,
   connectQuery,

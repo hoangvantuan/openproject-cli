@@ -32,7 +32,7 @@ import {
   type NamedEntry,
 } from "../context/resolve.js";
 import { liveSource } from "../context/principals.js";
-import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
+import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./runtime.js";
 
 /**
  * #101 Instance vocabulary: the `op-cli type`, `status`, `priority`,

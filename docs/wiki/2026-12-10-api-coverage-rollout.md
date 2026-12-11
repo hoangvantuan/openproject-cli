@@ -1,6 +1,6 @@
 # 2026-12-10 API Coverage Rollout
 
-Coordination log for delivering `docs/api-coverage-plan.md` (tracking issue [#77](https://github.com/hoangvantuan/openproject-cli/issues/77)), started on 2026-12-10 at `hoangvantuan/openproject-cli@29d2227`.
+Coordination log for delivering [the coverage plan](2026-12-10-api-coverage-plan.md) (tracking issue [#77](https://github.com/hoangvantuan/openproject-cli/issues/77)), started on 2026-12-10 at `hoangvantuan/openproject-cli@29d2227`.
 
 ## Delivery model
 

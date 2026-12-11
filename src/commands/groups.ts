@@ -26,7 +26,7 @@ import {
   type PrincipalHit,
 } from "../context/principals.js";
 import { isIdForm } from "../context/resolve.js";
-import { collectValue, type GroupRegistrar } from "./wp.js";
+import { collectValue, type GroupRegistrar } from "./runtime.js";
 
 const GROUP_COLUMNS: ReadonlyArray<CollectionColumn> = [
   { title: "ID", field: "id" },

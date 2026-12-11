@@ -23,7 +23,7 @@ import {
   type GetPage,
 } from "../context/principals.js";
 import { isIdForm } from "../context/resolve.js";
-import type { GroupRuntime } from "./wp.js";
+import type { GroupRuntime } from "./runtime.js";
 import type { UserRegistrar } from "./users.js";
 import { USER_ARGUMENT_HELP, userLabel } from "./user-rates.js";
 

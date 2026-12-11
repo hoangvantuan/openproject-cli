@@ -224,7 +224,7 @@ export function buildWpFilters(
   if (flags.includeSubprojects === false) {
     // The global project clause reaches subprojects. subprojectId "none"
     // drops them, but the instance only evaluates it inside the
-    // project-scoped collection (see workPackagesPath in commands/wp.ts), so the project
+    // project-scoped collection (see workPackagesPath in commands/wp/list.ts), so the project
     // clause is left out here and the route carries the scope.
     filters.push({ name: "subprojectId", operator: "!*", values: [] });
   }

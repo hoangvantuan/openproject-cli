@@ -17,7 +17,8 @@ import { authenticate, bindRequestTimeout } from "./core/http.js";
 import { renderProfilesTable, renderStatusTable } from "./output/table.js";
 import { registerMetaCommands } from "./commands/meta.js";
 import { registerDoctorCommand } from "./commands/doctor.js";
-import { registerWpCommands, wpHelpers, type GroupRuntime } from "./commands/wp.js";
+import { registerWpCommands } from "./commands/wp/index.js";
+import { wpHelpers, type GroupRuntime } from "./commands/runtime.js";
 import { registerAttachmentGroup } from "./commands/attachments.js";
 import { registerCategoryGroup } from "./commands/categories.js";
 import { registerReminderGroup } from "./commands/reminders.js";
@@ -39,7 +40,7 @@ import { registerQueryCommands } from "./commands/query.js";
 import { installWorkspaceAlias } from "./core/workspace-alias.js";
 import { registerTimeCommands } from "./commands/time.js";
 import { registerNotificationCommands } from "./commands/notification.js";
-import { buildVersionOutput } from "./commands/version.js";
+import { buildVersionOutput } from "./commands/cli-version.js";
 import { registerUpdateCommand, startVersionNotice } from "./commands/update.js";
 
 import { Command, CommanderError } from "commander";

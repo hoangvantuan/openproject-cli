@@ -26,7 +26,7 @@ import {
   resolveSavedQuery,
   type QueryScopeOptions,
 } from "./query.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 const VIEWS_COLLECTION = "/api/v3/views";
 

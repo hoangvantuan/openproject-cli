@@ -10,12 +10,11 @@ import {
 import {
   COMMENT_COLUMNS,
   HISTORY_COLUMNS,
-  LIST_COLUMNS as WP_LIST_COLUMNS,
-  SCHEMA_COLUMNS,
   activityRow,
   commentRow,
-  schemaRows,
-} from "../src/commands/wp.js";
+} from "../src/commands/wp/comments.js";
+import { SCHEMA_COLUMNS, schemaRows } from "../src/commands/wp/read.js";
+import { LIST_COLUMNS as WP_LIST_COLUMNS } from "../src/commands/wp/list.js";
 import { RELATION_COLUMNS, relationRow } from "../src/commands/relations.js";
 import { flattenHalRecord } from "../src/core/hal.js";
 

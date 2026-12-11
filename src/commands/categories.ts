@@ -5,7 +5,7 @@ import { apiGet } from "../core/http.js";
 import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.js";
 import { isIdForm } from "../context/resolve.js";
 import { PROJECTS_COLLECTION, resolveProjectRef, type ProjectHit } from "../context/projectref.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 const CATEGORIES_COLLECTION = "/api/v3/categories";
 

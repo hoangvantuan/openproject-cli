@@ -15,7 +15,7 @@ import { flattenHalRecord } from "../core/hal.js";
 import { formatCell, renderTable } from "../output/table.js";
 import { resolveProjectRef } from "../context/projectref.js";
 import { requireIdForm } from "../context/resolve.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 const GRIDS_COLLECTION = "/api/v3/grids";
 

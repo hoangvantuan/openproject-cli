@@ -13,7 +13,7 @@ import { DEFAULT_PAGE_SIZE, halElements, withPageSize } from "../core/paginate.j
 import { plural } from "../core/plural.js";
 import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
-import type { WpRegistrar } from "./wp.js";
+import type { WpRegistrar } from "./runtime.js";
 
 /**
  * Relations between work packages: `wp relations`, `wp relate`,

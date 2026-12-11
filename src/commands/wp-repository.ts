@@ -7,7 +7,7 @@ import {
 } from "../core/define.js";
 import { requireFeatureBelow, type Feature } from "../core/feature.js";
 import { flattenHalRecord, formattableRaw } from "../core/hal.js";
-import type { WpHelpers, WpRegistrar, WpRuntime } from "./wp.js";
+import type { WpHelpers, WpRegistrar, WpRuntime } from "./runtime.js";
 
 /**
  * The code-hosting integration behind the repository_* collections of a

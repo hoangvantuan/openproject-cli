@@ -22,7 +22,7 @@ import {
 } from "../core/http.js";
 import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
-import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
+import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./runtime.js";
 
 /** What the attachment commands need from their host; any group runtime has it. */
 export type AttachmentRuntime = Pick<
