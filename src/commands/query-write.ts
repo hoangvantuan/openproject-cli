@@ -5,7 +5,12 @@ import { buildWpFilters, parseSort, type WpFilter } from "../core/filters.js";
 import { apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { halRefId } from "../core/hal.js";
 import { parseProjectOverride, type ActiveProfile } from "../context/profile.js";
-import { addFilterFlags, rawListFlags, resolveListFlags, type FilterFlagOptions } from "./wp/index.js";
+import {
+  addFilterFlags,
+  rawListFlags,
+  resolveListFlags,
+  type FilterFlagOptions,
+} from "./wp/list.js";
 import { collectOptional } from "./runtime.js";
 import {
   addQueryScopeOptions,

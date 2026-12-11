@@ -42,7 +42,7 @@ export type WpRuntime = GroupRuntime;
 
 /**
  * The shared tails of a record or list command, lent to every module that
- * registers commands (attachments, and the W1 modules below): one
+ * registers commands (attachments, and the W1 modules): one
  * spelling of --json, --fields, profile opening and author names.
  */
 export interface WpHelpers {
@@ -62,7 +62,7 @@ export interface WpHelpers {
 
 /**
  * A module that adds subcommands under `op-cli wp`. Each W1 module owns
- * one, so W1 issues add commands without editing this file.
+ * one, so W1 issues add commands without editing commands/wp/index.ts.
  */
 export type WpRegistrar = (wp: Command, runtime: WpRuntime, helpers: WpHelpers) => void;
 
