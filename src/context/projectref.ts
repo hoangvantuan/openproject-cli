@@ -161,15 +161,6 @@ export async function withMovedRetry<T>(
   }
 }
 
-/**
- * Every visible project, page by page in server order. Resolution walks
- * instead of filtering server-side because the exact-match filter set
- * differs between instance versions; the collection endpoint does not.
- */
-export async function walkProjects(getPage: GetPage): Promise<Array<ProjectHit>> {
-  return (await walkWorkspaces(getPage)).hits;
-}
-
 /** A portfolio or program the projects collection returned. */
 interface OtherWorkspace {
   readonly kind: string;
@@ -178,7 +169,11 @@ interface OtherWorkspace {
   readonly name: unknown;
 }
 
-/** One walk of the projects collection: the projects, and what is not one. */
+/**
+ * One walk of the projects collection: the projects, and what is not one.
+ * Resolution walks instead of filtering server-side because the exact-match
+ * filter set differs between instance versions; the collection endpoint does not.
+ */
 async function walkWorkspaces(getPage: GetPage): Promise<{
   hits: Array<ProjectHit>;
   others: Array<OtherWorkspace>;

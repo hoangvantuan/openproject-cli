@@ -248,15 +248,6 @@ export async function apiPost(
   return send(instanceUrl, apiKey, path, "POST", body);
 }
 
-export async function apiPatch(
-  instanceUrl: string,
-  apiKey: string,
-  path: string,
-  body: unknown,
-): Promise<unknown> {
-  return send(instanceUrl, apiKey, path, "PATCH", body);
-}
-
 /**
  * The raw bytes of a file download. Redirects (external storage) are
  * followed by fetch; it drops the credentials on a cross-origin hop.
