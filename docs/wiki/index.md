@@ -9,6 +9,7 @@ Historical log of project decisions, workflow conventions, and verified primary-
 - [2026-11-16 Session Retro](2026-11-16-retro.md) — Process improvements applied during the session and deferred technical debt candidates.
 - [2026-12-10 API Coverage Plan](2026-12-10-api-coverage-plan.md) — The issue breakdown (waves W0–W6, 349 endpoints) that #77 delivered; finished, kept as history.
 - [2026-12-10 API Coverage Rollout](2026-12-10-api-coverage-rollout.md) — Wave delivery model and W0 coordinator decisions for the full API v3 coverage plan (#77).
+- [2026-12-11 Structure Cleanup](2026-12-11-structure-cleanup.md) — Why `wp.ts` became `commands/wp/` plus `commands/runtime.ts`, and what was removed, renamed, kept, or deferred.
 
 ## External API References
 
