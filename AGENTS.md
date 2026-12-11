@@ -2,7 +2,7 @@
 
 ## Code map
 
-- `src/run.ts`: the entry and test seam `run(argv, env, io)`. It wires every command group and holds the `auth` commands (profile login, list, use, logout).
+- `src/run.ts`: the entry and test seam `run(argv, env, io)`. It wires every command group and holds the `auth` commands (profile login, list, use, logout, remove).
 - `src/commands/runtime.ts`: what every group shares (`GroupRuntime`, `WpHelpers`, the registrar types). A new top-level group joins the registrar list in `run.ts`; a new `wp` verb module joins the list in `src/commands/wp/index.ts`.
 - `src/commands/`: one file per CLI noun (`time.ts` is `op-cli time`); a prefix groups a noun's extra modules (`wp-*`, `query-*`, `project-*`, `user-*`). `cli-version.ts` is op-cli's own version, `versions.ts` is project versions.
 - `src/commands/wp/`: one file per verb; `index.ts` lists them in `--help` order. Shared layers: `sources.ts` → `attributes.ts` → `writes.ts`.

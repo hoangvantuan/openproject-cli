@@ -11,21 +11,23 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-11
+
 ### Added
 
 - `auth remove <profile> [-y/--yes]` deletes a stored profile: its config
   entry, its credentials and its stored metadata. Removing the active
   profile while other profiles remain needs `--yes`; the output then names
-  the profile that is active now (#75).
+  the profile that is active now (#75, PR #126).
 
 ### Changed
 
 - `auth list` gains a `STATUS` column (`ok` / `not logged in`), and
-  `auth list --json` a `loggedIn` field per profile (#75).
+  `auth list --json` a `loggedIn` field per profile (#75, PR #126).
 - `auth logout` of the active profile warns on stderr that the profile is
-  still active and how to switch (#75).
+  still active and how to switch (#75, PR #126).
 - `AUTH_FAILED` for a profile without stored credentials names the profile
-  and hints at `auth use` or `auth login --profile <name>` (#75).
+  and hints at `auth use` or `auth login --profile <name>` (#75, PR #126).
 
 ## [0.11.0] - 2026-12-10
 
@@ -526,7 +528,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.8.2...v0.9.0
