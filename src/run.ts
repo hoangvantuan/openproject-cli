@@ -37,7 +37,7 @@ import { registerQueryCommands } from "./commands/query.js";
 import { installWorkspaceAlias } from "./core/workspace-alias.js";
 import { registerTimeCommands } from "./commands/time.js";
 import { registerNotificationCommands } from "./commands/notification.js";
-import { buildVersionOutput } from "./commands/version.js";
+import { buildVersionOutput } from "./commands/cli-version.js";
 import { registerUpdateCommand, startVersionNotice } from "./commands/update.js";
 
 import { Command, CommanderError } from "commander";

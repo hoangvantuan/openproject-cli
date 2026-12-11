@@ -7,7 +7,7 @@ import { configDirectory } from "../context/profile.js";
 import { OpCliError } from "../core/errors.js";
 import type { RunEnvironment, RunIo } from "../run.js";
 
-import { cliVersion } from "./version.js";
+import { cliVersion } from "./cli-version.js";
 
 const PACKAGE_SPEC = "@tuanhv/op-cli@latest";
 // Scoped package names must escape the slash for a registry path segment.
