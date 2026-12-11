@@ -266,6 +266,23 @@ export function metadataPath(env: RunEnvironment, profile: ActiveProfile): strin
   return join(cacheRoot(env), key, "metadata.json");
 }
 
+/**
+ * Deletes the stored metadata of a removed profile (#75). Metadata is keyed
+ * by profile name and not checked against the instance URL, so a profile
+ * recreated under the same name would otherwise resolve against the old
+ * instance's vocabulary. Only the one file is touched; no cache root means
+ * nothing was ever stored.
+ */
+export async function forgetStoredMetadata(
+  env: RunEnvironment,
+  profileName: string,
+): Promise<void> {
+  if (env.OP_CLI_CACHE_DIR === undefined && env.HOME === undefined) {
+    return;
+  }
+  await rm(join(cacheRoot(env), profileName, "metadata.json"), { force: true });
+}
+
 export async function readStoredMetadata(
   env: RunEnvironment,
   profile: ActiveProfile,

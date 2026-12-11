@@ -34,6 +34,16 @@ Prefer environment variables over a stored profile? Export
 `OPENPROJECT_URL` and `OPENPROJECT_API_KEY` instead of running
 `op-cli auth login`; every command picks them up automatically.
 
+Several instances or accounts? Each `auth login --profile <name>` stores
+one profile:
+
+```sh
+op-cli auth list               # every profile; STATUS says ok or not logged in
+op-cli auth use work           # switch the active profile
+op-cli auth logout             # drop the stored API key; the profile stays listed
+op-cli auth remove old         # delete the profile itself; the active one needs --yes while others remain
+```
+
 Run any command with `--help` for its full reference. Useful starting
 points beyond the quickstart:
 

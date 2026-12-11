@@ -11,6 +11,22 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `auth remove <profile> [-y/--yes]` deletes a stored profile: its config
+  entry, its credentials and its stored metadata. Removing the active
+  profile while other profiles remain needs `--yes`; the output then names
+  the profile that is active now (#75).
+
+### Changed
+
+- `auth list` gains a `STATUS` column (`ok` / `not logged in`), and
+  `auth list --json` a `loggedIn` field per profile (#75).
+- `auth logout` of the active profile warns on stderr that the profile is
+  still active and how to switch (#75).
+- `AUTH_FAILED` for a profile without stored credentials names the profile
+  and hints at `auth use` or `auth login --profile <name>` (#75).
+
 ## [0.11.0] - 2026-12-10
 
 > **Behaviour change:** `wp comment --internal` now exits 9 with
