@@ -20,7 +20,7 @@ See `CODING_STANDARDS.md`.
 
 ### API coverage
 
-Every OpenProject API v3 operation is classified in `docs/api-coverage.yml` (ADR-0008, plan in `docs/api-coverage-plan.md`). Update the ledger with any command change; `npm run coverage:check` (network) compares it with the latest spec.
+Every OpenProject API v3 operation is classified in `docs/api-coverage.yml` (ADR-0008). Update the ledger with any command change; `npm run coverage:check` (network) compares it with the latest spec.
 
 ### Wiki
 
