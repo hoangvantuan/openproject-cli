@@ -20,7 +20,7 @@ interface CheckResult {
 }
 
 // The CLI speaks OpenProject API v3; the documented minimum core release is
-// v13 (PLAN.md row "Phiên bản OpenProject cũ"). An instance older than v13
+// v13 (README: Requirements). An instance older than v13
 // still works partially, so it only warns; a non-v3 API cannot work at all,
 // so it fails with its own catalogue code.
 const MINIMUM_CORE_MAJOR = 13;
