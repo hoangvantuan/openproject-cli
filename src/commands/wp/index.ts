@@ -6,16 +6,16 @@ import {
   unknownIfUnfinished,
   writeFailure,
   type WriteWording,
-} from "../core/errors.js";
-import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../core/confirm.js";
-import { plural } from "../core/plural.js";
+} from "../../core/errors.js";
+import { confirmationOptions, requireConfirmation, type ConfirmationFlags } from "../../core/confirm.js";
+import { plural } from "../../core/plural.js";
 import {
   applyScalars,
   SCALAR_OPTIONS,
   scalarFlag,
   validateScalars,
   type ScalarFlags,
-} from "../core/scalars.js";
+} from "../../core/scalars.js";
 import {
   buildWpFilters,
   filtersQuery,
@@ -23,8 +23,8 @@ import {
   sortByQuery,
   type WpFilter,
   type WpListFlags,
-} from "../core/filters.js";
-import { defineCollectionCommand, emitRows, PAGED_JSON_HELP } from "../core/define.js";
+} from "../../core/filters.js";
+import { defineCollectionCommand, emitRows, PAGED_JSON_HELP } from "../../core/define.js";
 import {
   BASELINE_HELP,
   baselineCell,
@@ -32,15 +32,15 @@ import {
   baselineRecord,
   parseBaseline,
   withBaseline,
-} from "../core/baseline.js";
+} from "../../core/baseline.js";
 import {
   CONFIGURATION_PATH,
   featureUnavailable,
   offeredFeatures,
   type KeyedFeature,
-} from "../core/feature.js";
-import { flattenHalRecord, isFlatLink, toFormattable } from "../core/hal.js";
-import { resolveMentions, validateMentionSyntax } from "../core/mentions.js";
+} from "../../core/feature.js";
+import { flattenHalRecord, isFlatLink, toFormattable } from "../../core/hal.js";
+import { resolveMentions, validateMentionSyntax } from "../../core/mentions.js";
 import {
   apiDelete,
   apiDeleteRaw,
@@ -49,14 +49,14 @@ import {
   apiPostRaw,
   authenticate,
   type RawWriteResponse,
-} from "../core/http.js";
+} from "../../core/http.js";
 import {
   allPageSize,
   DEFAULT_PAGE_SIZE,
   halElements,
   parsePageSize,
   withPageSize,
-} from "../core/paginate.js";
+} from "../../core/paginate.js";
 import {
   explicitCustomFieldKey,
   isIdForm,
@@ -64,9 +64,9 @@ import {
   resolveName,
   type LookupSource,
   type NamedEntry,
-} from "../context/resolve.js";
-import { parseProjectOverride, type ActiveProfile } from "../context/profile.js";
-import { resolveProjectRef, withMovedRetry } from "../context/projectref.js";
+} from "../../context/resolve.js";
+import { parseProjectOverride, type ActiveProfile } from "../../context/profile.js";
+import { resolveProjectRef, withMovedRetry } from "../../context/projectref.js";
 import {
   loadProjectVocabulary,
   loadProjectVocabularyById,
@@ -80,18 +80,18 @@ import {
   type StoredVersionFields,
   type StoredCustomField,
   type StoredMetadata,
-} from "../context/metadata.js";
-import { formatCell, renderTable } from "../output/table.js";
-import { registerAttachmentCommands } from "./attachments.js";
-import { registerRelationCommands } from "./relations.js";
-import { registerActivityCommands } from "./activities.js";
-import { registerFileLinkCommands } from "./file-links.js";
-import { registerWpReminderCommands } from "./reminders.js";
-import { registerWpAvailableCommands } from "./wp-available.js";
-import { registerWpPdfCommand } from "./wp-pdf.js";
-import { registerWpRepositoryCommands } from "./wp-repository.js";
-import { registerWpCustomActionCommands } from "./wp-custom-actions.js";
-import type { WpRuntime } from "./runtime.js";
+} from "../../context/metadata.js";
+import { formatCell, renderTable } from "../../output/table.js";
+import { registerAttachmentCommands } from "../attachments.js";
+import { registerRelationCommands } from "../relations.js";
+import { registerActivityCommands } from "../activities.js";
+import { registerFileLinkCommands } from "../file-links.js";
+import { registerWpReminderCommands } from "../reminders.js";
+import { registerWpAvailableCommands } from "../wp-available.js";
+import { registerWpPdfCommand } from "../wp-pdf.js";
+import { registerWpRepositoryCommands } from "../wp-repository.js";
+import { registerWpCustomActionCommands } from "../wp-custom-actions.js";
+import type { WpHelpers, WpRuntime } from "../runtime.js";
 import {
   wpHelpers,
   selectedFields,
@@ -102,7 +102,7 @@ import {
   collectOptional,
   linkIdOf,
   authorResolver,
-} from "./runtime.js";
+} from "../runtime.js";
 
 // The list table is fixed: these are the columns an agent scans first.
 export const LIST_COLUMNS: ReadonlyArray<{ readonly title: string; readonly field: string }> = [
@@ -2746,8 +2746,16 @@ async function requireInternalComments(
   );
 }
 
-export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
-  wp.description("Inspect and manage work packages");
+/** The option spellings every single-record wp command shares. */
+const recordOptions = {
+  json: "--json",
+  fields: "--fields <list>",
+  profile: "--profile <name>",
+  project: "--project <name-or-id>",
+};
+
+/** wp list, wp count */
+function registerWpListCommands(wp: Command, runtime: WpRuntime): void {
   addFilterFlags(
     wp.command("list")
       .description("List work packages by name-resolved filters")
@@ -2875,7 +2883,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       runtime.write(`${String(body.total)}\n`);
     },
   );
+}
 
+/** wp get */
+function registerWpGetCommand(wp: Command, runtime: WpRuntime): void {
   wp.command("get")
     .description("Show one work package")
     .argument("<id>")
@@ -2909,6 +2920,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         renderRecord(runtime, options, record);
       },
     );
+}
+
+/** wp create, including bulk creation from stdin */
+function registerWpCreateCommand(wp: Command, runtime: WpRuntime): void {
   // The clearing convention is a promise about syntax, so it belongs in
   // this help text and not only in the skill.
   wp.command("create")
@@ -3037,7 +3052,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       }
       renderRecord(runtime, options, created, done);
     });
+}
 
+/** wp update */
+function registerWpUpdateCommand(wp: Command, runtime: WpRuntime): void {
   wp.command("update")
     .description("Update one work package with every value given by name")
     .argument("<id>")
@@ -3177,7 +3195,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       const updated = flattenHalRecord(response.body);
       renderRecord(runtime, options, updated);
     });
+}
 
+/** wp move */
+function registerWpMoveCommand(wp: Command, runtime: WpRuntime): void {
   // -------------------------------------------------------------------------
   // wp move
 
@@ -3260,7 +3281,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       const moved = flattenHalRecord(response.body);
       renderRecord(runtime, options, moved);
     });
+}
 
+/** wp delete */
+function registerWpDeleteCommand(wp: Command, runtime: WpRuntime): void {
   // ---------------------------------------------------------------------------
   // wp delete
 
@@ -3330,11 +3354,13 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
           + ".\n",
       );
     });
+}
 
+/** wp comments, history, attachments, relations, watchers, comment, comment-edit */
+function registerWpDiscussionCommands(wp: Command, runtime: WpRuntime, helpers: WpHelpers): void {
   // ---------------------------------------------------------------------------
   // Discussion, history, schema (relations: ./relations.ts)
 
-  const helpers = wpHelpers(runtime);
   const collectionRuntime = helpers.collectionRuntime;
 
   wp.addCommand(defineCollectionCommand(
@@ -3374,13 +3400,6 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
     },
     collectionRuntime,
   ));
-
-  const recordOptions = {
-    json: "--json",
-    fields: "--fields <list>",
-    profile: "--profile <name>",
-    project: "--project <name-or-id>",
-  };
 
   wp.command("comment")
     .description("Add a comment to one work package")
@@ -3543,7 +3562,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       )(updated);
       renderRecord(runtime, options, named);
     });
+}
 
+/** wp watch, wp unwatch */
+function registerWpWatchCommands(wp: Command, runtime: WpRuntime): void {
   // Both directions are idempotent on this surface. Watching posts straight
   // away: the server answers 201 when it added the watcher and 200 when
   // the user already watched, and adding oneself needs less permission
@@ -3683,7 +3705,10 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
       await deleteWatcher(profile, reference, userId);
       reportWatch(reference, options, userId, name, false, present === null ? null : true);
     });
+}
 
+/** wp schema */
+function registerWpSchemaCommand(wp: Command, runtime: WpRuntime): void {
   wp.command("schema")
     .description("Show the available fields of a work package's project and type")
     .argument("<id>")
@@ -3725,6 +3750,22 @@ export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
         options,
       );
     });
+}
+
+export function registerWpCommands(wp: Command, runtime: WpRuntime): void {
+  wp.description("Inspect and manage work packages");
+  const helpers = wpHelpers(runtime);
+
+  // Core verbs, in --help order.
+  registerWpListCommands(wp, runtime);
+  registerWpGetCommand(wp, runtime);
+  registerWpCreateCommand(wp, runtime);
+  registerWpUpdateCommand(wp, runtime);
+  registerWpMoveCommand(wp, runtime);
+  registerWpDeleteCommand(wp, runtime);
+  registerWpDiscussionCommands(wp, runtime, helpers);
+  registerWpWatchCommands(wp, runtime);
+  registerWpSchemaCommand(wp, runtime);
 
   // W1 seams: one registrar per module, each owned by one issue. They
   // start empty; an issue fills its own module instead of editing here.

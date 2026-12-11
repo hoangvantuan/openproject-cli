@@ -15,7 +15,7 @@ import {
   activityRow,
   commentRow,
   schemaRows,
-} from "../src/commands/wp.js";
+} from "../src/commands/wp/index.js";
 import { RELATION_COLUMNS, relationRow } from "../src/commands/relations.js";
 import { flattenHalRecord } from "../src/core/hal.js";
 

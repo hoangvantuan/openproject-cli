@@ -15,7 +15,7 @@ import { authenticate, bindRequestTimeout } from "./core/http.js";
 import { renderProfilesTable, renderStatusTable } from "./output/table.js";
 import { registerMetaCommands } from "./commands/meta.js";
 import { registerDoctorCommand } from "./commands/doctor.js";
-import { registerWpCommands } from "./commands/wp.js";
+import { registerWpCommands } from "./commands/wp/index.js";
 import { wpHelpers, type GroupRuntime } from "./commands/runtime.js";
 import { registerAttachmentGroup } from "./commands/attachments.js";
 import { registerCategoryGroup } from "./commands/categories.js";
