@@ -14,7 +14,7 @@ import type { WpFilter } from "../core/filters.js";
 import { isIdForm } from "../context/resolve.js";
 import { resolvePrincipalId, resolveRoleRef, ROLES_COLLECTION } from "../context/principals.js";
 import { resolveProjectRef } from "../context/projectref.js";
-import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
+import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./runtime.js";
 
 const ACTIONS_COLLECTION = "/api/v3/actions";
 const CAPABILITIES_COLLECTION = "/api/v3/capabilities";

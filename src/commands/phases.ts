@@ -12,7 +12,7 @@ import { flattenHalRecord } from "../core/hal.js";
 import { embeddedElements } from "../core/paginate.js";
 import { isIdForm, requireIdForm, resolveName } from "../context/resolve.js";
 import { liveSource } from "../context/principals.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 const PHASES_COLLECTION = "/api/v3/project_phases";
 const DEFINITIONS_COLLECTION = "/api/v3/project_phase_definitions";

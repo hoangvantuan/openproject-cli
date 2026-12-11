@@ -25,7 +25,7 @@ import {
   uploadAttachment,
   type UploadOptions,
 } from "./attachments.js";
-import type { WpHelpers, WpRegistrar, WpRuntime } from "./wp.js";
+import type { WpHelpers, WpRegistrar, WpRuntime } from "./runtime.js";
 
 /**
  * Emoji reactions on comments (OpenProject 15.x and later). A per-comment

@@ -27,7 +27,7 @@ import { embeddedElements } from "../core/paginate.js";
 import { liveSource, type GetPage } from "../context/principals.js";
 import { resolveProjectRef } from "../context/projectref.js";
 import { closestNames, isIdForm, resolveName } from "../context/resolve.js";
-import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
+import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./runtime.js";
 
 /** No `availableFeatures` key exists for it: only root 404s word it. */
 const AI_ASSISTANT: Feature = {

@@ -8,7 +8,7 @@ import {
   saveDownload,
   type DownloadOptions,
 } from "./attachments.js";
-import type { WpHelpers, WpRegistrar, WpRuntime } from "./wp.js";
+import type { WpHelpers, WpRegistrar, WpRuntime } from "./runtime.js";
 
 /** The PDF export endpoint of API v3; older releases lack it. */
 export const WORK_PACKAGE_PDF: Feature = { name: "Work package PDF export", edition: "community" };

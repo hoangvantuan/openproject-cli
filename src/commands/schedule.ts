@@ -7,7 +7,7 @@ import { apiGet } from "../core/http.js";
 import { halElements } from "../core/paginate.js";
 import { isCalendarDate } from "../core/scalars.js";
 import type { ActiveProfile } from "../context/profile.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 /**
  * The work schedule: the instance-wide working week days and non-working

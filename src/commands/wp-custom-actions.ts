@@ -20,7 +20,7 @@ import { apiPostRaw } from "../core/http.js";
 import { liveSource, type GetPage } from "../context/principals.js";
 import { isIdForm, resolveName } from "../context/resolve.js";
 // wp.ts imports this module, so only types are read from it at load time.
-import type { WpHelpers, WpRegistrar, WpRuntime } from "./wp.js";
+import type { WpHelpers, WpRegistrar, WpRuntime } from "./runtime.js";
 
 /** Custom actions are Enterprise only (ADR-0008). */
 const CUSTOM_ACTIONS: KeyedFeature = {

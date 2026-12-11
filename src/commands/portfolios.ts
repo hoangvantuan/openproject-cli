@@ -31,7 +31,7 @@ import {
   type WorkspaceKind,
 } from "../context/projectref.js";
 import { LIST_COLUMNS, MEMBERSHIPS_COLLECTION } from "./project.js";
-import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./wp.js";
+import type { GroupRegistrar, GroupRuntime, WpHelpers } from "./runtime.js";
 
 /**
  * #112 `op-cli portfolio` and `op-cli program` (Enterprise only):

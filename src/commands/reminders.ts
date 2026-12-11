@@ -14,7 +14,7 @@ import { halNextPath } from "../core/paginate.js";
 import { isCalendarDay } from "../core/scalars.js";
 import { requireIdForm } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
-import type { GroupRegistrar, WpRegistrar } from "./wp.js";
+import type { GroupRegistrar, WpRegistrar } from "./runtime.js";
 
 /**
  * Reminders: personal, dated prompts about one work package. The API

@@ -30,7 +30,7 @@ import {
   withMovedRetry,
   type ProjectHit,
 } from "../context/projectref.js";
-import type { GroupRegistrar } from "./wp.js";
+import type { GroupRegistrar } from "./runtime.js";
 
 export const VERSIONS_COLLECTION = "/api/v3/versions";
 const AVAILABLE_PROJECTS = `${VERSIONS_COLLECTION}/available_projects`;

@@ -8,7 +8,7 @@ import { apiDeleteRaw, apiGet, apiGetLocation } from "../core/http.js";
 import { halElements } from "../core/paginate.js";
 import { isIdForm, matchByName, requireIdForm, rankByCloseness, type NamedEntry } from "../context/resolve.js";
 import type { ActiveProfile } from "../context/profile.js";
-import type { WpRegistrar } from "./wp.js";
+import type { WpRegistrar } from "./runtime.js";
 
 /**
  * File links: references from a work package to files kept in an
