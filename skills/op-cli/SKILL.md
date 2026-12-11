@@ -163,6 +163,9 @@ update notice that would otherwise pollute stderr. Errors render as
 JSON objects carrying a stable `code`. Do not check auth upfront: run
 the command you need directly. If it fails with `PROFILE_NOT_FOUND` or
 `AUTH_FAILED`, run `op-cli auth login` (interactive prompts) and retry.
+An `AUTH_FAILED` that names a profile with no stored credentials means it
+was logged out: `op-cli auth list` shows which profiles are `ok`, and
+`op-cli auth use <profile>` switches to one of them.
 `PERMISSION_DENIED` means the key works but the account lacks a
 permission: logging in again will not help.
 
@@ -721,7 +724,7 @@ before repeating the command.
 | PROFILE_NOT_FOUND | 1 | run `op-cli auth login`; env vars alone also work |
 | API_ERROR | 2 | read the message: a rejected write needs different values, a failed request may be worth retrying; if valid flags trigger a CLI payload or OpenProject compatibility bug, follow [REPORTING.md](REPORTING.md) |
 | INTERNAL_ERROR | 2 | on reads, retry once; after writes, inspect outcomes and verify state first; for persistent failures, follow [REPORTING.md](REPORTING.md) |
-| AUTH_FAILED | 3 | the API key was rejected; run `op-cli auth login` |
+| AUTH_FAILED | 3 | the API key was rejected, or the named profile has no stored credentials; run `op-cli auth login`, or `op-cli auth use <profile>` for a logged-in one |
 | NOT_FOUND | 4 | check the id; run `op-cli meta refresh` if names changed recently |
 | CONFLICT | 5 | someone edited the same work package; re-read, merge, retry |
 | NETWORK_ERROR | 6 | check URL and network; after a write, state is unknown, verify first |

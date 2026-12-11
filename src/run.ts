@@ -1,6 +1,7 @@
 import {
   listProfiles,
-  removeProfile,
+  logoutProfile,
+  removeStoredProfile,
   requireStoredName,
   resolveProfile,
   parseProjectOverride,
@@ -8,6 +9,7 @@ import {
   setActiveProfile,
   LOGIN_PROFILE,
 } from "./context/profile.js";
+import { forgetStoredMetadata } from "./context/metadata.js";
 import { resolveProjectOverride } from "./context/projectref.js";
 import { OpCliError, renderJsonError, renderTextError } from "./core/errors.js";
 import { usageErrorFrom } from "./core/usage.js";
@@ -210,6 +212,7 @@ export async function run(
             name: profile.name,
             instance: profile.instanceUrl,
             project: profile.project ?? null,
+            loggedIn: profile.loggedIn,
           })),
         })}\n`;
         return;
@@ -221,6 +224,7 @@ export async function run(
           instance: profile.instanceUrl,
           project: profile.project,
           active: profile.name === list.activeName,
+          loggedIn: profile.loggedIn,
         })),
       );
     });
@@ -247,8 +251,32 @@ export async function run(
     .option("--profile <name>", "profile to log out of, defaults to the active one")
     .action(async (options: { profile?: string }) => {
       const target = options.profile ?? (await requireStoredName(env));
-      await removeProfile(env, target);
+      const { stillActive } = await logoutProfile(env, target);
       stdout += `Logged out of profile ${target}.\n`;
+      if (stillActive) {
+        stderr +=
+          `Profile ${JSON.stringify(target)} is still the active profile. ` +
+          `Run op-cli auth use <profile> to switch, ` +
+          `or op-cli auth login --profile ${target} to log in again.\n`;
+      }
+    });
+  auth
+    .command("remove")
+    .description("Delete a stored profile: its instance, default project and credentials")
+    .argument("<profile>")
+    .option("-y, --yes", "remove the active profile even while other profiles remain")
+    .action(async (profile: string, options: { yes?: boolean }) => {
+      const removal = await removeStoredProfile(env, profile, options);
+      await forgetStoredMetadata(env, profile);
+      let after = "";
+      if (removal.remaining === 0) {
+        after = " No profiles remain; run op-cli auth login to add one.";
+      } else if (removal.wasActive) {
+        after = removal.activeNow === undefined
+          ? " No profile is active now; run op-cli auth use <profile> to choose one."
+          : ` Active profile is now ${removal.activeNow}.`;
+      }
+      stdout += `Removed profile ${profile}.${after}\n`;
     });
 
   const meta = program

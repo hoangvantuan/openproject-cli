@@ -174,9 +174,9 @@ describe("multiple profiles", () => {
 
     expect(result).toEqual({
       stdout:
-        "PROFILE   INSTANCE              PROJECT  ACTIVE\n" +
-        "default   https://op-a.example  13       *\n" +
-        "selfhost  https://op-b.example\n",
+        "PROFILE   INSTANCE              PROJECT  ACTIVE  STATUS\n" +
+        "default   https://op-a.example  13       *       ok\n" +
+        "selfhost  https://op-b.example                   not logged in\n",
       stderr: "",
       exitCode: 0,
     });
@@ -213,11 +213,13 @@ describe("multiple profiles", () => {
           name: "default",
           instance: "https://op-a.example",
           project: 13,
+          loggedIn: true,
         },
         {
           name: "selfhost",
           instance: "https://op-b.example",
           project: null,
+          loggedIn: false,
         },
       ],
     });
@@ -246,7 +248,9 @@ describe("multiple profiles", () => {
 
     expect(result).toEqual({
       stdout: "Logged out of profile work.\n",
-      stderr: "",
+      stderr:
+        'Profile "work" is still the active profile. Run op-cli auth use <profile> ' +
+        "to switch, or op-cli auth login --profile work to log in again.\n",
       exitCode: 0,
     });
     expect(JSON.parse(await readFile(join(directory, "config.json"), "utf8")))
@@ -269,9 +273,9 @@ describe("multiple profiles", () => {
     );
 
     expect(listing.stdout).toBe(
-      "PROFILE  INSTANCE              PROJECT  ACTIVE\n" +
-        "default  https://op-a.example\n" +
-        "work     https://op-b.example           *\n",
+      "PROFILE  INSTANCE              PROJECT  ACTIVE  STATUS\n" +
+        "default  https://op-a.example                   ok\n" +
+        "work     https://op-b.example           *       not logged in\n",
     );
 
     const status = await run(
@@ -283,7 +287,8 @@ describe("multiple profiles", () => {
     expect(status).toEqual({
       stdout: "",
       stderr:
-        "[AUTH_FAILED] Authentication failed. Hint: run op-cli auth login.\n",
+        '[AUTH_FAILED] Profile "work" has no stored credentials. ' +
+        "Hint: run op-cli auth use <profile> to switch, or op-cli auth login --profile work.\n",
       exitCode: 3,
     });
   });
@@ -634,7 +639,9 @@ describe("review round 1", () => {
     const result = await run(["auth", "status"], { OP_CLI_CONFIG_DIR: directory }, {});
     expect(result).toEqual({
       stdout: "",
-      stderr: "[AUTH_FAILED] Authentication failed. Hint: run op-cli auth login.\n",
+      stderr:
+        '[AUTH_FAILED] Profile "default" has no stored credentials. ' +
+        "Hint: run op-cli auth use <profile> to switch, or op-cli auth login --profile default.\n",
       exitCode: 3,
     });
   });
@@ -968,5 +975,195 @@ describe("profile flag carries its own values (#20)", () => {
     // OP_CLI_PROFILE stays in the environment tier with today's behaviour.
     expect(JSON.parse(envTierRun.stdout).profile).toBe("env");
     mockAgent.assertNoPendingInterceptors();
+  });
+});
+
+describe("auth remove deletes a stored profile (#75)", () => {
+  async function twoProfiles(label: string, activeProfile = "work"): Promise<string> {
+    const root = await mkdtemp(join(tmpdir(), `op-cli-remove-${label}-`));
+    cleanups.push(async () => {
+      await rm(root, { recursive: true, force: true });
+    });
+    return writeStoredProfiles(
+      root,
+      {
+        default: { url: "https://op-a.example" },
+        work: { url: "https://op-b.example", project: 5 },
+      },
+      { activeProfile, credentials: { default: "key-a", work: "key-b" } },
+    );
+  }
+
+  async function stored(directory: string): Promise<{ config: unknown; credentials: unknown }> {
+    return {
+      config: JSON.parse(await readFile(join(directory, "config.json"), "utf8")),
+      credentials: JSON.parse(await readFile(join(directory, "credentials.json"), "utf8")),
+    };
+  }
+
+  test("removing an inactive profile drops its entry and credentials", async () => {
+    const directory = await twoProfiles("inactive", "default");
+
+    const result = await run(["auth", "remove", "work"], { OP_CLI_CONFIG_DIR: directory }, {});
+
+    expect(result).toEqual({ stdout: "Removed profile work.\n", stderr: "", exitCode: 0 });
+    expect(await stored(directory)).toEqual({
+      config: {
+        default_profile: "default",
+        active_profile: "default",
+        profiles: { default: { url: "https://op-a.example" } },
+      },
+      credentials: { default: { api_key: "key-a" } },
+    });
+  });
+
+  test("the active profile is refused while another exists, and nothing is written", async () => {
+    const directory = await twoProfiles("refused");
+    const before = await stored(directory);
+
+    const result = await run(["auth", "remove", "work"], { OP_CLI_CONFIG_DIR: directory }, {});
+
+    expect(result).toEqual({
+      stdout: "",
+      stderr:
+        "[CONFIRMATION_REQUIRED] auth remove refuses to remove the active profile work " +
+        "without confirmation. Other profiles remain: default. " +
+        "Hint: repeat the command with --yes to confirm.\n",
+      exitCode: 10,
+    });
+    expect(await stored(directory)).toEqual(before);
+  });
+
+  test("--yes removes the active profile and names the one that is active now", async () => {
+    const directory = await twoProfiles("yes");
+
+    const result = await run(
+      ["auth", "remove", "work", "--yes"],
+      { OP_CLI_CONFIG_DIR: directory },
+      {},
+    );
+
+    expect(result).toEqual({
+      stdout: "Removed profile work. Active profile is now default.\n",
+      stderr: "",
+      exitCode: 0,
+    });
+    expect(await stored(directory)).toEqual({
+      config: {
+        default_profile: "default",
+        profiles: { default: { url: "https://op-a.example" } },
+      },
+      credentials: { default: { api_key: "key-a" } },
+    });
+    const listing = await run(["auth", "list", "--json"], { OP_CLI_CONFIG_DIR: directory }, {});
+    expect(JSON.parse(listing.stdout).active).toBe("default");
+  });
+
+  test("-y removing the default and active profile leaves no profile active", async () => {
+    const directory = await twoProfiles("default", "default");
+
+    const result = await run(
+      ["auth", "remove", "default", "-y"],
+      { OP_CLI_CONFIG_DIR: directory },
+      {},
+    );
+
+    expect(result).toEqual({
+      stdout:
+        "Removed profile default. No profile is active now; " +
+        "run op-cli auth use <profile> to choose one.\n",
+      stderr: "",
+      exitCode: 0,
+    });
+    expect(await stored(directory)).toEqual({
+      config: { profiles: { work: { url: "https://op-b.example", project: 5 } } },
+      credentials: { work: { api_key: "key-b" } },
+    });
+  });
+
+  test("the only profile is removed without --yes", async ({ onTestFinished }) => {
+    const root = await mkdtemp(join(tmpdir(), "op-cli-remove-last-"));
+    onTestFinished(async () => {
+      await rm(root, { recursive: true, force: true });
+    });
+    const directory = await writeStoredProfiles(
+      root,
+      { default: { url: "https://op-a.example" } },
+      { credentials: { default: "key-a" } },
+    );
+
+    const result = await run(["auth", "remove", "default"], { OP_CLI_CONFIG_DIR: directory }, {});
+
+    expect(result).toEqual({
+      stdout: "Removed profile default. No profiles remain; run op-cli auth login to add one.\n",
+      stderr: "",
+      exitCode: 0,
+    });
+    expect(await stored(directory)).toEqual({ config: { profiles: {} }, credentials: {} });
+  });
+
+  test("an unknown profile exits PROFILE_NOT_FOUND naming it", async () => {
+    const directory = await twoProfiles("unknown");
+    const before = await stored(directory);
+
+    const result = await run(["auth", "remove", "ghost"], { OP_CLI_CONFIG_DIR: directory }, {});
+
+    expect(result).toEqual({
+      stdout: "",
+      stderr:
+        '[PROFILE_NOT_FOUND] Profile "ghost" does not exist. Hint: run op-cli auth list.\n',
+      exitCode: 1,
+    });
+    expect(await stored(directory)).toEqual(before);
+  });
+
+  test("logging out of an inactive profile prints no switch hint", async () => {
+    const directory = await twoProfiles("logout-inactive");
+
+    const result = await run(
+      ["auth", "logout", "--profile", "default"],
+      { OP_CLI_CONFIG_DIR: directory },
+      {},
+    );
+
+    expect(result).toEqual({
+      stdout: "Logged out of profile default.\n",
+      stderr: "",
+      exitCode: 0,
+    });
+  });
+});
+
+describe("auth remove also forgets the profile's stored metadata (#75)", () => {
+  test("a recreated profile of the same name cannot reuse the old instance's metadata", async ({
+    onTestFinished,
+  }) => {
+    const root = await mkdtemp(join(tmpdir(), "op-cli-remove-cache-"));
+    onTestFinished(async () => {
+      await rm(root, { recursive: true, force: true });
+    });
+    const directory = await writeStoredProfiles(
+      root,
+      {
+        default: { url: "https://op-a.example" },
+        work: { url: "https://op-b.example" },
+      },
+      { activeProfile: "default", credentials: { default: "key-a", work: "key-b" } },
+    );
+    const cacheDir = join(root, "cache");
+    for (const name of ["default", "work"]) {
+      await mkdir(join(cacheDir, name), { recursive: true });
+      await writeFile(join(cacheDir, name, "metadata.json"), "{}");
+    }
+
+    const result = await run(
+      ["auth", "remove", "work"],
+      { OP_CLI_CONFIG_DIR: directory, OP_CLI_CACHE_DIR: cacheDir },
+      {},
+    );
+
+    expect(result.exitCode).toBe(0);
+    await expect(stat(join(cacheDir, "work", "metadata.json"))).rejects.toThrow();
+    expect((await stat(join(cacheDir, "default", "metadata.json"))).isFile()).toBe(true);
   });
 });

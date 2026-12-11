@@ -187,6 +187,7 @@ export interface ProfilesRow {
   readonly instance: string;
   readonly project: number | undefined;
   readonly active: boolean;
+  readonly loggedIn: boolean;
 }
 
 function formatProject(project: number | undefined | null): string {
@@ -195,12 +196,13 @@ function formatProject(project: number | undefined | null): string {
 
 export function renderProfilesTable(rows: readonly ProfilesRow[]): string {
   return renderTable(
-    ["PROFILE", "INSTANCE", "PROJECT", "ACTIVE"],
+    ["PROFILE", "INSTANCE", "PROJECT", "ACTIVE", "STATUS"],
     rows.map((row) => [
       row.name,
       row.instance,
       formatProject(row.project),
       row.active ? "*" : "",
+      row.loggedIn ? "ok" : "not logged in",
     ]),
   );
 }

@@ -2,6 +2,7 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { RunEnvironment } from "../run.js";
+import { requireConfirmation } from "../core/confirm.js";
 import { OpCliError } from "../core/errors.js";
 import { isIdForm } from "./resolve.js";
 import { resolveProjectOverride } from "./projectref.js";
@@ -39,6 +40,8 @@ export interface ProfileSummary {
   readonly name: string;
   readonly instanceUrl: string;
   readonly project: number | undefined;
+  /** Whether credentials are stored for the profile (#75). */
+  readonly loggedIn: boolean;
 }
 
 export interface ProfileListResult {
@@ -178,6 +181,7 @@ export async function listProfiles(env: RunEnvironment): Promise<ProfileListResu
       name,
       instanceUrl: entry.url.replace(/\/+$/, ""),
       project: entry.project,
+      loggedIn: Boolean(state.credentials[name]?.api_key),
     }),
   );
   return { activeName: storedSelectedName(state), profiles };
@@ -219,10 +223,15 @@ export async function requireStoredName(env: RunEnvironment): Promise<string> {
   return name;
 }
 
-export async function removeProfile(
+/**
+ * Drops a profile's stored credentials and keeps its entry, so the profile
+ * stays listed (as not logged in) and stays selected if it was. Returns
+ * whether it is the selected profile, which then cannot authenticate.
+ */
+export async function logoutProfile(
   env: RunEnvironment,
   name: string,
-): Promise<void> {
+): Promise<{ readonly stillActive: boolean }> {
   const state = await readStored(env);
   if (!state || !(state.config.profiles[name] || state.credentials[name])) {
     throw new OpCliError("PROFILE_NOT_FOUND");
@@ -231,6 +240,71 @@ export async function removeProfile(
   delete credentials[name];
 
   await writeStored(env, { credentials });
+  return { stillActive: storedSelectedName(state) === name };
+}
+
+export interface ProfileRemoval {
+  /** Whether the removed profile was the selected one. */
+  readonly wasActive: boolean;
+  /** The profile selected after the removal, if any. */
+  readonly activeNow: string | undefined;
+  /** How many profiles are left. */
+  readonly remaining: number;
+}
+
+/**
+ * Deletes a profile's entry and credentials (#75). The selected profile is
+ * refused while others remain unless `yes`, since commands would silently
+ * fall back to another instance; removing it clears the selection, and the
+ * default as well when it named the same profile.
+ */
+export async function removeStoredProfile(
+  env: RunEnvironment,
+  name: string,
+  flags: { readonly yes?: boolean },
+): Promise<ProfileRemoval> {
+  const state = await readStored(env);
+  if (!state || !(state.config.profiles[name] || state.credentials[name])) {
+    throw new OpCliError(
+      "PROFILE_NOT_FOUND",
+      `Profile ${JSON.stringify(name)} does not exist.`,
+      "run op-cli auth list.",
+    );
+  }
+  const profiles: Record<string, StoredProfileEntry> = { ...state.config.profiles };
+  delete profiles[name];
+  const others = Object.keys(profiles);
+  const wasActive = storedSelectedName(state) === name;
+  if (wasActive && others.length > 0) {
+    requireConfirmation(flags, {
+      command: "auth remove",
+      tier: "yes",
+      target: `the active profile ${name}`,
+      preview: `Other profiles remain: ${others.join(", ")}.`,
+    });
+  }
+
+  const config: {
+    default_profile?: string;
+    active_profile?: string;
+    profiles: Record<string, StoredProfileEntry>;
+  } = { profiles };
+  const { default_profile: defaultName, active_profile: activeName } = state.config;
+  if (defaultName !== undefined && defaultName !== name) {
+    config.default_profile = defaultName;
+  }
+  if (activeName !== undefined && activeName !== name) {
+    config.active_profile = activeName;
+  }
+  const credentials: StoredCredentials = { ...state.credentials };
+  delete credentials[name];
+
+  await writeStored(env, { config, credentials });
+  return {
+    wasActive,
+    activeNow: storedSelectedName({ config, credentials }),
+    remaining: others.length,
+  };
 }
 
 export const ENV_PROFILE_NAME = "env";
@@ -315,6 +389,15 @@ export async function resolveProfile(
     throw new OpCliError("PROFILE_NOT_FOUND");
   }
   if (!apiKey) {
+    // A selected profile without a key is a logged-out one (#75): name it
+    // and point at the two ways out instead of a bare re-login.
+    if (entry !== undefined && name !== undefined) {
+      throw new OpCliError(
+        "AUTH_FAILED",
+        `Profile ${JSON.stringify(name)} has no stored credentials.`,
+        `run op-cli auth use <profile> to switch, or op-cli auth login --profile ${name}.`,
+      );
+    }
     throw new OpCliError("AUTH_FAILED");
   }
 
