@@ -150,9 +150,9 @@ describe("op-cli entry function", () => {
   // hang reads as a slow suite rather than a failure, so this test pins
   // the termination property itself through its own explicit 2s vitest
   // deadline instead of a wall-clock timer in the body (fake timers
-  // cannot arbitrate a promise that never settles). TODO(#26): piped-input
-  // automation itself stays open upstream; only non-termination is
-  // asserted here.
+  // cannot arbitrate a promise that never settles). #26 closed by refusing a
+  // non-TTY stdin (USAGE_ERROR pointing at OPENPROJECT_URL and
+  // OPENPROJECT_API_KEY), not by reading piped answers.
   test(
     "auth login answers a non-TTY stdin within an explicit deadline",
     { timeout: 2000 },
