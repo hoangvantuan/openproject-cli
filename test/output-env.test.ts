@@ -94,3 +94,14 @@ test("--help states the NDJSON shape wherever --all streams it", async () => {
     expect(`${command.join(" ")}: ${String(jsonLine)}`).toContain("NDJSON");
   }
 });
+
+test("--help names every --sort field wherever --sort is taken (#132)", async () => {
+  for (const command of [["wp", "list"], ["query", "create"], ["query", "update"]]) {
+    const help = await run([...command, "--help"], {}, {});
+    expect(help.exitCode, command.join(" ")).toBe(0);
+    // Help wraps at the terminal width, so compare on single spaces.
+    expect(help.stdout.replace(/\s+/g, " "), command.join(" ")).toContain(
+      "updatedAt, createdAt, dueDate, startDate, priority, status, id, subject, position",
+    );
+  }
+});

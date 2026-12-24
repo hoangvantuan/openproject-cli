@@ -234,13 +234,33 @@ describe("query create", () => {
     });
   });
 
+  test.each(["asc", "desc"])("--sort takes position:%s alongside other fields, in the order given (#132)", async (direction) => {
+    const room = await makeRoom();
+    const traffic = installApi({
+      write: { method: "POST", path: "/api/v3/queries", body: stored(9, "Backlog") },
+    });
+    const result = await runQuery(room, [
+      "create", "Backlog", "--sort", "status:desc", "--sort", `position:${direction}`, "--sort", "id",
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(traffic.writes[0]?.body).toMatchObject({
+      _links: {
+        sortBy: [
+          { href: "/api/v3/queries/sort_bys/status-desc" },
+          { href: `/api/v3/queries/sort_bys/position-${direction}` },
+          { href: "/api/v3/queries/sort_bys/id-asc" },
+        ],
+      },
+    });
+  });
+
   test.each([
     [["create", "   "], "name"],
     [["create", "X", "--global", "--project", "7"], "--global"],
     [["create", "X", "--public", "maybe"], "--public"],
     [["create", "X", "--columns", ""], "--columns"],
     [["create", "X", "--group-by", ""], "--group-by"],
-    [["create", "X", "--sort", "nonsense"], "nonsense"],
+    [["create", "X", "--sort", "nonsense"], "status, id, subject, position"],
     [["create", "X", "--open", "--closed"], "--open"],
     [["create", "X", "--version", "1"], "project"],
   ])("%j is refused before any traffic", async (args, mention) => {
@@ -348,12 +368,29 @@ describe("query update", () => {
   });
 
   test.each([
+    ["position", "position-asc"],
+    ["position:asc", "position-asc"],
+    ["position:desc", "position-desc"],
+  ])("--sort %s patches the %s sort order (#132)", async (sort, id) => {
+    const room = await makeRoom();
+    const traffic = installApi({
+      write: { method: "PATCH", path: "/api/v3/queries/5", body: stored(5, "Backlog") },
+    });
+    const result = await runQuery(room, ["update", "5", "--sort", sort]);
+    expect(result.exitCode).toBe(0);
+    expect(traffic.writes[0]?.body).toEqual({
+      _links: { sortBy: [{ href: `/api/v3/queries/sort_bys/${id}` }] },
+    });
+  });
+
+  test.each([
     [["update", "default", "--name", "X"], "default"],
     [["update", "5"], "at least one"],
     [["update", "5", "--name", "  "], "--name"],
     [["update", "5", "--clear-filters", "--open"], "--clear-filters"],
     [["update", "5", "--name", "X", "--fields", "nope"], "nope"],
     [["update", "5", "--hierarchies", "perhaps"], "--hierarchies"],
+    [["update", "5", "--sort", "nonsense"], "status, id, subject, position"],
   ])("%j is refused before any traffic", async (args, mention) => {
     const room = await makeRoom();
     const traffic = installApi({});

@@ -1,7 +1,7 @@
 import type { Command } from "commander";
 
 import { OpCliError, refuseCombined, unknownIfUnfinished, writeFailure } from "../core/errors.js";
-import { buildWpFilters, parseSort, type WpFilter } from "../core/filters.js";
+import { buildWpFilters, parseSort, SORT_HELP, type WpFilter } from "../core/filters.js";
 import { apiPatchRaw, apiPostRaw } from "../core/http.js";
 import { halRefId } from "../core/hal.js";
 import { parseProjectOverride, type ActiveProfile } from "../context/profile.js";
@@ -64,7 +64,7 @@ function addViewOptions(command: Command): Command {
     .option("--hierarchies [bool]", "show the work package hierarchy: true or false (bare means true)")
     .option(
       "--sort <field[:asc|desc]>",
-      "sort order; repeat for more fields",
+      SORT_HELP,
       collectOptional,
     )
     .option("--columns <list>", "comma-separated column names, in order")

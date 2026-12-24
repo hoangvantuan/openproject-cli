@@ -769,14 +769,28 @@ describe("wp list sorting and id/subproject filters", () => {
     expect(result.stdout).toContain("Sorted");
   });
 
+  test("--sort position:desc orders by backlog position (#132)", async () => {
+    const root = await makeTempRoom("wp-list-sort-position-");
+    const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
+    installMockApi({
+      packages: {
+        [sortedPath([], [["position", "desc"]], 100)]: halCollection(1, [wpElement(1, "Last")]),
+      },
+    });
+    const result = await runWp(configDir, cacheDir, ["list", "--sort", "position:desc"]);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("Last");
+  });
+
   test("an unknown sort field is a USAGE_ERROR listing the allowed ones (#55)", async () => {
     const root = await makeTempRoom("wp-list-sort-bad-");
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     const result = await runWp(configDir, cacheDir, ["list", "--sort", "colour"]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("[USAGE_ERROR]");
-    expect(result.stderr).toContain("updatedAt");
-    expect(result.stderr).toContain("subject");
+    expect(result.stderr).toContain(
+      "updatedAt, createdAt, dueDate, startDate, priority, status, id, subject, position",
+    );
     const badDirection = await runWp(configDir, cacheDir, ["list", "--sort", "id:up"]);
     expect(badDirection.stderr).toContain("[USAGE_ERROR]");
   });
