@@ -15,7 +15,8 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 - `meta refresh` names the values of a changed list, such as a member's roles
   or a custom field's allowed values (`roles: Dev -> Dev, Member`), instead of
-  printing `[object Object]`; an empty list reads as `none` (#129).
+  printing `[object Object]`. An empty list reads as `none`, and allowed values
+  the store does not keep (none at all, or more than 50) as `not listed` (#129).
 
 ## [0.12.0] - 2026-12-11
 
