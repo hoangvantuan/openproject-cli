@@ -195,11 +195,10 @@ function baseGets(): Record<string, unknown> {
   };
 }
 
-/** The memberships filter query the remove command builds. */
-function membershipsPath(projectId: number, principalId: number): string {
+/** The walk of one project's memberships the remove command reads. */
+function membershipsPath(projectId: number): string {
   const filters = encodeURIComponent(JSON.stringify([
     { project: { operator: "=", values: [String(projectId)] } },
-    { principal: { operator: "=", values: [String(principalId)] } },
   ]));
   return `/api/v3/memberships?filters=${filters}&pageSize=100`;
 }
@@ -467,7 +466,7 @@ describe("stored metadata after a membership write", () => {
     const { configDir, cacheDir } = await writeSingleProfile(root, INSTANCE);
     await storeVocabularies(cacheDir, [21]);
     installMemberApi({
-      gets: { ...baseGets(), [membershipsPath(21, 7)]: halCollection(1, [membershipElement(77)]) },
+      gets: { ...baseGets(), [membershipsPath(21)]: halCollection(1, [membershipElement(77)]) },
       deletes: [{ path: "/api/v3/memberships/77" }],
     });
     const result = await runProject(configDir, cacheDir, ["member", "remove", "demo-site", "7", "--yes"]);
@@ -495,7 +494,7 @@ describe("project member remove", () => {
     const { writes } = installMemberApi({
       gets: {
         ...baseGets(),
-        [membershipsPath(21, 7)]: halCollection(1, [membershipElement(77)]),
+        [membershipsPath(21)]: halCollection(1, [membershipElement(77)]),
       },
       deletes: [{ path: "/api/v3/memberships/77" }],
     });
@@ -520,7 +519,7 @@ describe("project member remove", () => {
     const { writes } = installMemberApi({
       gets: {
         ...baseGets(),
-        [membershipsPath(21, 7)]: halCollection(1, [membershipElement(77)]),
+        [membershipsPath(21)]: halCollection(1, [membershipElement(77)]),
       },
       deletes: [{ path: "/api/v3/memberships/77" }],
     });
@@ -544,14 +543,14 @@ describe("project member remove", () => {
     installMemberApi({
       gets: {
         ...baseGets(),
-        [membershipsPath(21, 7)]: halCollection(0, []),
+        [membershipsPath(21)]: halCollection(1, [membershipElement(77)]),
       },
     });
     const result = await runProject(configDir, cacheDir, [
       "member",
       "remove",
       "demo-site",
-      "Linh Nguyen",
+      "Minh Tran",
     ]);
     expect(result.exitCode).toBe(4);
     expect(result.stderr).toContain("not a member");

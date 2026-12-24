@@ -17,6 +17,17 @@ After upgrading, refresh any separately installed copy of the companion skill
   the drag-and-drop order of the backlog, and the `--sort` help of all three
   names the accepted fields (#132).
 
+### Fixed
+
+- `project member get`, `project member update` and `project member remove`
+  find the membership of a locked user, by id or by exact name. Before, they
+  exited 2 with `[API_ERROR] ... Filters User or group filter has invalid
+  values.` (#130).
+- `meta refresh` names the values of a changed list, such as a member's roles
+  or a custom field's allowed values (`roles: Dev -> Dev, Member`), instead of
+  printing `[object Object]`. An empty list reads as `none`, and allowed values
+  the store does not keep (none at all, or more than 50) as `not listed` (#129).
+
 ## [0.12.0] - 2026-12-11
 
 ### Added

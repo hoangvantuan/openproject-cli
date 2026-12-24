@@ -1667,4 +1667,125 @@ describe("meta project vocabulary", () => {
     const stored = await readStore(cacheDir, "default");
     expect(Object.keys(stored.projectScoped as Record<string, unknown>)).toEqual(["13"]);
   });
+
+  describe("meta refresh change details for list-valued fields (#129)", () => {
+    interface ProjectState {
+      readonly members?: unknown[];
+      readonly customField?: Record<string, unknown>;
+    }
+
+    /** Stores `before`, then refreshes against `after`, once per output mode. */
+    async function refreshBetween(
+      before: ProjectState,
+      after: ProjectState,
+    ): Promise<{ stdout: string; changes: unknown }> {
+      const install = (state: ProjectState): void => {
+        const schema = {
+          _type: "Schema",
+          ...(state.customField === undefined ? {} : { customField6: state.customField }),
+        };
+        installMockApi({
+          ...baseInstall("https://op.example"),
+          project: projectRef(),
+          members: { 13: state.members ?? [] },
+          versions: { 13: [] },
+          categories: { 13: [] },
+          activities: { 13: { allowedValues: [] } },
+          projectTypes: { 13: [taskType()] },
+          schemas: { "13-2": schema },
+          forms: { "13-2": schema },
+        });
+      };
+      const refresh = async (...flags: string[]): Promise<string> => {
+        const root = await makeTempRoom("op-cli-meta-listdiff-");
+        const { configDir, cacheDir } = await writeSingleProfile(root, "https://op.example", 13);
+        const env = { OP_CLI_CONFIG_DIR: configDir, OP_CLI_CACHE_DIR: cacheDir };
+        install(before);
+        await run(["meta", "members"], env, {});
+        install(after);
+        const result = await run(["meta", "refresh", ...flags], env, {});
+        expect(result.exitCode).toBe(0);
+        return result.stdout;
+      };
+      const stdout = await refresh();
+      const json = JSON.parse(await refresh("--json")) as { changes: unknown };
+      return { stdout, changes: json.changes };
+    }
+
+    const dev = { id: 11, title: "Dev" };
+    const member = { id: 7, title: "Member" };
+
+    test.each([
+      { name: "a replaced role", before: [dev], after: [member], detail: "roles: Dev -> Member (1)" },
+      { name: "an added role", before: [dev], after: [dev, member], detail: "roles: Dev -> Dev, Member (1)" },
+      { name: "a role set that empties", before: [dev, member], after: [], detail: "roles: Dev, Member -> none (1)" },
+      { name: "a role set that fills", before: [], after: [dev], detail: "roles: none -> Dev (1)" },
+    ])("$name is named before and after", async ({ before, after, detail }) => {
+      const { stdout, changes } = await refreshBetween(
+        { members: [membership(1, ada, before)] },
+        { members: [membership(1, ada, after)] },
+      );
+
+      expect(stdout).toContain(`\nmembers: ${detail}\n`);
+      expect(changes).toEqual([{ section: "members", kind: "changed", id: 1, detail }]);
+    });
+
+    /** A schema property whose allowed values are embedded, as the form returns them. */
+    function customField(type: string, allowedValues: unknown[]): Record<string, unknown> {
+      return {
+        type,
+        name: "Platform",
+        required: false,
+        writable: true,
+        location: "_links",
+        _embedded: { allowedValues },
+        _links: {},
+      };
+    }
+    const option = (id: number, value: string) => ({ _type: "CustomOption", id, value });
+    const version = (id: number, name: string) => ({ _type: "Version", id, name });
+
+    test.each([
+      {
+        name: "a list field's options",
+        before: customField("CustomOption", [option(4, "Web")]),
+        after: customField("CustomOption", [option(4, "Web"), option(5, "Mobile")]),
+        detail: "allowed_options: Web -> Web, Mobile (6)",
+      },
+      {
+        name: "a list field that loses every option",
+        before: customField("CustomOption", [option(4, "Web")]),
+        after: customField("CustomOption", []),
+        detail: "allowed_options: Web -> none (6)",
+      },
+      {
+        name: "another field's allowed values",
+        before: customField("Version", [version(1, "v1")]),
+        after: customField("Version", [version(1, "v1"), version(2, "v2")]),
+        detail: "allowed_values: v1 -> v1, v2 (6)",
+      },
+      // The store keeps no allowed_values when there are none or more than
+      // fifty, so the detail cannot claim the list is empty.
+      {
+        name: "another field that loses its allowed values",
+        before: customField("Version", [version(1, "v1")]),
+        after: customField("Version", []),
+        detail: "allowed_values: v1 -> not listed (6)",
+      },
+      {
+        name: "another field that gains allowed values",
+        before: customField("Version", []),
+        after: customField("Version", [version(1, "v1")]),
+        detail: "allowed_values: not listed -> v1 (6)",
+      },
+    ])("$name: values are named before and after", async ({ before, after, detail }) => {
+      const { stdout, changes } = await refreshBetween(
+        { customField: before },
+        { customField: after },
+      );
+
+      expect(stdout).toContain(`\nfields: ${detail}\n`);
+      expect(changes).toEqual([{ section: "fields", kind: "changed", id: 6, detail }]);
+    });
+  });
 });

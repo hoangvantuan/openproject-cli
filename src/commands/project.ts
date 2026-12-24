@@ -15,7 +15,7 @@ import {
   type CollectionColumn,
   type CollectionRuntime,
 } from "../core/define.js";
-import { flattenHalRecord, toFormattable } from "../core/hal.js";
+import { flattenHalRecord, halRefId, toFormattable } from "../core/hal.js";
 import {
   apiDelete,
   apiGet,
@@ -167,10 +167,11 @@ function collectValue(value: string, previous: Array<string>): Array<string> {
 export const MEMBERSHIPS_COLLECTION = "/api/v3/memberships";
 
 /**
- * The id of the one membership of a principal in a project. The filter
- * pins both ends, so exactly one record is expected: none is NOT_FOUND,
- * several an API_ERROR that refuses to guess. `principal` is the raw
- * reference, for the messages.
+ * The id of the one membership of a principal in a project: none is
+ * NOT_FOUND, several an API_ERROR that refuses to guess. It walks the
+ * project's memberships because the instance refuses a locked user's id as
+ * a `principal` filter value (#130). `principal` is the raw reference,
+ * for the messages.
  */
 async function findMembershipId(
   getPage: GetPage,
@@ -180,22 +181,17 @@ async function findMembershipId(
 ): Promise<number> {
   const filters: Array<WpFilter> = [
     { name: "project", operator: "=", values: [String(hit.id)] },
-    { name: "principal", operator: "=", values: [String(principalId)] },
   ];
-  const page = await getPage(
-    withPageSize(
-      `${MEMBERSHIPS_COLLECTION}?filters=${filtersQuery(filters)}`,
-      DEFAULT_PAGE_SIZE,
-    ),
-  ) as { _embedded?: { elements?: readonly unknown[] } };
   const ids: Array<number> = [];
-  for (const element of page._embedded?.elements ?? []) {
-    if (
-      typeof element === "object"
-      && element !== null
-      && typeof (element as Record<string, unknown>).id === "number"
-    ) {
-      ids.push((element as Record<string, unknown>).id as number);
+  for await (const element of halElements<{
+    readonly id?: unknown;
+    readonly _links?: { readonly principal?: { readonly href?: string | null } };
+  }>(
+    getPage,
+    withPageSize(`${MEMBERSHIPS_COLLECTION}?filters=${filtersQuery(filters)}`, DEFAULT_PAGE_SIZE),
+  )) {
+    if (typeof element.id === "number" && halRefId(element._links?.principal?.href) === principalId) {
+      ids.push(element.id);
     }
   }
   if (ids.length === 0) {
