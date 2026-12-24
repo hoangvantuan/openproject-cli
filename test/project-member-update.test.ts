@@ -51,7 +51,9 @@ interface RecordedWrite {
 /** Exactly the endpoints listed; any other request fails the agent. */
 function installApi(options: {
   readonly gets: Record<string, unknown>;
+  readonly refusedGets?: Record<string, { status: number; body: unknown }>;
   readonly patches?: ReadonlyArray<{ path: string; status: number; body?: unknown }>;
+  readonly deletes?: ReadonlyArray<string>;
 }): Array<RecordedWrite> {
   const mockAgent = new MockAgent();
   mockAgent.disableNetConnect();
@@ -62,8 +64,18 @@ function installApi(options: {
   });
   const pool = mockAgent.get(INSTANCE);
   const writes: Array<RecordedWrite> = [];
+  // Refusals first: a path listed in both is refused.
+  for (const [path, refusal] of Object.entries(options.refusedGets ?? {})) {
+    pool.intercept({ path, method: "GET" }).reply(refusal.status, refusal.body as object).persist();
+  }
   for (const [path, body] of Object.entries(options.gets)) {
     pool.intercept({ path, method: "GET" }).reply(200, body as object).persist();
+  }
+  for (const path of options.deletes ?? []) {
+    pool.intercept({ path, method: "DELETE" }).reply(() => {
+      writes.push({ method: "DELETE", path, body: undefined });
+      return { statusCode: 204, data: "" };
+    }).persist();
   }
   for (const patch of options.patches ?? []) {
     pool.intercept({ path: patch.path, method: "PATCH" }).reply((call) => {
@@ -106,12 +118,22 @@ const ROLES = collection([
   { _type: "Role", id: 5, name: "Project admin", _links: { self: { href: "/api/v3/roles/5" } } },
 ]);
 
+/** The lookup narrowed to one principal, which refuses a locked user (#130). */
 function membershipFilter(projectId: number, principalId: number): string {
   const filters = encodeURIComponent(JSON.stringify([
     { project: { operator: "=", values: [String(projectId)] } },
     { principal: { operator: "=", values: [String(principalId)] } },
   ]));
   return `/api/v3/memberships?filters=${filters}&pageSize=100`;
+}
+
+/** The walk of the project's memberships, first page or a later one. */
+function projectMemberships(offset?: number): string {
+  const filters = encodeURIComponent(JSON.stringify([
+    { project: { operator: "=", values: ["12"] } },
+  ]));
+  return `/api/v3/memberships?filters=${filters}`
+    + `${offset === undefined ? "" : `&offset=${String(offset)}`}&pageSize=100`;
 }
 
 // fixture: live-capture 2026-12-10 (get_membership): _embedded trimmed,
@@ -142,13 +164,13 @@ function memberGets(current = ADMIN_ONLY): Record<string, unknown> {
     "/api/v3/users/me": ME,
     "/api/v3/roles?pageSize=100": ROLES,
     "/api/v3/roles/3": { _type: "Role", id: 3, name: "Member", _links: { self: { href: "/api/v3/roles/3" } } },
-    [membershipFilter(12, 5)]: collection([current]),
+    [projectMemberships()]: collection([current]),
     "/api/v3/memberships/241": current,
   };
 }
 
 describe("project member get", () => {
-  test("finds the membership by project and principal, then reads it", async () => {
+  test("finds the membership among the project's, then reads it", async () => {
     installApi({ gets: memberGets() });
     const result = await op(["project", "member", "get", "12", "me", "--json"]);
     expect(result.stderr).toBe("");
@@ -160,7 +182,7 @@ describe("project member get", () => {
   });
 
   test("a principal without a membership is NOT_FOUND", async () => {
-    installApi({ gets: { ...memberGets(), [membershipFilter(12, 5)]: collection([]) } });
+    installApi({ gets: { ...memberGets(), [projectMemberships()]: collection([]) } });
     const result = await op(["project", "member", "get", "12", "me"]);
     expect(result.exitCode).toBe(4);
     expect(result.stderr).toContain("not a member of project Test Project");
@@ -303,6 +325,179 @@ describe("project member update", () => {
     expect(result.stderr).toContain('field "nope" is not a column');
     expect(result.stderr).toContain("roles");
     expect(writes).toEqual([]);
+  });
+});
+
+// #130: OpenProject refuses a locked user's id as a `principal` filter
+// value, while the project's own memberships still list that user.
+const LOCKED_ID = 31;
+const LOCKED_NAME = "Bob Locked";
+
+function membershipOf(id: number, principalId: number, name: string): Record<string, unknown> {
+  const base = membership([{ id: 4, name: "Reader" }]);
+  return {
+    ...base,
+    id,
+    _links: {
+      ...(base._links as Record<string, unknown>),
+      self: { href: `/api/v3/memberships/${String(id)}`, title: name },
+      principal: { href: `/api/v3/users/${String(principalId)}`, title: name },
+    },
+  };
+}
+
+const LOCKED_MEMBERSHIP = membershipOf(310, LOCKED_ID, LOCKED_NAME);
+
+// fixture: live-capture 2026-12-24 (list_memberships, core 18.0.2, a
+// locked user's id in the principal filter).
+const PRINCIPAL_FILTER_REFUSED = {
+  [membershipFilter(12, LOCKED_ID)]: {
+    status: 400,
+    body: {
+      _type: "Error",
+      errorIdentifier: "urn:openproject-org:api:v3:errors:InvalidQuery",
+      message: "Filters User or group filter has invalid values.",
+    },
+  },
+};
+
+function lockedGets(): Record<string, unknown> {
+  return {
+    ...PROJECT_PATHS,
+    "/api/v3/principals?pageSize=100": collection([
+      { ...ME, status: "active" },
+      { _type: "User", id: LOCKED_ID, name: LOCKED_NAME, status: "locked" },
+    ]),
+    "/api/v3/roles?pageSize=100": ROLES,
+    // A namesake first: the match is on the principal's id, not the name.
+    [projectMemberships()]: collection([membershipOf(241, 5, LOCKED_NAME), LOCKED_MEMBERSHIP]),
+    "/api/v3/memberships/310": LOCKED_MEMBERSHIP,
+  };
+}
+
+describe("project member commands on a locked user", () => {
+  test.each([String(LOCKED_ID), LOCKED_NAME])("get %s shows the membership and its roles", async (principal) => {
+    installApi({ gets: lockedGets(), refusedGets: PRINCIPAL_FILTER_REFUSED });
+    const result = await op(["project", "member", "get", "12", principal, "--json"]);
+    expect(result.stderr).toBe("");
+    expect(result.exitCode).toBe(0);
+    const record = JSON.parse(result.stdout) as Record<string, unknown>;
+    expect(record.id).toBe(310);
+    expect(record.principal).toEqual({ id: LOCKED_ID, name: LOCKED_NAME });
+    expect(record.roles).toEqual([{ id: 4, name: "Reader" }]);
+  });
+
+  test.each([String(LOCKED_ID), LOCKED_NAME])("update %s previews without --yes, then writes with it", async (principal) => {
+    const writes = installApi({
+      gets: lockedGets(),
+      refusedGets: PRINCIPAL_FILTER_REFUSED,
+      patches: [{ path: "/api/v3/memberships/310", status: 200, body: LOCKED_MEMBERSHIP }],
+    });
+    const command = ["project", "member", "update", "12", principal, "Member"];
+    const refused = await op(command);
+    expect(refused.exitCode).toBe(10);
+    expect(refused.stderr).toContain("the roles of membership 310");
+    expect(refused.stderr).toContain("Roles: Reader → Member.");
+    expect(writes).toEqual([]);
+
+    const confirmed = await op([...command, "--yes"]);
+    expect(confirmed.exitCode).toBe(0);
+    expect(writes).toEqual([{
+      method: "PATCH",
+      path: "/api/v3/memberships/310",
+      body: {
+        _links: { roles: [{ href: "/api/v3/roles/3" }] },
+        _meta: { sendNotifications: false },
+      },
+    }]);
+  });
+
+  test.each([String(LOCKED_ID), LOCKED_NAME])("remove %s refuses without --yes, then deletes with it", async (principal) => {
+    const writes = installApi({
+      gets: lockedGets(),
+      refusedGets: PRINCIPAL_FILTER_REFUSED,
+      deletes: ["/api/v3/memberships/310"],
+    });
+    const command = ["project", "member", "remove", "12", principal];
+    const refused = await op(command);
+    expect(refused.exitCode).toBe(10);
+    expect(refused.stderr).toContain("refuses to remove membership 310");
+    expect(writes).toEqual([]);
+
+    const confirmed = await op([...command, "--yes"]);
+    expect(confirmed.exitCode).toBe(0);
+    expect(writes).toEqual([{ method: "DELETE", path: "/api/v3/memberships/310", body: undefined }]);
+  });
+
+  test("the membership is found on a later page", async () => {
+    installApi({
+      gets: {
+        ...lockedGets(),
+        [projectMemberships()]: collection([membershipOf(241, 5, "Alice Example")], {
+          total: 2,
+          _links: { nextByOffset: { href: projectMemberships(2) } },
+        }),
+        [projectMemberships(2)]: collection([LOCKED_MEMBERSHIP], { total: 2 }),
+      },
+      refusedGets: PRINCIPAL_FILTER_REFUSED,
+    });
+    const result = await op(["project", "member", "get", "12", String(LOCKED_ID), "--json"]);
+    expect(result.exitCode).toBe(0);
+    expect((JSON.parse(result.stdout) as Record<string, unknown>).id).toBe(310);
+  });
+
+  test("a locked user without a membership is NOT_FOUND", async () => {
+    installApi({
+      gets: {
+        ...lockedGets(),
+        [projectMemberships()]: collection([membershipOf(241, 5, "Alice Example")]),
+      },
+      refusedGets: PRINCIPAL_FILTER_REFUSED,
+    });
+    const result = await op(["project", "member", "get", "12", LOCKED_NAME]);
+    expect(result.exitCode).toBe(4);
+    expect(result.stderr).toBe(
+      '[NOT_FOUND] "Bob Locked" is not a member of project Test Project (12).'
+        + " Hint: run op-cli meta members to see the current members.\n",
+    );
+  });
+});
+
+describe("the membership lookup's refusals", () => {
+  test("two memberships of one principal are refused, not guessed", async () => {
+    installApi({
+      gets: {
+        ...lockedGets(),
+        [projectMemberships()]: collection([
+          LOCKED_MEMBERSHIP, membershipOf(311, LOCKED_ID, LOCKED_NAME),
+        ]),
+      },
+      refusedGets: PRINCIPAL_FILTER_REFUSED,
+    });
+    const result = await op(["project", "member", "get", "12", String(LOCKED_ID)]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain("reports 2 memberships");
+    expect(result.stderr).toContain("refusing to guess");
+  });
+
+  test("a refused permission stays PERMISSION_DENIED", async () => {
+    installApi({
+      gets: lockedGets(),
+      refusedGets: {
+        ...PRINCIPAL_FILTER_REFUSED,
+        [projectMemberships()]: {
+          status: 403,
+          body: {
+            _type: "Error",
+            errorIdentifier: "urn:openproject-org:api:v3:errors:MissingPermission",
+            message: "You are not authorized to access this resource.",
+          },
+        },
+      },
+    });
+    const result = await op(["project", "member", "get", "12", String(LOCKED_ID)]);
+    expect(result.exitCode).toBe(8);
+    expect(result.stderr).toContain("[PERMISSION_DENIED]");
   });
 });
 

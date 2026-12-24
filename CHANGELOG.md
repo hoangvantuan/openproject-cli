@@ -11,6 +11,13 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Fixed
+
+- `project member get`, `project member update` and `project member remove`
+  find the membership of a locked user, by id or by exact name. Before, they
+  exited 2 with `[API_ERROR] ... Filters User or group filter has invalid
+  values.` (#130).
+
 ## [0.12.0] - 2026-12-11
 
 ### Added
