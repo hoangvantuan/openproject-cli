@@ -9,6 +9,7 @@ import {
   buildWpFilters,
   filtersQuery,
   parseSort,
+  SORT_FIELD_LIST,
   sortByQuery,
   type WpFilter,
   type WpListFlags,
@@ -464,8 +465,7 @@ export function registerWpListCommands(wp: Command, runtime: WpRuntime): void {
       .option("--json", PAGED_JSON_HELP)
       .option(
         "--sort <field[:asc|desc]>",
-        "sort by updatedAt, createdAt, dueDate, startDate, priority, status, id or subject; "
-          + "repeat for tie-breakers; the direction defaults to asc",
+        `sort by any of ${SORT_FIELD_LIST}; repeat for tie-breakers; the direction defaults to asc`,
         collectValue,
         [],
       )

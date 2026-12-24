@@ -355,7 +355,7 @@ export function filtersQuery(filters: ReadonlyArray<WpFilter>): string {
 }
 
 /**
- * The sort fields `wp list --sort` accepts. The flattened record names
+ * The sort fields every work package `--sort` accepts. The flattened record names
  * users see are also the API's sortBy keys, so no mapping is needed.
  */
 const SORT_FIELDS = [
@@ -367,11 +367,14 @@ const SORT_FIELDS = [
   "status",
   "id",
   "subject",
+  "position",
 ] as const;
+
+/** The accepted sort fields as help and errors list them. */
+export const SORT_FIELD_LIST = SORT_FIELDS.join(", ");
 
 /** Parse repeated `field[:asc|desc]` values into the API's sortBy pairs. */
 export function parseSort(raw: ReadonlyArray<string>): Array<[string, "asc" | "desc"]> {
-  const allowed = SORT_FIELDS.join(", ");
   const pairs: Array<[string, "asc" | "desc"]> = [];
   for (const entry of raw) {
     const [name = "", direction = "asc", ...rest] = entry.trim().split(":");
@@ -382,7 +385,7 @@ export function parseSort(raw: ReadonlyArray<string>): Array<[string, "asc" | "d
       throw new OpCliError(
         "USAGE_ERROR",
         `cannot sort by "${name}".`,
-        `--sort accepts ${allowed}, each optionally followed by :asc or :desc.`,
+        `--sort accepts ${SORT_FIELD_LIST}, each optionally followed by :asc or :desc.`,
       );
     }
     const lowered = direction.toLowerCase();

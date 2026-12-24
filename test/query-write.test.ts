@@ -234,6 +234,26 @@ describe("query create", () => {
     });
   });
 
+  test("--sort takes position alongside other fields, in the order given (#132)", async () => {
+    const room = await makeRoom();
+    const traffic = installApi({
+      write: { method: "POST", path: "/api/v3/queries", body: stored(9, "Backlog") },
+    });
+    const result = await runQuery(room, [
+      "create", "Backlog", "--sort", "status:desc", "--sort", "position:asc", "--sort", "id",
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(traffic.writes[0]?.body).toMatchObject({
+      _links: {
+        sortBy: [
+          { href: "/api/v3/queries/sort_bys/status-desc" },
+          { href: "/api/v3/queries/sort_bys/position-asc" },
+          { href: "/api/v3/queries/sort_bys/id-asc" },
+        ],
+      },
+    });
+  });
+
   test.each([
     [["create", "   "], "name"],
     [["create", "X", "--global", "--project", "7"], "--global"],
@@ -344,6 +364,22 @@ describe("query update", () => {
         { _links: { filter: { href: "/api/v3/queries/filters/priority" }, operator: { href: "/api/v3/queries/operators/%3D" }, values: [{ href: "/api/v3/priorities/3" }] } },
       ],
       _links: { sortBy: [], columns: [], groupBy: { href: null } },
+    });
+  });
+
+  test.each([
+    ["position", "position-asc"],
+    ["position:asc", "position-asc"],
+    ["position:desc", "position-desc"],
+  ])("--sort %s patches the %s sort order (#132)", async (sort, id) => {
+    const room = await makeRoom();
+    const traffic = installApi({
+      write: { method: "PATCH", path: "/api/v3/queries/5", body: stored(5, "Backlog") },
+    });
+    const result = await runQuery(room, ["update", "5", "--sort", sort]);
+    expect(result.exitCode).toBe(0);
+    expect(traffic.writes[0]?.body).toEqual({
+      _links: { sortBy: [{ href: `/api/v3/queries/sort_bys/${id}` }] },
     });
   });
 

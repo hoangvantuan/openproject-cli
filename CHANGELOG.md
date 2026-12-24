@@ -11,6 +11,12 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+### Added
+
+- `query create`, `query update` and `wp list` accept `position` in `--sort`,
+  the drag-and-drop order of the backlog, and the `--sort` help of all three
+  names the accepted fields (#132).
+
 ## [0.12.0] - 2026-12-11
 
 ### Added

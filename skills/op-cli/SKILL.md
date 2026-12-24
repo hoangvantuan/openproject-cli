@@ -181,7 +181,8 @@ op-cli wp count --overdue
 # find by words in the subject, server-side
 op-cli wp list --search login
 # order the list: repeatable --sort field[:asc|desc] (asc by default; wp count refuses it);
-# fields are updatedAt, createdAt, dueDate, startDate, priority, status, id, subject
+# fields are updatedAt, createdAt, dueDate, startDate, priority, status, id, subject,
+# position (the drag-and-drop backlog order)
 op-cli wp list --sort updatedAt:desc --sort subject
 # by id (repeatable); a project listing includes subprojects unless excluded
 op-cli wp list --id 12 --id 34
@@ -621,7 +622,7 @@ op-cli query delete Roadmap --yes
 # create a query: it takes the default project, --project picks another,
 # --global makes one without a project; filter flags are the wp list ones
 # (the project scope is not a filter: --no-include-subprojects sets the
-# query's own switch); --sort, --columns, --group-by, and the
+# query's own switch); --sort (same fields as wp list), --columns, --group-by, and the
 # --public/--starred/--sums/--hierarchies true|false flags shape the view
 op-cli query create Roadmap --project web --open --assignee me --sort dueDate:desc --columns id,subject,status --public
 op-cli query create Everything --global --closed --group-by status
