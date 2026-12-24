@@ -1067,9 +1067,20 @@ export async function clearStoredMetadata(
   await rm(metadataPath(env, profile), { force: true });
 }
 
+/** One entry of a stored list: a role, a list field's option or a bare name. */
+function listItemName(item: StoredMemberRole | StoredCustomOption | string): string {
+  if (typeof item === "string") {
+    return item;
+  }
+  return "title" in item ? item.title : item.name;
+}
+
 function formatValue(value: unknown): string {
   if (value === null) {
     return "null";
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0 ? "none" : value.map(listItemName).join(", ");
   }
   return String(value);
 }
@@ -1087,12 +1098,16 @@ function fieldDiffs(before: object, after: object): Array<string> {
     Array.isArray(before) || Array.isArray(after)
       ? JSON.stringify(before) === JSON.stringify(after)
       : Object.is(before, after);
+  // A list the store leaves out is not known to be empty: allowed_values is
+  // also dropped above MAX_ALLOWED_VALUES.
+  const formatSide = (value: unknown, other: unknown): string =>
+    value === undefined && Array.isArray(other) ? "not listed" : formatValue(value);
   const diffs: Array<string> = [];
   for (const key of keys) {
-    if (!sameValue(beforeRecord[key], afterRecord[key])) {
-      diffs.push(
-        `${key}: ${formatValue(beforeRecord[key])} -> ${formatValue(afterRecord[key])}`,
-      );
+    const was = beforeRecord[key];
+    const is = afterRecord[key];
+    if (!sameValue(was, is)) {
+      diffs.push(`${key}: ${formatSide(was, is)} -> ${formatSide(is, was)}`);
     }
   }
   return diffs.sort();
