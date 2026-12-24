@@ -788,9 +788,9 @@ describe("wp list sorting and id/subproject filters", () => {
     const result = await runWp(configDir, cacheDir, ["list", "--sort", "colour"]);
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("[USAGE_ERROR]");
-    expect(result.stderr).toContain("updatedAt");
-    expect(result.stderr).toContain("subject");
-    expect(result.stderr).toContain("position");
+    expect(result.stderr).toContain(
+      "updatedAt, createdAt, dueDate, startDate, priority, status, id, subject, position",
+    );
     const badDirection = await runWp(configDir, cacheDir, ["list", "--sort", "id:up"]);
     expect(badDirection.stderr).toContain("[USAGE_ERROR]");
   });

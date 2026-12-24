@@ -370,8 +370,11 @@ const SORT_FIELDS = [
   "position",
 ] as const;
 
-/** The accepted sort fields as help and errors list them. */
-export const SORT_FIELD_LIST = SORT_FIELDS.join(", ");
+const SORT_FIELD_LIST = SORT_FIELDS.join(", ");
+
+/** The `--sort` help of every command that takes it. */
+export const SORT_HELP =
+  `sort by any of ${SORT_FIELD_LIST}; repeat for tie-breakers; the direction defaults to asc`;
 
 /** Parse repeated `field[:asc|desc]` values into the API's sortBy pairs. */
 export function parseSort(raw: ReadonlyArray<string>): Array<[string, "asc" | "desc"]> {

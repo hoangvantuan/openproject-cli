@@ -234,20 +234,20 @@ describe("query create", () => {
     });
   });
 
-  test("--sort takes position alongside other fields, in the order given (#132)", async () => {
+  test.each(["asc", "desc"])("--sort takes position:%s alongside other fields, in the order given (#132)", async (direction) => {
     const room = await makeRoom();
     const traffic = installApi({
       write: { method: "POST", path: "/api/v3/queries", body: stored(9, "Backlog") },
     });
     const result = await runQuery(room, [
-      "create", "Backlog", "--sort", "status:desc", "--sort", "position:asc", "--sort", "id",
+      "create", "Backlog", "--sort", "status:desc", "--sort", `position:${direction}`, "--sort", "id",
     ]);
     expect(result.exitCode).toBe(0);
     expect(traffic.writes[0]?.body).toMatchObject({
       _links: {
         sortBy: [
           { href: "/api/v3/queries/sort_bys/status-desc" },
-          { href: "/api/v3/queries/sort_bys/position-asc" },
+          { href: `/api/v3/queries/sort_bys/position-${direction}` },
           { href: "/api/v3/queries/sort_bys/id-asc" },
         ],
       },
@@ -260,7 +260,7 @@ describe("query create", () => {
     [["create", "X", "--public", "maybe"], "--public"],
     [["create", "X", "--columns", ""], "--columns"],
     [["create", "X", "--group-by", ""], "--group-by"],
-    [["create", "X", "--sort", "nonsense"], "nonsense"],
+    [["create", "X", "--sort", "nonsense"], "status, id, subject, position"],
     [["create", "X", "--open", "--closed"], "--open"],
     [["create", "X", "--version", "1"], "project"],
   ])("%j is refused before any traffic", async (args, mention) => {
@@ -390,6 +390,7 @@ describe("query update", () => {
     [["update", "5", "--clear-filters", "--open"], "--clear-filters"],
     [["update", "5", "--name", "X", "--fields", "nope"], "nope"],
     [["update", "5", "--hierarchies", "perhaps"], "--hierarchies"],
+    [["update", "5", "--sort", "nonsense"], "status, id, subject, position"],
   ])("%j is refused before any traffic", async (args, mention) => {
     const room = await makeRoom();
     const traffic = installApi({});
