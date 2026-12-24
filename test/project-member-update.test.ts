@@ -119,7 +119,7 @@ const ROLES = collection([
 ]);
 
 /** The lookup narrowed to one principal, which refuses a locked user (#130). */
-function membershipFilter(projectId: number, principalId: number): string {
+function principalFilterPath(projectId: number, principalId: number): string {
   const filters = encodeURIComponent(JSON.stringify([
     { project: { operator: "=", values: [String(projectId)] } },
     { principal: { operator: "=", values: [String(principalId)] } },
@@ -128,7 +128,7 @@ function membershipFilter(projectId: number, principalId: number): string {
 }
 
 /** The walk of the project's memberships, first page or a later one. */
-function projectMemberships(offset?: number): string {
+function projectMembershipsPath(offset?: number): string {
   const filters = encodeURIComponent(JSON.stringify([
     { project: { operator: "=", values: ["12"] } },
   ]));
@@ -164,7 +164,7 @@ function memberGets(current = ADMIN_ONLY): Record<string, unknown> {
     "/api/v3/users/me": ME,
     "/api/v3/roles?pageSize=100": ROLES,
     "/api/v3/roles/3": { _type: "Role", id: 3, name: "Member", _links: { self: { href: "/api/v3/roles/3" } } },
-    [projectMemberships()]: collection([current]),
+    [projectMembershipsPath()]: collection([current]),
     "/api/v3/memberships/241": current,
   };
 }
@@ -182,7 +182,7 @@ describe("project member get", () => {
   });
 
   test("a principal without a membership is NOT_FOUND", async () => {
-    installApi({ gets: { ...memberGets(), [projectMemberships()]: collection([]) } });
+    installApi({ gets: { ...memberGets(), [projectMembershipsPath()]: collection([]) } });
     const result = await op(["project", "member", "get", "12", "me"]);
     expect(result.exitCode).toBe(4);
     expect(result.stderr).toContain("not a member of project Test Project");
@@ -351,7 +351,7 @@ const LOCKED_MEMBERSHIP = membershipOf(310, LOCKED_ID, LOCKED_NAME);
 // fixture: live-capture 2026-12-24 (list_memberships, core 18.0.2, a
 // locked user's id in the principal filter).
 const PRINCIPAL_FILTER_REFUSED = {
-  [membershipFilter(12, LOCKED_ID)]: {
+  [principalFilterPath(12, LOCKED_ID)]: {
     status: 400,
     body: {
       _type: "Error",
@@ -370,7 +370,7 @@ function lockedGets(): Record<string, unknown> {
     ]),
     "/api/v3/roles?pageSize=100": ROLES,
     // A namesake first: the match is on the principal's id, not the name.
-    [projectMemberships()]: collection([membershipOf(241, 5, LOCKED_NAME), LOCKED_MEMBERSHIP]),
+    [projectMembershipsPath()]: collection([membershipOf(241, 5, LOCKED_NAME), LOCKED_MEMBERSHIP]),
     "/api/v3/memberships/310": LOCKED_MEMBERSHIP,
   };
 }
@@ -433,11 +433,11 @@ describe("project member commands on a locked user", () => {
     installApi({
       gets: {
         ...lockedGets(),
-        [projectMemberships()]: collection([membershipOf(241, 5, "Alice Example")], {
+        [projectMembershipsPath()]: collection([membershipOf(241, 5, "Alice Example")], {
           total: 2,
-          _links: { nextByOffset: { href: projectMemberships(2) } },
+          _links: { nextByOffset: { href: projectMembershipsPath(2) } },
         }),
-        [projectMemberships(2)]: collection([LOCKED_MEMBERSHIP], { total: 2 }),
+        [projectMembershipsPath(2)]: collection([LOCKED_MEMBERSHIP], { total: 2 }),
       },
       refusedGets: PRINCIPAL_FILTER_REFUSED,
     });
@@ -450,7 +450,7 @@ describe("project member commands on a locked user", () => {
     installApi({
       gets: {
         ...lockedGets(),
-        [projectMemberships()]: collection([membershipOf(241, 5, "Alice Example")]),
+        [projectMembershipsPath()]: collection([membershipOf(241, 5, "Alice Example")]),
       },
       refusedGets: PRINCIPAL_FILTER_REFUSED,
     });
@@ -468,7 +468,7 @@ describe("the membership lookup's refusals", () => {
     installApi({
       gets: {
         ...lockedGets(),
-        [projectMemberships()]: collection([
+        [projectMembershipsPath()]: collection([
           LOCKED_MEMBERSHIP, membershipOf(311, LOCKED_ID, LOCKED_NAME),
         ]),
       },
@@ -485,7 +485,7 @@ describe("the membership lookup's refusals", () => {
       gets: lockedGets(),
       refusedGets: {
         ...PRINCIPAL_FILTER_REFUSED,
-        [projectMemberships()]: {
+        [projectMembershipsPath()]: {
           status: 403,
           body: {
             _type: "Error",

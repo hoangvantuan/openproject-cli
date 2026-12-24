@@ -169,7 +169,7 @@ export const MEMBERSHIPS_COLLECTION = "/api/v3/memberships";
 /**
  * The id of the one membership of a principal in a project: none is
  * NOT_FOUND, several an API_ERROR that refuses to guess. It walks the
- * project's memberships because the server refuses a locked user's id as
+ * project's memberships because the instance refuses a locked user's id as
  * a `principal` filter value (#130). `principal` is the raw reference,
  * for the messages.
  */
