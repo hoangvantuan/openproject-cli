@@ -14,7 +14,7 @@
 
 ### Issue tracker
 
-Issues live as GitHub issues in `hoangvantuan/openproject-cli`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live as GitHub issues in `hoangvantuan/openproject-cli`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`. Rejected requests and their reasons live in `.out-of-scope/`.
 
 ### Triage labels
 

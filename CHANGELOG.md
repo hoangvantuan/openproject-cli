@@ -11,22 +11,24 @@ After upgrading, refresh any separately installed copy of the companion skill
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-24
+
 ### Added
 
 - `query create`, `query update` and `wp list` accept `position` in `--sort`,
   the drag-and-drop order of the backlog, and the `--sort` help of all three
-  names the accepted fields (#132).
+  names the accepted fields (#132, PR #134).
 
 ### Fixed
 
 - `project member get`, `project member update` and `project member remove`
   find the membership of a locked user, by id or by exact name. Before, they
   exited 2 with `[API_ERROR] ... Filters User or group filter has invalid
-  values.` (#130).
+  values.` (#130, PR #135).
 - `meta refresh` names the values of a changed list, such as a member's roles
   or a custom field's allowed values (`roles: Dev -> Dev, Member`), instead of
   printing `[object Object]`. An empty list reads as `none`, and allowed values
-  the store does not keep (none at all, or more than 50) as `not listed` (#129).
+  the store does not keep (none at all, or more than 50) as `not listed` (#129, PR #136).
 
 ## [0.12.0] - 2026-12-11
 
@@ -545,7 +547,8 @@ CLI for projects, work packages, time entries, and instance metadata, with
 stable `[CODE]` error markers. Adds `project member add` / `remove`, and
 `--description` and `--parent` on `wp create` / `wp update` (#33).
 
-[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/hoangvantuan/openproject-cli/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/hoangvantuan/openproject-cli/compare/v0.9.0...v0.10.0

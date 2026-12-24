@@ -52,7 +52,7 @@ op-cli wp create "Fix login bug" --type Bug --priority High
 op-cli wp create "Quiet task" --no-watch   # also unsubscribe yourself (creators are auto-watchers)
 op-cli wp update 123 --start 2026-09-01 --due 2026-09-30 --estimate 4h --done 40 --story-points 5
 op-cli wp list --search login          # server-side subject search
-op-cli wp list --sort updatedAt:desc   # repeatable; also --id <id>, --no-include-subprojects
+op-cli wp list --sort updatedAt:desc   # repeatable; position is the backlog order; also --id <id>, --no-include-subprojects
 op-cli wp update 123 --sprint "Sprint 14"   # or --bucket <name>, never both
 op-cli wp list --backlog-inbox          # in neither a sprint nor a backlog bucket
 op-cli wp list --baseline last-week     # new / left / changed since then; also `query run <q> --baseline`; older than yesterday is Enterprise only
